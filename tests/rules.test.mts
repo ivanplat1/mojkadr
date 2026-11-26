@@ -1,0 +1,163 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import { safeNextPath, validEmail, validateUpload } from "../src/lib/input.ts";
+import { canAccessJob } from "../src/lib/ownership.ts";
+import { PACKS, rubForTokens } from "../src/lib/pricing.ts";
+import {
+  SHOTS_IN_SET,
+  TOKENS,
+  attachSessionJobs,
+  decideEdit,
+  decideStart,
+} from "../src/lib/policy.ts";
+import { templates } from "../src/lib/templates.ts";
+
+const guest = { isAuthenticated: false, tokens: 0, trialUsed: false };
+
+test("гость получает одно пробное фото с водяным знаком", () => {
+  const decision = decideStart("single", guest);
+  assert.equal(decision.ok, true);
+  if (decision.ok) {
+    assert.equal(decision.mode, "trial_photo");
+    assert.equal(decision.tokensToCharge, 0);
+    assert.equal(decision.watermark, true);
+    assert.equal(decision.shotCount, 1);
+  }
+});
+
+test("второе пробное фото в той же сессии не выдаётся", () => {
+  const decision = decideStart("single", { ...guest, trialUsed: true });
+  assert.equal(decision.ok, false);
+  if (!decision.ok) assert.equal(decision.reason, "trial_used");
+});
+
+test("набор гостю не отдаётся", () => {
+  const decision = decideStart("photoshoot", guest);
+  assert.equal(decision.ok, false);
+  if (!decision.ok) assert.equal(decision.reason, "need_account");
+});
+
+test("приветственных токенов не хватает на набор", () => {
+  assert.ok(TOKENS.welcome < TOKENS.photoshoot);
+  const decision = decideStart("photoshoot", {
+    isAuthenticated: true,
+    tokens: TOKENS.welcome,
+    trialUsed: true,
+  });
+  assert.equal(decision.ok, false);
+  if (!decision.ok) {
+    assert.equal(decision.reason, "not_enough_tokens");
+    assert.equal(decision.required, 60);
+    assert.equal(decision.balance, 50);
+  }
+});
+
+test("набор списывает 60 токенов и шесть кадров без знака", () => {
+  const decision = decideStart("photoshoot", {
+    isAuthenticated: true,
+    tokens: 60,
+    trialUsed: false,
+  });
+  assert.equal(decision.ok, true);
+  if (decision.ok) {
+    assert.equal(decision.mode, "paid_photoshoot");
+    assert.equal(decision.tokensToCharge, 60);
+    assert.equal(decision.watermark, false);
+    assert.equal(decision.shotCount, SHOTS_IN_SET);
+  }
+});
+
+test("после входа одиночное фото платное", () => {
+  const decision = decideStart("single", {
+    isAuthenticated: true,
+    tokens: 10,
+    trialUsed: false,
+  });
+  assert.equal(decision.ok, true);
+  if (decision.ok) {
+    assert.equal(decision.mode, "paid_photo");
+    assert.equal(decision.tokensToCharge, 10);
+    assert.equal(decision.watermark, false);
+  }
+});
+
+test("у пробного фото два бесплатных варианта, потом дверь закрывается", () => {
+  assert.deepEqual(decideEdit({ mode: "trial_photo", watermark: true, editsUsed: 0 }), { ok: true });
+  assert.deepEqual(decideEdit({ mode: "trial_photo", watermark: true, editsUsed: 1 }), { ok: true });
+  assert.equal(decideEdit({ mode: "trial_photo", watermark: true, editsUsed: 2 }).ok, false);
+  assert.equal(decideEdit({ mode: "trial_photo", watermark: false, editsUsed: 0 }).ok, false);
+  assert.equal(decideEdit({ mode: "paid_photo", watermark: false, editsUsed: 0 }).ok, false);
+});
+
+test("чистое пробное фото открывается один раз на аккаунт", () => {
+  const jobs = [
+    { sessionId: "old", userId: "user", mode: "trial_photo" as const, watermark: false },
+    { sessionId: "new", userId: null, mode: "trial_photo" as const, watermark: true },
+    { sessionId: "other", userId: "stranger", mode: "paid_photo" as const, watermark: false },
+  ];
+  const attached = attachSessionJobs(jobs, "new", "user", true);
+  assert.equal(attached[0]?.watermark, false);
+  assert.equal(attached[1]?.watermark, true);
+  assert.equal(attached[1]?.userId, "user");
+  assert.equal(attached[2]?.userId, "stranger");
+});
+
+test("первый вход снимает водяной знак только с пробника этой сессии", () => {
+  const jobs = [
+    { sessionId: "new", userId: null, mode: "trial_photo" as const, watermark: true },
+    { sessionId: "new", userId: null, mode: "paid_photo" as const, watermark: false },
+  ];
+  const attached = attachSessionJobs(jobs, "new", "user", false);
+  assert.equal(attached[0]?.watermark, false);
+  assert.equal(attached[0]?.userId, "user");
+  assert.equal(attached[1]?.userId, "user");
+});
+
+test("каталог держит только фото и наборы нужного размера", () => {
+  assert.ok(templates.length > 0);
+  const slugs = new Set<string>();
+  for (const template of templates) {
+    assert.equal(slugs.has(template.slug), false);
+    slugs.add(template.slug);
+    if (template.kind === "photo") assert.equal(template.shots.length, 1);
+    if (template.kind === "photoshoot") assert.equal(template.shots.length, SHOTS_IN_SET);
+    if (template.audience === "self") assert.deepEqual([template.input.min, template.input.max], [1, 1]);
+    if (template.audience === "couple") assert.deepEqual([template.input.min, template.input.max], [2, 2]);
+    if (template.audience === "family") {
+      assert.ok(template.input.min >= 2);
+      assert.ok(template.input.max <= 4);
+    }
+    const title = `${template.title} ${template.summary}`.toLowerCase();
+    assert.equal(title.includes("резюме"), false);
+    assert.equal(title.includes("linkedin"), false);
+  }
+});
+
+test("цены пакетов сходятся с карточкой", () => {
+  const byId = Object.fromEntries(PACKS.map((pack) => [pack.id, pack]));
+  assert.equal(rubForTokens(byId.trial.priceRub, byId.trial.tokens, TOKENS.photo), 33);
+  assert.equal(rubForTokens(byId.start.priceRub, byId.start.tokens, TOKENS.photo), 29.9);
+  assert.equal(rubForTokens(byId.plus.priceRub, byId.plus.tokens, TOKENS.photo), 23.45);
+  assert.equal(rubForTokens(byId.max.priceRub, byId.max.tokens, TOKENS.photo), 19.8);
+  assert.equal(rubForTokens(byId.max.priceRub, byId.max.tokens, TOKENS.photoshoot), 118.8);
+  assert.equal(rubForTokens(byId.trial.priceRub, byId.trial.tokens, TOKENS.photoshoot), 198);
+});
+
+test("загрузка принимает форматы из сценария и требует согласие", () => {
+  const file = { name: "face.heic", type: "", size: 1000 };
+  assert.equal(validateUpload([file], { min: 1, max: 1 }, false), "Нужно подтвердить, что люди на фото согласны на обработку снимка.");
+  assert.equal(validateUpload([file], { min: 1, max: 1 }, true), null);
+  assert.equal(validateUpload([{ name: "note.txt", type: "text/plain", size: 10 }], { min: 1, max: 1 }, true)?.includes("JPG"), true);
+  assert.equal(validEmail("a@b.c"), true);
+  assert.equal(validEmail("нет"), false);
+});
+
+test("чужой результат не виден, обратный редирект не принимается", () => {
+  assert.equal(canAccessJob({ sessionId: "a", userId: null }, { sid: "a", userId: null }), true);
+  assert.equal(canAccessJob({ sessionId: "a", userId: "u" }, { sid: "b", userId: "u" }), true);
+  assert.equal(canAccessJob({ sessionId: "a", userId: "u" }, { sid: "b", userId: "x" }), false);
+  assert.equal(safeNextPath("https://evil.test"), "/gallery");
+  assert.equal(safeNextPath("//evil.test"), "/gallery");
+  assert.equal(safeNextPath("/g/1"), "/g/1");
+});

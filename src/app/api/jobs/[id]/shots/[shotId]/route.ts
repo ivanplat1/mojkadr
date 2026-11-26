@@ -1,0 +1,51 @@
+import { NextResponse } from "next/server";
+
+import { canAccessJob } from "@/lib/ownership";
+import { buildPreviewSvg } from "@/lib/preview";
+import { readStore } from "@/lib/store";
+import { readViewer } from "@/lib/viewer";
+
+export const runtime = "nodejs";
+
+type Context = { params: Promise<{ id: string; shotId: string }> };
+
+export async function GET(request: Request, context: Context) {
+  const { id, shotId } = await context.params;
+  const variant = new URL(request.url).searchParams.get("variant");
+  const viewer = await readViewer();
+  const job = readStore().jobs.find((item) => item.id === id);
+  if (!job || !canAccessJob(job, { sid: viewer.sid, userId: viewer.user?.id ?? null })) {
+    return NextResponse.json({ message: "Результат не найден." }, { status: 404 });
+  }
+
+  const shot = job.shots.find((item) => item.id === shotId);
+  if (!shot) {
+    return NextResponse.json({ message: "Кадр не найден." }, { status: 404 });
+  }
+
+  const wantClean = variant === "clean";
+  if (wantClean && job.watermark) {
+    return NextResponse.json(
+      { message: "Без водяного знака этот кадр откроется после входа." },
+      { status: 403 },
+    );
+  }
+
+  const svg = buildPreviewSvg({
+    title: job.templateTitle,
+    shotTitle: shot.title,
+    seed: shot.seed,
+    watermark: wantClean ? false : job.watermark,
+    version: job.editsUsed,
+  });
+
+  return new NextResponse(svg, {
+    headers: {
+      "Content-Type": "image/svg+xml; charset=utf-8",
+      "Cache-Control": "no-store",
+      "Content-Disposition": wantClean
+        ? `attachment; filename="${job.templateSlug}-${shot.templateShotId}.svg"`
+        : "inline",
+    },
+  });
+}
