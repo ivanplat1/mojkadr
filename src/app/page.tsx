@@ -1,115 +1,456 @@
 import Link from "next/link";
 
-import { TemplateCard } from "@/components/template-card";
-import { PACKS, formatRub, rubForTokens } from "@/lib/pricing";
+import { HomeLooksTabs } from "@/components/home-looks-tabs";
+import {
+  StepChooseIllustration,
+  StepResultIllustration,
+  StepUploadIllustration,
+} from "@/components/step-illustrations";
+import { ArtCanvas } from "@/components/template-artwork";
 import { TOKENS } from "@/lib/policy";
-import { templates } from "@/lib/templates";
+import { PACKS, formatRub, rubForTokens } from "@/lib/pricing";
+import { getTemplateArt } from "@/lib/template-art";
+import { audienceLabel, templates } from "@/lib/templates";
+import { formatTokens } from "@/lib/words";
+
+const COLLECTIONS = [
+  {
+    audience: "self" as const,
+    title: "Идеи для личных ИИ-фото",
+    subtitle: "Свет у окна, вечер в городе, цветы, прогулка и нарядные образы для ленты",
+    slugs: ["svet-u-okna", "obraz-s-tsvetami", "vecher-v-gorode"],
+  },
+  {
+    audience: "couple" as const,
+    title: "Идеи для парных ИИ-фото",
+    subtitle: "Совместный кадр или серия из 6 фото по двум отдельным снимкам",
+    slugs: ["vyhodnye-vdvoem", "kadr-vdvoem", "u-vody"],
+  },
+  {
+    audience: "family" as const,
+    title: "Идеи для семейных ИИ-фото",
+    subtitle: "Тёплый домашний портрет и серия выходного дня без сборов в студию",
+    slugs: ["semeynye-vyhodnye", "semeyny-portret", "utro-doma"],
+  },
+];
+
+const FAQ_ITEMS = [
+  {
+    q: "Что такое МойКадр и как он работает?",
+    a: "МойКадр — веб-сервис для создания одиночных ИИ-фото и готовых фотосессий из 6 кадров по вашим снимкам. Вы выбираете готовый образ из каталога, загружаете фото анфас и получаете серию кадров без фотографа, студии и написания промптов.",
+  },
+  {
+    q: "Правда ли можно сделать первое фото бесплатно и до регистрации?",
+    a: "Да. Гость может выбрать образ, загрузить фото и сразу получить пробный кадр с водяным знаком. До входа можно сделать ещё 2 варианта, чтобы довести кадр. При входе этот результат не пропадает — водяной знак снимается, а на баланс начисляются 50 приветственных токенов.",
+  },
+  {
+    q: "Чем отличается одно фото от фотосессии?",
+    a: "Одиночное фото — это один готовый кадр за 10 токенов. Фотосессия — целая серия из 6 кадров одного образа в разных ракурсах и крупностях с одной загрузки за 60 токенов.",
+  },
+  {
+    q: "Нужно ли придумывать и писать текстовые промпты?",
+    a: "Нет. В сервисе нет свободной генерации по тексту: вы всегда выбираете проверенный образ из каталога, а сценарий света и ракурсов уже собран внутри шаблона.",
+  },
+  {
+    q: "Какие фото подойдут для загрузки?",
+    a: "Обычные чёткие снимки анфас при хорошем свете в форматах JPG, PNG, WEBP или HEIC (включая фото с iPhone) размером до 8 МБ. Для личного образа нужно 1 фото, для парного — 2, для семейного — от 2 до 4.",
+  },
+  {
+    q: "Почему сейчас на картинке макет, а не моё лицо?",
+    a: "Текущая сборка — рабочий каркас продукта. В нём полностью работают правила пробника, вариантов, токенов и галереи, но нейросеть пока не подключена и пиксели ваших фото никуда не отправляются. Оплата и боевая генерация включатся после тестового прогона модели и замера себестоимости.",
+  },
+  {
+    q: "Что происходит с моими фотографиями?",
+    a: "В прототипе проверяются только формат и размер файла, а сами пиксели не сохраняются на диск. Перед подключением реальной модели появятся отдельное согласие на обработку, автоматическое удаление исходников и запрет на использование фото в обучении.",
+  },
+];
 
 export default function HomePage() {
-  const cheapest = PACKS[PACKS.length - 1];
-  const setPrice = rubForTokens(cheapest.priceRub, cheapest.tokens, TOKENS.photoshoot);
+  const singleTemplates = templates.filter((item) => item.kind === "photo");
+  const photoshootTemplates = templates.filter((item) => item.kind === "photoshoot");
+  const marqueeTemplates = [...templates.slice(0, 8), ...templates.slice(0, 8)];
+
+  const cheapestPack = PACKS[PACKS.length - 1];
+  const minSetPrice = rubForTokens(cheapestPack.priceRub, cheapestPack.tokens, TOKENS.photoshoot);
+  const minPhotoPrice = rubForTokens(cheapestPack.priceRub, cheapestPack.tokens, TOKENS.photo);
 
   return (
     <>
-      <section className="hero">
-        <div>
-          <p className="eyebrow">Россия · первое фото до оплаты</p>
-          <h1>Фотосессия без студии и фотографа</h1>
-          <p className="lede">
-            Загрузите своё фото и получите один кадр или набор из шести. Не нужно записываться, краситься и
-            платить за час съёмки. Первое фото собирается сразу, с водяным знаком, и не пропадает на стене
-            регистрации.
-          </p>
-          <div className="actions">
-            <Link className="button" href="/templates?kind=photo">
-              Создать фото бесплатно
-            </Link>
-            <Link className="button secondary" href="/templates?kind=photoshoot">
-              Смотреть наборы
+      {/* 1. HERO + MARQUEE */}
+      <section id="hero" className="hero-section">
+        <div className="container">
+          <div className="hero-top">
+            <div className="hero-eyebrow">
+              <span className="hero-eyebrow-dot" aria-hidden="true" />
+              <span>Нейрофотосессия по вашему фото · Россия</span>
+            </div>
+
+            <h1 className="hero-title">
+              <span className="hero-highlight">ИИ фото</span> с вашим лицом{" "}
+              <span className="hero-italic">без фотографа и студии</span>
+            </h1>
+
+            <p className="hero-subtitle">
+              Загрузите своё фото и получите один кадр или готовую фотосессию из 6 снимков — личные, парные и семейные
+              образы за пару минут. Первое фото собирается бесплатно и до регистрации.
+            </p>
+
+            <div className="hero-actions">
+              <Link className="btn btn-rose btn-lg" href="/templates?kind=photo">
+                Создать фото бесплатно
+              </Link>
+              <Link className="btn btn-outline btn-lg" href="/templates?kind=photoshoot">
+                Смотреть фотосессии (6 фото)
+              </Link>
+            </div>
+
+            <p className="hero-micro">
+              1-й кадр бесплатно с двумя вариантами · {formatTokens(TOKENS.welcome)} после входа · JPG, PNG, WEBP, HEIC
+            </p>
+          </div>
+        </div>
+
+        <div className="hero-marquee" aria-label="Примеры готовых образов">
+          <div className="hero-marquee-track">
+            {marqueeTemplates.map((template, index) => {
+              const art = getTemplateArt(template.slug);
+              return (
+                <Link
+                  key={`${template.slug}-${index}`}
+                  href={`/templates/${template.slug}`}
+                  className="hero-slide"
+                >
+                  <div className="hero-slide-art">
+                    <ArtCanvas
+                      palette={art.main}
+                      id={`hero-${template.slug}-${index}`}
+                      label={template.title}
+                    />
+                  </div>
+                  <span className="hero-slide-badge">
+                    {template.kind === "photoshoot" ? "6 фото · набор" : art.badge ?? "1 фото"}
+                  </span>
+                  <div className="hero-slide-caption">
+                    <strong>{template.title}</strong>
+                    <span>{audienceLabel[template.audience]}</span>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* 2. KEY HIGHLIGHTS STRIP */}
+      <section className="highlights-strip" aria-label="Ключевые правила сервиса">
+        <div className="container">
+          <div className="highlights-grid">
+            <div className="highlight-card">
+              <p className="highlight-value">1-е фото бесплатно</p>
+              <p className="highlight-desc">Собирается до регистрации, не пропадает на входе + 2 бесплатных варианта.</p>
+            </div>
+            <div className="highlight-card">
+              <p className="highlight-value">6 кадров в наборе</p>
+              <p className="highlight-desc">Полноценная фотосессия в одном образе и разных ракурсах с одной загрузки.</p>
+            </div>
+            <div className="highlight-card">
+              <p className="highlight-value">{formatTokens(TOKENS.welcome)}</p>
+              <p className="highlight-desc">Приветственный баланс на первую почту + чистое скачивание пробного кадра.</p>
+            </div>
+            <div className="highlight-card">
+              <p className="highlight-value">Без промптов</p>
+              <p className="highlight-desc">Выбирайте готовые образы для себя, пары или семьи — текст писать не нужно.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 3. COLLECTIONS BY THEME — Facee #trend-tags 3-photo collage grid */}
+      <section id="collections" className="section-block">
+        <div className="container">
+          <div className="section-header">
+            <h2>Подборки образов по темам</h2>
+            <p>
+              Готовые тематические коллекции — выберите сценарий и создайте ИИ-фото по собственному снимку без студии и
+              визажиста
+            </p>
+          </div>
+
+          <div className="collage-grid-3">
+            {COLLECTIONS.map((col) => {
+              const count = templates.filter((item) => item.audience === col.audience).length;
+              const mainArt = getTemplateArt(col.slugs[0]).main;
+              const topArt = getTemplateArt(col.slugs[1]).main;
+              const bottomArt = getTemplateArt(col.slugs[2]).main;
+
+              return (
+                <Link key={col.audience} href={`/templates?audience=${col.audience}`} className="collage-card">
+                  <div className="collage-frame">
+                    <div className="collage-badge">{count} образов</div>
+                    <div className="collage-main">
+                      <ArtCanvas palette={mainArt} id={`col-${col.audience}-m`} label={col.title} />
+                    </div>
+                    <div className="collage-side">
+                      <div className="collage-thumb">
+                        <ArtCanvas palette={topArt} id={`col-${col.audience}-t`} compact />
+                      </div>
+                      <div className="collage-thumb">
+                        <ArtCanvas palette={bottomArt} id={`col-${col.audience}-b`} compact />
+                      </div>
+                    </div>
+                  </div>
+                  <div className="collage-caption">
+                    <h3 className="collage-title">{col.title}</h3>
+                    <p className="collage-sub">{col.subtitle}</p>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+
+          <div className="section-footer-cta">
+            <Link className="btn btn-outline btn-lg" href="/templates">
+              Смотреть все готовые образы ({templates.length})
             </Link>
           </div>
         </div>
-        <div className="stack" aria-hidden="true">
-          <div className="frame self">Один кадр</div>
-          <div className="frame couple">Набор из шести</div>
+      </section>
+
+      {/* 4. SINGLE LOOKS WITH INTERACTIVE TABS — Facee .home-tabs */}
+      <section id="single-looks" className="section-block">
+        <div className="container">
+          <div className="section-header">
+            <h2>Одиночные ИИ-фото по вашему снимку</h2>
+            <p>
+              Один выразительный кадр для соцсети или близких — {formatTokens(TOKENS.photo)} после входа, а самый первый
+              кадр бесплатно
+            </p>
+          </div>
+
+          <HomeLooksTabs items={singleTemplates} />
         </div>
       </section>
 
-      <section className="section">
-        <h2>Два действия и ничего лишнего</h2>
-        <div className="grid">
-          <article className="panel" style={{ padding: 16 }}>
-            <h3>Одно фото</h3>
-            <p>Готовый образ для соцсети или чтобы отправить близким. Первое — бесплатно и с водяным знаком.</p>
-          </article>
-          <article className="panel" style={{ padding: 16 }}>
-            <h3>Фотосессия</h3>
-            <p>Шесть кадров одного образа с одной загрузки. Набор открывается после входа и списывает 60 токенов.</p>
-          </article>
+      {/* 5. PHOTOSHOOT PACKS (6 SHOTS) — Facee #packs */}
+      <section id="packs" className="section-block">
+        <div className="container">
+          <div className="section-header">
+            <h2>Готовые ИИ-фотосессии из 6 кадров</h2>
+            <p>
+              Каждая фотосессия — серия из 6 кадров одного образа в разных планах и ракурсах. Списывает{" "}
+              {formatTokens(TOKENS.photoshoot)} целиком, без доплат за отдельные кадры.
+            </p>
+          </div>
+
+          <div className="collage-grid-packs">
+            {photoshootTemplates.map((pack) => {
+              const art = getTemplateArt(pack.slug);
+              return (
+                <Link key={pack.slug} href={`/templates/${pack.slug}`} className="collage-card">
+                  <div className="collage-frame">
+                    <div className="collage-badge">{pack.shots.length} фото в наборе</div>
+                    <div className="collage-main">
+                      <ArtCanvas palette={art.main} id={`pack-${pack.slug}-m`} label={pack.title} />
+                    </div>
+                    <div className="collage-side">
+                      <div className="collage-thumb">
+                        <ArtCanvas palette={art.sideTop} id={`pack-${pack.slug}-t`} compact />
+                      </div>
+                      <div className="collage-thumb">
+                        <ArtCanvas palette={art.sideBottom} id={`pack-${pack.slug}-b`} compact />
+                      </div>
+                    </div>
+                  </div>
+                  <div className="collage-caption">
+                    <div className="pack-meta-row">
+                      <span className="pack-price-chip">{formatTokens(TOKENS.photoshoot)}</span>
+                      <span className="pack-audience-chip">{audienceLabel[pack.audience]}</span>
+                    </div>
+                    <h3 className="collage-title">{pack.title}</h3>
+                    <p className="collage-sub">{pack.summary}</p>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+
+          <div className="section-footer-cta">
+            <Link className="btn btn-rose btn-lg" href="/templates?kind=photoshoot">
+              Выбрать фотосессию
+            </Link>
+          </div>
         </div>
       </section>
 
-      <section className="section">
-        <h2>Как это проходит</h2>
-        <ol className="steps">
-          <li>Выбираете готовый образ. Свой промпт писать не нужно.</li>
-          <li>Загружаете фото в JPG, PNG, WEBP или HEIC.</li>
-          <li>Подтверждаете. Гость получает пробный кадр, аккаунт — кадр или набор за токены.</li>
-          <li>Забираете результат в галерею. После входа пробное фото скачивается без знака.</li>
-        </ol>
-      </section>
+      {/* 6. HOW IT WORKS — Facee 3-step staggered editorial section */}
+      <section id="how-it-works" className="section-block">
+        <div className="container">
+          <div className="section-header">
+            <h2>Как создать свои ИИ фото?</h2>
+            <p>Три простых шага к персональной онлайн-фотосессии без сборов и поездок в студию</p>
+          </div>
 
-      <section className="section">
-        <div className="note">
-          <strong>Честное первое фото. </strong>
-          До регистрации можно собрать один кадр, посмотреть его и сделать ещё два варианта. Снимок не
-          выбрасывается, когда просим войти. После входа этот кадр скачивается в нормальном виде, и на баланс
-          падает 50 токенов. На набор из шести этих токенов не хватает: набор и есть первая покупка.
+          <div className="steps-grid">
+            <div className="step-card">
+              <div className="step-meta">
+                <span className="step-num">01</span>
+                <h3 className="step-title">Выберите образ</h3>
+                <p className="step-text">
+                  Личный портрет, парный кадр или готовую фотосессию из 6 снимков — писать промпты не нужно.
+                </p>
+              </div>
+              <div className="step-visual">
+                <StepChooseIllustration />
+              </div>
+            </div>
+
+            <div className="step-card step-card--reversed">
+              <div className="step-meta">
+                <span className="step-num">02</span>
+                <h3 className="step-title">Загрузите свои фото</h3>
+                <p className="step-text">
+                  Одно фото для личного образа, два для парного или от двух до четырёх для семейного кадра.
+                </p>
+              </div>
+              <div className="step-visual">
+                <StepUploadIllustration />
+              </div>
+            </div>
+
+            <div className="step-card">
+              <div className="step-meta">
+                <span className="step-num">03</span>
+                <h3 className="step-title">Заберите результат</h3>
+                <p className="step-text">
+                  Пробный кадр готов сразу с двумя вариантами. Войдите по почте — снимем водяной знак и начислим 50
+                  токенов.
+                </p>
+              </div>
+              <div className="step-visual">
+                <StepResultIllustration />
+              </div>
+            </div>
+          </div>
+
+          <div className="section-footer-cta">
+            <Link className="btn btn-rose btn-lg" href="/templates">
+              Создать свою фотосессию
+            </Link>
+          </div>
         </div>
       </section>
 
-      <section className="section">
-        <h2>Образы под ленту, пару и семью</h2>
-        <div className="grid">
-          {templates.slice(0, 4).map((template) => (
-            <TemplateCard key={template.slug} template={template} />
-          ))}
+      {/* 7. HONEST TRIAL & STUDIO PRICE COMPARISON */}
+      <section className="section-block">
+        <div className="container">
+          <div className="honest-grid">
+            <div className="editorial-card">
+              <span className="page-eyebrow">Честный онбординг</span>
+              <h3>Первое фото не пропадает на экране входа</h3>
+              <p className="muted">
+                Мы сдвинули регистрацию на момент скачивания, чтобы вы сначала увидели результат, а не глухую стену
+                входа и оплаты.
+              </p>
+              <ul className="check-list">
+                <li>
+                  <span className="check-icon" aria-hidden="true">✓</span>
+                  <span>Пробный кадр собирается без аккаунта и сразу попадает в вашу галерею.</span>
+                </li>
+                <li>
+                  <span className="check-icon" aria-hidden="true">✓</span>
+                  <span>До входа можно сделать ещё 2 варианта того же кадра бесплатно.</span>
+                </li>
+                <li>
+                  <span className="check-icon" aria-hidden="true">✓</span>
+                  <span>После входа по почте этот же кадр открывается без водяного знака + 50 токенов в подарок.</span>
+                </li>
+                <li>
+                  <span className="check-icon" aria-hidden="true">✓</span>
+                  <span>Никаких скрытых подписок и списаний: оплата будет только за понятные пакеты токенов.</span>
+                </li>
+              </ul>
+            </div>
+
+            <div className="editorial-card editorial-card--warm">
+              <span className="page-eyebrow">Ориентир стоимости</span>
+              <h3>Дешевле часа с фотографом</h3>
+              <p className="muted">
+                Оплата включится после замера реальной себестоимости модели. Предварительные ориентиры пакетов:
+              </p>
+
+              <div className="compare-rows">
+                <div className="compare-row">
+                  <span>Студийная съёмка (1 час)</span>
+                  <strong>от 2 000–4 000 ₽</strong>
+                </div>
+                <div className="compare-row">
+                  <span>Одно ИИ-фото (10 токенов)</span>
+                  <strong>от {formatRub(minPhotoPrice)}</strong>
+                </div>
+                <div className="compare-row compare-row--accent">
+                  <span>Фотосессия 6 фото (60 токенов)</span>
+                  <strong>от {formatRub(minSetPrice)}</strong>
+                </div>
+              </div>
+
+              <Link className="btn btn-dark" href="/pricing">
+                Смотреть все пакеты токенов
+              </Link>
+            </div>
+          </div>
         </div>
-        <p>
-          <Link href="/templates">Все шаблоны</Link>
-        </p>
       </section>
 
-      <section className="section">
-        <h2>Дешевле часа с фотографом</h2>
-        <p className="lede">
-          В карточке проекта студийная и частная семейная съёмка в Москве начинается от 2&nbsp;000–4&nbsp;000&nbsp;₽
-          за час. На самом большом пакете набор из шести кадров выходит около {formatRub(setPrice)}. Это ориентир,
-          не прайс: оплата включится после замера себестоимости генерации.
-        </p>
-        <Link className="button secondary" href="/pricing">
-          Смотреть пакеты
-        </Link>
+      {/* 8. FAQ — Facee accordion */}
+      <section id="faq" className="section-block">
+        <div className="container-narrow">
+          <div className="section-header">
+            <h2>Часто задаваемые вопросы</h2>
+          </div>
+
+          <div className="faq-list">
+            {FAQ_ITEMS.map((item) => (
+              <details key={item.q} className="faq-item">
+                <summary className="faq-summary">{item.q}</summary>
+                <p className="faq-answer">{item.a}</p>
+              </details>
+            ))}
+          </div>
+        </div>
       </section>
 
-      <section className="section faq">
-        <h2>Коротко о границах</h2>
-        <details>
-          <summary>Можно просто написать промпт?</summary>
-          <p>Нет. Кадр собирается только из вашего фото и готового образа.</p>
-        </details>
-        <details>
-          <summary>Это редактор, причёска или видео?</summary>
-          <p>Нет. В первом запуске только одно фото и фотосессия-набор.</p>
-        </details>
-        <details>
-          <summary>Сделаете фото для резюме?</summary>
-          <p>Нет. Деловые портреты, LinkedIn и резюме в этот сервис не входят.</p>
-        </details>
-        <details>
-          <summary>Почему на картинке нет моего лица?</summary>
-          <p>Потому что сейчас подключён макет. Лицо появится, когда будет выбран провайдер генерации и посчитана цена кадра.</p>
-        </details>
+      {/* 9. DARK CONVERSION BANNER — Facee #banner */}
+      <section className="section-block" style={{ paddingTop: 16 }}>
+        <div className="container">
+          <div className="cta-banner">
+            <div className="cta-banner-body">
+              <h2 className="cta-banner-title">Готовы создать свою фотосессию с ИИ?</h2>
+              <p className="cta-banner-text">
+                Выберите готовый образ, загрузите снимок и посмотрите первый результат бесплатно — без студии, макияжа и
+                долгих сборов.
+              </p>
+              <div>
+                <Link className="btn btn-white btn-lg" href="/templates">
+                  Создать фотосессию →
+                </Link>
+              </div>
+            </div>
+
+            <div className="cta-banner-visual" aria-hidden="true">
+              <div className="cta-banner-slot">
+                <ArtCanvas palette={getTemplateArt("prazdnichny-vyhod").main} id="banner-1" compact />
+              </div>
+              <div className="cta-banner-stack">
+                <div className="cta-banner-slot">
+                  <ArtCanvas palette={getTemplateArt("svet-u-okna").main} id="banner-2" compact />
+                </div>
+                <div className="cta-banner-slot">
+                  <ArtCanvas palette={getTemplateArt("vyhodnye-vdvoem").main} id="banner-3" compact />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
       </section>
     </>
   );

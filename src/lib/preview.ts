@@ -6,7 +6,14 @@ function escapeXml(value: string): string {
     .replaceAll('"', "&quot;");
 }
 
-const PALETTES = ["#8c3a3a", "#2f5d50", "#3d4c7a", "#8a5a2a", "#6d3f66", "#3f5f4a"];
+const PALETTES = [
+  { from: "#f2dec8", via: "#cfa888", to: "#6b4735", glow: "#fff7ea" },
+  { from: "#28223d", via: "#4c3354", to: "#171324", glow: "#ffb570" },
+  { from: "#f7dce2", via: "#d99aa8", to: "#7d4152", glow: "#fff5f7" },
+  { from: "#c7e1ea", via: "#6fa1b8", to: "#274c63", glow: "#fff4d9" },
+  { from: "#5e2334", via: "#8c3549", to: "#2b1019", glow: "#ffe1b0" },
+  { from: "#d7dfd4", via: "#7f9982", to: "#2d4537", glow: "#f7faed" },
+];
 
 export function buildPreviewSvg(input: {
   title: string;
@@ -15,20 +22,48 @@ export function buildPreviewSvg(input: {
   watermark: boolean;
   version: number;
 }): string {
-  const color = PALETTES[Math.abs(input.seed) % PALETTES.length];
-  const shift = (Math.abs(input.seed) % 80) + 20;
+  const palette = PALETTES[Math.abs(input.seed) % PALETTES.length];
+  const shift = (Math.abs(input.seed) % 50) + 15;
   const watermark = input.watermark
-    ? `<text x="450" y="620" text-anchor="middle" fill="#1c1917" fill-opacity="0.45" font-size="54" font-family="Georgia, serif" transform="rotate(-28 450 620)">Водяной знак</text>`
+    ? `<g opacity="0.52" transform="rotate(-26 450 580)">
+        <rect x="130" y="510" width="640" height="118" rx="59" fill="#1c1917" fill-opacity="0.34"/>
+        <text x="450" y="586" text-anchor="middle" fill="#ffffff" font-size="48" font-weight="600" font-family="system-ui, -apple-system, sans-serif" letter-spacing="4">МОЙКАДР · ПРОБНИК</text>
+      </g>`
     : "";
 
   return `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="900" height="1200" viewBox="0 0 900 1200">
-  <rect width="900" height="1200" fill="#f3ece4"/>
-  <rect x="70" y="${shift}" width="760" height="860" rx="28" fill="${color}"/>
-  <rect x="110" y="${shift + 40}" width="680" height="780" rx="18" fill="#f7f1ea" fill-opacity="0.16"/>
-  <text x="80" y="980" fill="#1c1917" font-size="42" font-family="Georgia, serif">${escapeXml(input.title)}</text>
-  <text x="80" y="1040" fill="#4a433d" font-size="28" font-family="Georgia, serif">${escapeXml(input.shotTitle)}</text>
-  <text x="80" y="1100" fill="#6b625b" font-size="22" font-family="Georgia, serif">Макет ${input.version + 1}. Лицо с фото сюда не переносится.</text>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="${palette.from}"/>
+      <stop offset="54%" stop-color="${palette.via}"/>
+      <stop offset="100%" stop-color="${palette.to}"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="72%" cy="18%" r="65%">
+      <stop offset="0%" stop-color="${palette.glow}" stop-opacity="0.52"/>
+      <stop offset="100%" stop-color="${palette.glow}" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="scrim" x1="0" y1="0.55" x2="0" y2="1">
+      <stop offset="0%" stop-color="#140f0c" stop-opacity="0"/>
+      <stop offset="100%" stop-color="#140f0c" stop-opacity="0.78"/>
+    </linearGradient>
+  </defs>
+  <rect width="900" height="1200" fill="url(#bg)"/>
+  <rect width="900" height="1200" fill="url(#glow)"/>
+  <circle cx="${450 + (shift - 40)}" cy="430" r="132" fill="#ffffff" fill-opacity="0.16"/>
+  <path d="M230 960 C270 720, 350 620, 450 620 C550 620, 630 720, 670 960 Z" fill="#ffffff" fill-opacity="0.18"/>
+  <g stroke="#ffffff" stroke-opacity="0.45" stroke-width="3" fill="none">
+    <path d="M54 96 V54 H96"/>
+    <path d="M804 54 H846 V96"/>
+    <path d="M54 1104 V1146 H96"/>
+    <path d="M804 1146 H846 V1104"/>
+  </g>
+  <rect width="900" height="1200" fill="url(#scrim)"/>
+  <rect x="54" y="64" width="232" height="44" rx="22" fill="#1c1917" fill-opacity="0.34"/>
+  <text x="170" y="93" text-anchor="middle" fill="#ffffff" font-size="20" font-weight="600" font-family="system-ui, -apple-system, sans-serif">Вариант ${input.version + 1} · Макет</text>
+  <text x="64" y="1020" fill="#ffffff" font-size="52" font-family="Georgia, serif">${escapeXml(input.title)}</text>
+  <text x="64" y="1078" fill="#f5ede4" font-size="30" font-family="system-ui, -apple-system, sans-serif">${escapeXml(input.shotTitle)}</text>
+  <text x="64" y="1128" fill="#e5d6c5" font-size="22" font-family="system-ui, -apple-system, sans-serif">Прототип МойКадр · лицо с исходника не передаётся</text>
   ${watermark}
 </svg>`;
 }

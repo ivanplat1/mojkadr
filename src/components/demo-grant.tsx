@@ -20,11 +20,15 @@ export function DemoGrant() {
   }
 
   return (
-    <div className="actions">
-      <button className="button secondary" type="button" disabled={pending} onClick={grant}>
+    <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 12 }}>
+      <button className="btn btn-dark" type="button" disabled={pending} onClick={grant}>
         {pending ? "Начисляем…" : "Демо: начислить 100 токенов"}
       </button>
-      {message ? <p className="warn">{message}</p> : null}
+      {message ? (
+        <span className="alert alert-warn" style={{ padding: "8px 14px" }}>
+          {message}
+        </span>
+      ) : null}
     </div>
   );
 }

@@ -23,40 +23,55 @@ export default async function ResultPage({ params }: Props) {
   const editsLeft = TOKENS.freeEdits - job.editsUsed;
 
   return (
-    <>
-      <header className="page-header">
-        <p className="eyebrow">{formatWhen(job.createdAt)}</p>
-        <h1>{job.templateTitle}</h1>
-        <p className="lede">
+    <div className="container" style={{ paddingBottom: 56 }}>
+      <header className="page-hero">
+        <nav className="breadcrumbs" aria-label="Хлебные крошки">
+          <Link href="/">Главная</Link>
+          <span>/</span>
+          <Link href="/gallery">Галерея</Link>
+          <span>/</span>
+          <span>{job.templateTitle}</span>
+        </nav>
+        <p className="page-eyebrow">{formatWhen(job.createdAt)}</p>
+        <h1 className="page-title">{job.templateTitle}</h1>
+        <p className="page-lede">
           {job.mode === "paid_photoshoot"
-            ? `Набор готов. Списано ${formatTokens(job.tokensCharged)}.`
+            ? `Фотосессия готова. Списано ${formatTokens(job.tokensCharged)}.`
             : job.mode === "paid_photo"
               ? `Кадр готов. Списано ${formatTokens(job.tokensCharged)}.`
-              : "Пробный кадр. Это макет, не перенос лица."}
+              : "Пробный кадр собран. В режиме прототипа на выходе макет без переноса лица."}
         </p>
       </header>
 
       {job.watermark && !viewer.user ? (
-        <p className="warn">
-          На кадре водяной знак. Он не исчезнет, если закрыть страницу: войдите с этой же сессии, и мы откроем
-          скачивание. Новым аккаунтам ещё начисляется {formatTokens(TOKENS.welcome)}.
-          {editsLeft > 0
-            ? ` До входа можно собрать ещё ${editsLeft === 1 ? "один вариант" : "два варианта"}.`
-            : " Бесплатные варианты закончились."}
-        </p>
+        <div className="alert alert-warn">
+          <p>
+            На кадре стоит водяной знак. Он не исчезнет, если закрыть страницу: войдите с этой же сессии, и мы откроем
+            чистое скачивание. Новым аккаунтам начисляется {formatTokens(TOKENS.welcome)}.
+            {editsLeft > 0
+              ? ` До входа можно собрать ещё ${editsLeft === 1 ? "один вариант" : "два варианта"}.`
+              : " Бесплатные варианты закончились."}
+          </p>
+        </div>
       ) : null}
+
       {job.watermark && viewer.user ? (
-        <p className="warn">
-          В этом аккаунте чистое пробное фото уже открывали. Этот кадр остаётся с водяным знаком. Следующий образ
-          списывает токены.
-        </p>
+        <div className="alert alert-warn">
+          <p>
+            В этом аккаунте чистое пробное фото уже открывали. Этот кадр остаётся с водяным знаком. Следующий образ
+            списывает токены.
+          </p>
+        </div>
       ) : null}
 
       <div className="shot-grid">
         {job.shots.map((shot) => (
-          <figure key={shot.id}>
+          <figure key={shot.id} className="shot-card">
             <img src={`/api/jobs/${job.id}/shots/${shot.id}`} alt={shot.title} />
-            <figcaption>{shot.title}</figcaption>
+            <figcaption>
+              <span>{shot.title}</span>
+              {!job.watermark ? <span className="pack-price-chip">Готово</span> : null}
+            </figcaption>
           </figure>
         ))}
       </div>
@@ -70,9 +85,12 @@ export default async function ResultPage({ params }: Props) {
         shots={job.shots.map((shot) => ({ id: shot.id, title: shot.title }))}
         returnPath={`/g/${job.id}`}
       />
-      <p>
-        <Link href="/gallery">В галерею</Link>
+
+      <p style={{ marginTop: 24 }}>
+        <Link className="btn btn-outline" href="/gallery">
+          ← Вернуться в галерею
+        </Link>
       </p>
-    </>
+    </div>
   );
 }

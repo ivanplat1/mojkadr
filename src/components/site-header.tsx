@@ -1,32 +1,23 @@
-import Link from "next/link";
-
-import { formatTokens } from "@/lib/words";
+import { templates } from "@/lib/templates";
 import { readViewer } from "@/lib/viewer";
 
-import { LogoutButton } from "./logout-button";
+import { HeaderNav } from "./header-nav";
 
 export async function SiteHeader() {
   const viewer = await readViewer();
+  const counts = {
+    all: templates.length,
+    photo: templates.filter((item) => item.kind === "photo").length,
+    photoshoot: templates.filter((item) => item.kind === "photoshoot").length,
+    self: templates.filter((item) => item.audience === "self").length,
+    couple: templates.filter((item) => item.audience === "couple").length,
+    family: templates.filter((item) => item.audience === "family").length,
+  };
 
   return (
-    <header className="topbar shell">
-      <Link className="brand" href="/">
-        ИИ-фото
-      </Link>
-      <nav className="nav" aria-label="Основное меню">
-        <Link href="/templates">Шаблоны</Link>
-        <Link href="/gallery">Галерея</Link>
-        <Link href="/pricing">Цена</Link>
-        <Link href="/privacy">Фото и данные</Link>
-        {viewer.user ? (
-          <>
-            <span className="balance">{formatTokens(viewer.user.tokens)}</span>
-            <LogoutButton />
-          </>
-        ) : (
-          <Link href="/login">Войти</Link>
-        )}
-      </nav>
-    </header>
+    <HeaderNav
+      user={viewer.user ? { email: viewer.user.email, tokens: viewer.user.tokens } : null}
+      counts={counts}
+    />
   );
 }

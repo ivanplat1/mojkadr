@@ -3,9 +3,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { CreateForm } from "@/components/create-form";
-import { tokenCost } from "@/lib/pricing";
+import { ArtCanvas } from "@/components/template-artwork";
 import { TOKENS } from "@/lib/policy";
-import { getTemplate } from "@/lib/templates";
+import { tokenCost } from "@/lib/pricing";
+import { getTemplateArt } from "@/lib/template-art";
+import { audienceLabel, getTemplate, kindLabel } from "@/lib/templates";
 import { readViewer } from "@/lib/viewer";
 import { formatTokens } from "@/lib/words";
 
@@ -25,6 +27,8 @@ export default async function CreatePage({ params, searchParams }: Props) {
 
   const requested = (await searchParams).mode;
   const viewer = await readViewer();
+  const art = getTemplateArt(template.slug);
+
   const intent: "trial" | "set" | "photo" =
     template.kind === "photoshoot" && requested === "trial"
       ? "trial"
@@ -39,18 +43,19 @@ export default async function CreatePage({ params, searchParams }: Props) {
   if (intent === "trial" || (intent === "photo" && trialAvailable)) {
     if (viewer.user) block = "Пробный кадр доступен только до регистрации.";
     else if (viewer.trialUsed) block = "Бесплатное фото в этой сессии уже собрано.";
-    else submitLabel = "Собрать бесплатно, с водяным знаком";
+    else submitLabel = "Собрать бесплатно с водяным знаком";
   } else if (!viewer.user) {
     block =
       intent === "set"
-        ? "Набор из 6 фото откроется после входа."
+        ? "Набор из 6 фото откроется после входа по почте."
         : "Бесплатное фото уже использовано. Войдите, чтобы продолжить за токены.";
   } else {
     const cost = intent === "set" ? tokenCost("photoshoot") : TOKENS.photo;
     if (viewer.user.tokens < cost) {
       block = `Нужно ${formatTokens(cost)}, на балансе ${formatTokens(viewer.user.tokens)}.`;
     } else {
-      submitLabel = intent === "set" ? `Списать ${formatTokens(cost)} и собрать набор` : `Списать ${formatTokens(cost)}`;
+      submitLabel =
+        intent === "set" ? `Списать ${formatTokens(cost)} и собрать 6 фото` : `Списать ${formatTokens(cost)} и собрать фото`;
     }
   }
 
@@ -58,47 +63,96 @@ export default async function CreatePage({ params, searchParams }: Props) {
   const loginHref = `/login?next=${encodeURIComponent(intent === "set" ? `/create/${template.slug}?mode=set` : `/create/${template.slug}`)}`;
 
   return (
-    <>
-      <header className="page-header">
-        <p className="eyebrow">{template.title}</p>
-        <h1>{showTrial ? "Пробное фото" : intent === "set" ? "Фотосессия из 6 кадров" : "Новое фото"}</h1>
-        <p className="lede">{template.input.hint}</p>
-      </header>
-      {showTrial && template.kind === "photoshoot" ? (
-        <p className="note">
-          Бесплатно откроется первый кадр набора: «{template.shots[0]?.title}». Остальные пять — после входа и{" "}
-          {formatTokens(TOKENS.photoshoot)}.
+    <div className="container">
+      <header className="page-hero">
+        <nav className="breadcrumbs" aria-label="Хлебные крошки">
+          <Link href="/">Главная</Link>
+          <span>/</span>
+          <Link href="/templates">Образы</Link>
+          <span>/</span>
+          <Link href={`/templates/${template.slug}`}>{template.title}</Link>
+          <span>/</span>
+          <span>Загрузка</span>
+        </nav>
+        <p className="page-eyebrow">
+          {kindLabel[template.kind]} · {audienceLabel[template.audience]}
         </p>
-      ) : null}
-      {block ? (
-        <div className="warn">
-          <p>{block}</p>
-          <div className="actions">
-            {!viewer.user ? (
-              <Link className="button" href={loginHref}>
-                Войти
-              </Link>
-            ) : (
-              <Link className="button" href="/pricing">
-                Как устроены пакеты
-              </Link>
-            )}
-            {template.kind === "photoshoot" && trialAvailable ? (
-              <Link className="button secondary" href={`/create/${template.slug}?mode=trial`}>
-                Один кадр бесплатно
-              </Link>
-            ) : null}
-          </div>
+        <h1 className="page-title">
+          {showTrial ? "Собрать пробное фото" : intent === "set" ? "Собрать фотосессию из 6 кадров" : "Собрать новое фото"}
+        </h1>
+        <p className="page-lede">{template.input.hint}</p>
+      </header>
+
+      <div className="studio-layout">
+        <div className="studio-card">
+          {showTrial && template.kind === "photoshoot" ? (
+            <div className="alert alert-info" style={{ marginBottom: 18 }}>
+              <p>
+                Бесплатно откроется первый кадр набора: «{template.shots[0]?.title}». Остальные пять кадров — после
+                входа за {formatTokens(TOKENS.photoshoot)}.
+              </p>
+            </div>
+          ) : null}
+
+          {block ? (
+            <div className="alert alert-warn">
+              <p>{block}</p>
+              <div className="action-bar" style={{ marginBottom: 0 }}>
+                {!viewer.user ? (
+                  <Link className="btn btn-rose" href={loginHref}>
+                    Войти по почте
+                  </Link>
+                ) : (
+                  <Link className="btn btn-rose" href="/pricing">
+                    Посмотреть пакеты токенов
+                  </Link>
+                )}
+                {template.kind === "photoshoot" && trialAvailable ? (
+                  <Link className="btn btn-outline" href={`/create/${template.slug}?mode=trial`}>
+                    Сначала один кадр бесплатно
+                  </Link>
+                ) : null}
+              </div>
+            </div>
+          ) : (
+            <CreateForm
+              templateSlug={template.slug}
+              mode={intent === "set" ? "set" : showTrial ? "trial" : "photo"}
+              min={template.input.min}
+              max={template.input.max}
+              submitLabel={submitLabel}
+            />
+          )}
         </div>
-      ) : (
-        <CreateForm
-          templateSlug={template.slug}
-          mode={intent === "set" ? "set" : showTrial ? "trial" : "photo"}
-          min={template.input.min}
-          max={template.input.max}
-          submitLabel={submitLabel}
-        />
-      )}
-    </>
+
+        <aside className="detail-sidebar">
+          <div style={{ borderRadius: 16, overflow: "hidden", aspectRatio: "4 / 4.2" }}>
+            <ArtCanvas palette={art.main} id={`studio-${template.slug}`} label={template.title} />
+          </div>
+          <div>
+            <h2 className="display-title" style={{ fontSize: "1.4rem", marginBottom: 6 }}>
+              {template.title}
+            </h2>
+            <p className="muted" style={{ margin: 0, fontSize: "0.9rem" }}>
+              {template.summary}
+            </p>
+          </div>
+          <ul className="check-list" style={{ marginTop: 4 }}>
+            <li>
+              <span className="check-icon" aria-hidden="true">1</span>
+              <span>Снимок анфас, лицо хорошо освещено и не закрыто очками или волосами.</span>
+            </li>
+            <li>
+              <span className="check-icon" aria-hidden="true">2</span>
+              <span>Поддерживаются JPG, PNG, WEBP и HEIC с iPhone, до 8 МБ каждый файл.</span>
+            </li>
+            <li>
+              <span className="check-icon" aria-hidden="true">3</span>
+              <span>В прототипе пиксели проверяются на валидность и никуда не отправляются.</span>
+            </li>
+          </ul>
+        </aside>
+      </div>
+    </div>
   );
 }

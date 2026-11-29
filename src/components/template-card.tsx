@@ -1,22 +1,51 @@
 import Link from "next/link";
 
+import { ArtCanvas } from "@/components/template-artwork";
 import { tokenCost } from "@/lib/pricing";
+import { getTemplateArt } from "@/lib/template-art";
 import { audienceLabel, kindLabel, type Template } from "@/lib/templates";
 import { formatTokens } from "@/lib/words";
 
 export function TemplateCard({ template }: { template: Template }) {
+  const art = getTemplateArt(template.slug);
+  const cost = tokenCost(template.kind);
+
   return (
-    <Link className="card" href={`/templates/${template.slug}`}>
-      <div className={`swatch ${template.audience}`} />
-      <div className="meta">
-        <span>{kindLabel[template.kind]}</span>
-        <span>{audienceLabel[template.audience]}</span>
+    <Link className="template-tile" href={`/templates/${template.slug}`}>
+      <div className="template-tile-media">
+        {template.kind === "photoshoot" ? (
+          <div className="collage-frame" style={{ borderRadius: 0, aspectRatio: "auto", height: "100%" }}>
+            <div className="collage-main">
+              <ArtCanvas palette={art.main} id={`card-${template.slug}-m`} label={template.title} />
+            </div>
+            <div className="collage-side">
+              <div className="collage-thumb">
+                <ArtCanvas palette={art.sideTop} id={`card-${template.slug}-t`} compact />
+              </div>
+              <div className="collage-thumb">
+                <ArtCanvas palette={art.sideBottom} id={`card-${template.slug}-b`} compact />
+              </div>
+            </div>
+          </div>
+        ) : (
+          <ArtCanvas palette={art.main} id={`card-${template.slug}`} label={template.title} />
+        )}
+        <div className="collage-badge">
+          {template.kind === "photoshoot" ? `${template.shots.length} фото в наборе` : art.badge ?? "1 фото"}
+        </div>
       </div>
-      <h3>{template.title}</h3>
-      <p>{template.summary}</p>
-      <div className="meta">
-        <span>{template.kind === "photoshoot" ? `${template.shots.length} фото` : "1 фото"}</span>
-        <span>{formatTokens(tokenCost(template.kind))}</span>
+
+      <div className="template-tile-body">
+        <div className="template-tile-meta">
+          <span>{kindLabel[template.kind]}</span>
+          <span>{audienceLabel[template.audience]}</span>
+        </div>
+        <h3 className="template-tile-title">{template.title}</h3>
+        <p className="template-tile-summary">{template.summary}</p>
+        <div className="template-tile-footer">
+          <span>{formatTokens(cost)}</span>
+          <span className="template-tile-cta">Выбрать →</span>
+        </div>
       </div>
     </Link>
   );

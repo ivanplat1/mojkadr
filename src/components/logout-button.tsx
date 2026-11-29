@@ -3,7 +3,7 @@
 export function LogoutButton() {
   return (
     <button
-      className="button ghost"
+      className="btn btn-outline btn-rose-sm"
       type="button"
       onClick={async () => {
         await fetch("/api/auth/logout", { method: "POST" });

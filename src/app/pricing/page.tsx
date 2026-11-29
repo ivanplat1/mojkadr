@@ -1,71 +1,92 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 
 import { DemoGrant } from "@/components/demo-grant";
-import { PACKS, formatRub, rubForTokens } from "@/lib/pricing";
 import { TOKENS } from "@/lib/policy";
+import { PACKS, formatRub, rubForTokens } from "@/lib/pricing";
 import { readViewer } from "@/lib/viewer";
 import { formatTokens } from "@/lib/words";
 
-export const metadata: Metadata = { title: "Цена" };
+export const metadata: Metadata = { title: "Тарифы и токены" };
 
 export default async function PricingPage() {
   const viewer = await readViewer();
 
   return (
-    <>
-      <header className="page-header">
-        <p className="eyebrow">Предварительно</p>
-        <h1>Пакеты токенов</h1>
-        <p className="lede">
-          Одно фото стоит {formatTokens(TOKENS.photo)}, набор из шести — {formatTokens(TOKENS.photoshoot)}. Новой
-          почте начисляется {formatTokens(TOKENS.welcome)}: хватает на пять одиночных кадров и не хватает на
-          фотосессию. Оплаты в прототипе нет.
+    <div className="container" style={{ paddingBottom: 56 }}>
+      <header className="page-hero">
+        <nav className="breadcrumbs" aria-label="Хлебные крошки">
+          <Link href="/">Главная</Link>
+          <span>/</span>
+          <span>Тарифы</span>
+        </nav>
+        <p className="page-eyebrow">Предварительные пакеты</p>
+        <h1 className="page-title">Пакеты токенов</h1>
+        <p className="page-lede">
+          Одно фото стоит {formatTokens(TOKENS.photo)}, фотосессия из шести кадров — {formatTokens(TOKENS.photoshoot)}.
+          Новой почте начисляется {formatTokens(TOKENS.welcome)}: хватает на пять одиночных фото, а набор — первая
+          платная покупка.
         </p>
       </header>
-      <div className="warn">
+
+      <div className="alert alert-warn">
         <p>
-          В карточке проекта целевая цена кадра около 25&nbsp;₽, а себестоимость Nano Banana записана как 20–50&nbsp;₽.
-          На этих пакетах кадр стоит от 19,8 до 33&nbsp;₽. Пока модель не прогнана на реальных фото, деньги лучше не
-          принимать: большой пакет может оказаться дешевле самой генерации.
+          <strong>Оплата пока не подключена.</strong> Целевая цена кадра в расчётах — около 25 ₽, а ориентир
+          себестоимости модели — 20–50 ₽. Пока не проведён тестовый прогон на реальных снимках и не зафиксирована
+          себестоимость, пакеты ниже — только ориентир, не боевой прайс.
         </p>
       </div>
-      <div className="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Пакет</th>
-              <th>Цена</th>
-              <th>Токены</th>
-              <th>Один кадр</th>
-              <th>Набор из 6</th>
-              <th>Заметка</th>
-            </tr>
-          </thead>
-          <tbody>
-            {PACKS.map((pack) => (
-              <tr key={pack.id}>
-                <td>{pack.title}</td>
-                <td>{formatRub(pack.priceRub)}</td>
-                <td>{formatTokens(pack.tokens)}</td>
-                <td>{formatRub(rubForTokens(pack.priceRub, pack.tokens, TOKENS.photo))}</td>
-                <td>{formatRub(rubForTokens(pack.priceRub, pack.tokens, TOKENS.photoshoot))}</td>
-                <td>{pack.note}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+
+      <div className="pricing-grid">
+        {PACKS.map((pack) => {
+          const isBest = pack.id === "max";
+          return (
+            <article key={pack.id} className={`price-card${isBest ? " price-card--featured" : ""}`}>
+              {isBest ? <span className="price-badge">Выгоднее всего</span> : null}
+              <h2>{pack.title}</h2>
+              <div className="price-amount">{formatRub(pack.priceRub)}</div>
+              <span className="price-tokens">{formatTokens(pack.tokens)}</span>
+
+              <div className="price-breakdown">
+                <div>
+                  <span>Одно фото (10 т.)</span>
+                  <strong>{formatRub(rubForTokens(pack.priceRub, pack.tokens, TOKENS.photo))}</strong>
+                </div>
+                <div>
+                  <span>Набор 6 фото (60 т.)</span>
+                  <strong>{formatRub(rubForTokens(pack.priceRub, pack.tokens, TOKENS.photoshoot))}</strong>
+                </div>
+              </div>
+
+              <p className="price-note">{pack.note}</p>
+            </article>
+          );
+        })}
       </div>
-      <section className="section">
-        <h2>Как посмотреть набор в макете</h2>
-        <p>
+
+      <section className="editorial-card editorial-card--warm">
+        <span className="page-eyebrow">Тестирование прототипа</span>
+        <h3>Как проверить фотосессию из 6 кадров в макете</h3>
+        <p className="muted" style={{ maxWidth: 680 }}>
           {viewer.user
-            ? `Вы вошли как ${viewer.user.email}, на балансе ${formatTokens(viewer.user.tokens)}.`
-            : "Сначала войдите: первая почта получит 50 токенов."}{" "}
-          Кнопка ниже докидывает 100 токенов, но только пока провайдер — макет. Перед настоящей генерацией её нужно
-          удалить.
+            ? `Вы вошли как ${viewer.user.email}, сейчас на балансе ${formatTokens(viewer.user.tokens)}. `
+            : "Сначала войдите по почте: первый вход начислит 50 приветственных токенов. "}
+          Кнопка ниже добавляет 100 демо-токенов, чтобы можно было пройти сценарий набора за 60 токенов. Перед
+          подключением реальной модели эта кнопка будет удалена.
         </p>
-        <DemoGrant />
+        <div className="action-bar" style={{ marginBottom: 0 }}>
+          <DemoGrant />
+          {!viewer.user ? (
+            <Link className="btn btn-rose" href="/login?next=/pricing">
+              Войти по почте
+            </Link>
+          ) : (
+            <Link className="btn btn-rose" href="/templates?kind=photoshoot">
+              Выбрать фотосессию
+            </Link>
+          )}
+        </div>
       </section>
-    </>
+    </div>
   );
 }

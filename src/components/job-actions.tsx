@@ -43,32 +43,42 @@ export function JobActions(props: {
   }
 
   return (
-    <div className="actions">
-      {props.watermark && props.mode === "trial_photo" && editsLeft > 0 ? (
-        <button className="button secondary" type="button" disabled={pending} onClick={edit}>
-          {pending ? "Собираем…" : `Ещё вариант, осталось ${editsLeft}`}
+    <div>
+      <div className="action-bar">
+        {props.watermark && !props.loggedIn ? (
+          <a className="btn btn-rose btn-lg" href={`/login?next=${encodeURIComponent(props.returnPath)}`}>
+            Войти и скачать без знака
+          </a>
+        ) : null}
+
+        {props.watermark && props.mode === "trial_photo" && editsLeft > 0 ? (
+          <button className="btn btn-outline" type="button" disabled={pending} onClick={edit}>
+            {pending ? "Собираем вариант…" : `Ещё вариант (осталось ${editsLeft})`}
+          </button>
+        ) : null}
+
+        {!props.watermark
+          ? props.shots.map((shot) => (
+              <a
+                key={shot.id}
+                className="btn btn-rose"
+                href={`/api/jobs/${props.jobId}/shots/${shot.id}?variant=clean`}
+              >
+                Скачать «{shot.title}»
+              </a>
+            ))
+          : null}
+
+        <button className="btn btn-ghost" type="button" disabled={pending} onClick={remove}>
+          Удалить из галереи
         </button>
+      </div>
+
+      {error ? (
+        <div className="alert alert-error">
+          <p>{error}</p>
+        </div>
       ) : null}
-      {!props.watermark
-        ? props.shots.map((shot) => (
-            <a
-              key={shot.id}
-              className="button"
-              href={`/api/jobs/${props.jobId}/shots/${shot.id}?variant=clean`}
-            >
-              Скачать «{shot.title}»
-            </a>
-          ))
-        : null}
-      {props.watermark && !props.loggedIn ? (
-        <a className="button" href={`/login?next=${encodeURIComponent(props.returnPath)}`}>
-          Войти и скачать без знака
-        </a>
-      ) : null}
-      <button className="button ghost" type="button" disabled={pending} onClick={remove}>
-        Удалить
-      </button>
-      {error ? <p className="error">{error}</p> : null}
     </div>
   );
 }

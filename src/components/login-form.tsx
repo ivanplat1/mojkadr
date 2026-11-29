@@ -21,25 +21,50 @@ export function LoginForm(props: { nextPath: string; passwordRequired: boolean }
   }
 
   return (
-    <form className="form" onSubmit={onSubmit}>
+    <form className="form-stack" onSubmit={onSubmit}>
       <input type="hidden" name="next" value={props.nextPath} />
-      <label className="field">
-        Почта
-        <input name="email" type="email" autoComplete="email" required placeholder="you@example.com" />
-      </label>
+
+      <div className="field-group">
+        <label htmlFor="login-email">Электронная почта</label>
+        <input
+          id="login-email"
+          className="field-input"
+          name="email"
+          type="email"
+          autoComplete="email"
+          required
+          placeholder="you@example.com"
+        />
+      </div>
+
       {props.passwordRequired ? (
-        <label className="field">
-          Пароль прототипа
-          <input name="password" type="password" autoComplete="current-password" required />
-        </label>
+        <div className="field-group">
+          <label htmlFor="login-password">Пароль прототипа</label>
+          <input
+            id="login-password"
+            className="field-input"
+            name="password"
+            type="password"
+            autoComplete="current-password"
+            required
+          />
+        </div>
       ) : (
-        <p className="warn">
-          Пароль не задан: подойдёт любая почта, и она не подтверждается. Не загружайте сюда настоящие фото и не
-          открывайте эту версию в интернет.
-        </p>
+        <div className="alert alert-warn">
+          <p>
+            Режим локального макета: подойдёт любая почта, подтверждение кодом пока не подключено. Не загружайте
+            настоящие фото в открытую демо-версию.
+          </p>
+        </div>
       )}
-      {error ? <p className="error">{error}</p> : null}
-      <button className="button" type="submit" disabled={pending}>
+
+      {error ? (
+        <div className="alert alert-error">
+          <p>{error}</p>
+        </div>
+      ) : null}
+
+      <button className="btn btn-rose btn-lg" type="submit" disabled={pending}>
         {pending ? "Входим…" : "Войти и забрать фото"}
       </button>
     </form>

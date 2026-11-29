@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type DragEvent, type FormEvent } from "react";
 
 import { validateUpload } from "@/lib/input";
 
@@ -15,6 +15,7 @@ export function CreateForm(props: {
 }) {
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [dragging, setDragging] = useState(false);
   const [previews, setPreviews] = useState<Preview[]>([]);
 
   useEffect(() => {
@@ -31,6 +32,12 @@ export function CreateForm(props: {
         name: file.name,
       }));
     });
+    setError(null);
+  }
+
+  function handleDrag(event: DragEvent<HTMLLabelElement>, state: boolean) {
+    event.preventDefault();
+    setDragging(state);
   }
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -60,11 +67,16 @@ export function CreateForm(props: {
   }
 
   return (
-    <form className="form" onSubmit={onSubmit}>
+    <form className="form-stack" onSubmit={onSubmit}>
       <input type="hidden" name="templateSlug" value={props.templateSlug} />
       <input type="hidden" name="mode" value={props.mode} />
-      <label className="field">
-        <span>{props.max > 1 ? "Фото людей в кадре" : "Ваше фото"}</span>
+
+      <label
+        className={`dropzone${dragging ? " is-dragging" : ""}`}
+        onDragOver={(event) => handleDrag(event, true)}
+        onDragLeave={(event) => handleDrag(event, false)}
+        onDrop={() => setDragging(false)}
+      >
         <input
           name="photos"
           type="file"
@@ -73,24 +85,45 @@ export function CreateForm(props: {
           required
           onChange={(event) => onFiles(event.target.files)}
         />
+        <div className="dropzone-icon" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <path d="M12 16V4m0 0-4 4m4-4 4 4M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </div>
+        <p className="dropzone-title">
+          {props.max > 1
+            ? `Выберите от ${props.min} до ${props.max} фото или перетащите сюда`
+            : "Перетащите своё фото сюда или выберите с устройства"}
+        </p>
+        <p className="dropzone-hint">JPG, PNG, WEBP или HEIC с iPhone · до 8 МБ</p>
       </label>
+
       {previews.length > 0 ? (
-        <div className="previews">
+        <div className="previews-row">
           {previews.map((preview) => (
-            <img key={preview.url} src={preview.url} alt={preview.name} />
+            <div key={preview.url} className="preview-item">
+              <img src={preview.url} alt={preview.name} />
+              <span>{preview.name}</span>
+            </div>
           ))}
         </div>
       ) : null}
-      <p className="muted">HEIC с айфона принимается. В этой версии пиксели проверяются и сразу выбрасываются.</p>
-      <label className="check">
+
+      <label className="consent-row">
         <input name="consent" type="checkbox" required />
         <span>
           Люди на фото согласны, что я загружаю снимок. В прототипе он не сохраняется и не уходит в нейросеть.{" "}
           <a href="/privacy">Как обращаемся с фото</a>
         </span>
       </label>
-      {error ? <p className="error">{error}</p> : null}
-      <button className="button" type="submit" disabled={pending}>
+
+      {error ? (
+        <div className="alert alert-error">
+          <p>{error}</p>
+        </div>
+      ) : null}
+
+      <button className="btn btn-rose btn-lg" type="submit" disabled={pending}>
         {pending ? "Собираем кадр…" : props.submitLabel}
       </button>
     </form>
