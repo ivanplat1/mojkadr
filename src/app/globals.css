@@ -1,44 +1,50 @@
 :root {
   color-scheme: light;
-  --merino-50: #f9f6f3;
-  --merino-100: #f4efe8;
-  --merino-200: #e3d5c5;
-  --merino-300: #d1baa0;
-  --merino-600: #a27054;
-  --merino-950: #301f1a;
+  --merino-50: #f3ece4;
+  --merino-100: #faf6f4;
+  --merino-200: #eadfd9;
+  --merino-300: #d9c4b0;
+  --merino-600: #967c72;
+  --merino-950: #2b2220;
 
   --surface: #ffffff;
-  --ink: #1c1917;
-  --muted: #57534e;
-  --subtle: #78716c;
+  --ink: #2b2220;
+  --muted: #73645f;
+  --subtle: #8d7c76;
 
-  --rose-500: #f43f5e;
-  --rose-600: #e11d48;
-  --rose-700: #be123c;
-  --rose-soft: #fff1f2;
-  --pink-200: #fbcfe8;
-  --violet-700: #6d28d9;
-  --violet-50: #f5f3ff;
+  --rose-500: #d06540;
+  --rose-600: #c2562e;
+  --rose-700: #a34320;
+  --rose-soft: #f6e7e0;
+  --pink-200: #f0d7cc;
 
-  --warn-bg: #fef3c7;
-  --warn-ink: #78350f;
-  --warn-border: #fcd34d;
+  --sage-500: #6b7f6d;
+  --sage-600: #556b58;
+  --sage-soft: #edf2ed;
+  --sage-border: #ccd8cd;
 
-  --error-bg: #ffe4e6;
-  --error-ink: #9f1239;
+  --violet-700: #556b58;
+  --violet-50: #f3ece4;
 
-  --shadow-sm: 0 1px 2px rgb(28 25 23 / 5%);
-  --shadow-md: 0 10px 28px rgb(48 31 26 / 8%);
-  --shadow-lg: 0 22px 48px rgb(48 31 26 / 12%);
+  --warn-bg: #fbf2df;
+  --warn-ink: #6e471b;
+  --warn-border: #e8cfa0;
 
-  --radius-sm: 8px;
-  --radius-md: 14px;
-  --radius-lg: 20px;
-  --radius-xl: 28px;
+  --error-bg: #fae4df;
+  --error-ink: #8f2d1f;
+
+  --shadow-sm: 0 2px 6px rgb(43 34 32 / 4%);
+  --shadow-md: 0 12px 30px rgb(43 34 32 / 7%);
+  --shadow-lg: 0 24px 52px rgb(43 34 32 / 11%);
+
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 24px;
+  --radius-xl: 30px;
   --radius-full: 9999px;
 
-  --font-display: var(--font-tenor), Georgia, "Times New Roman", serif;
-  --font-sans: var(--font-inter), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-display: var(--font-lora), Georgia, "Times New Roman", serif;
+  --font-sans: var(--font-manrope), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 
   --container: 1200px;
 }
@@ -117,22 +123,22 @@ input {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #fb7185;
+  background: var(--sage-500);
   flex-shrink: 0;
 }
 
 .proto-bar a {
-  color: #fecdd3;
+  color: #f3c8b4;
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 
-/* Sticky Header — Facee reference style */
+/* Sticky Header */
 .site-header {
   position: sticky;
   top: 0;
   z-index: 50;
-  background: rgb(244 239 232 / 94%);
+  background: rgb(250 246 244 / 94%);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--merino-200);
@@ -236,7 +242,7 @@ input {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--rose-500);
+  background: var(--sage-500);
 }
 
 .site-menu-btn {
@@ -393,7 +399,7 @@ input {
 .btn-rose {
   background: linear-gradient(180deg, var(--rose-500) 0%, var(--rose-600) 100%);
   color: #ffffff;
-  box-shadow: 0 4px 14px rgb(225 29 72 / 26%);
+  box-shadow: 0 4px 14px rgb(194 86 46 / 26%);
 }
 
 .btn-rose:hover:not(:disabled) {
@@ -524,42 +530,29 @@ input {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--rose-500);
+  background: var(--sage-500);
 }
 
 .hero-title {
   margin: 0 0 18px;
-  font-size: clamp(2.35rem, 5.4vw, 4.1rem);
-  line-height: 1.05;
-  letter-spacing: -0.035em;
-  font-weight: 700;
-  color: #0c0a09;
+  font-family: var(--font-display);
+  font-size: clamp(2.35rem, 5.2vw, 4.05rem);
+  line-height: 1.08;
+  letter-spacing: -0.025em;
+  font-weight: 500;
+  color: var(--ink);
 }
 
 .hero-highlight {
-  display: inline-block;
-  position: relative;
-  isolation: isolate;
-  white-space: nowrap;
-}
-
-.hero-highlight::after {
-  content: "";
-  position: absolute;
-  left: -6px;
-  right: -6px;
-  bottom: 2px;
-  height: 0.42em;
-  background: var(--pink-200);
-  z-index: -1;
-  border-radius: 4px;
+  color: var(--rose-600);
+  font-weight: 600;
 }
 
 .hero-italic {
   font-family: var(--font-display);
   font-style: italic;
   font-weight: 400;
-  color: var(--merino-950);
+  color: var(--sage-600);
 }
 
 .hero-subtitle {
@@ -1047,8 +1040,8 @@ input {
   width: 22px;
   height: 22px;
   border-radius: 50%;
-  background: var(--rose-soft);
-  color: var(--rose-600);
+  background: var(--sage-soft);
+  color: var(--sage-600);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1081,12 +1074,12 @@ input {
 }
 
 .compare-row--accent {
-  border-color: #fda4af;
-  background: var(--rose-soft);
+  border-color: var(--sage-border);
+  background: var(--sage-soft);
 }
 
 .compare-row--accent strong {
-  color: var(--rose-700);
+  color: var(--sage-600);
 }
 
 /* FAQ Accordion — Facee style */
@@ -1148,7 +1141,7 @@ input {
 
 /* Dark Bottom Conversion Banner — Facee #banner */
 .cta-banner {
-  background: linear-gradient(135deg, #26211f 0%, #141110 55%, #090808 100%);
+  background: linear-gradient(135deg, #352926 0%, #241b19 56%, #181210 100%);
   border-radius: var(--radius-xl);
   overflow: hidden;
   display: grid;
@@ -1613,7 +1606,7 @@ input {
 .field-input:focus {
   border-color: var(--rose-500);
   outline: none;
-  box-shadow: 0 0 0 3px rgb(244 63 94 / 14%);
+  box-shadow: 0 0 0 3px rgb(194 86 46 / 16%);
 }
 
 .consent-row {
@@ -1667,7 +1660,7 @@ input {
 
 .alert-error {
   background: var(--error-bg);
-  border: 1px solid #fda4af;
+  border: 1px solid #e2b6a8;
   color: var(--error-ink);
 }
 
@@ -1805,7 +1798,7 @@ input {
 
 .price-card--featured {
   border-color: var(--rose-500);
-  box-shadow: 0 12px 32px rgb(225 29 72 / 12%);
+  box-shadow: 0 12px 32px rgb(194 86 46 / 14%);
 }
 
 .price-badge {

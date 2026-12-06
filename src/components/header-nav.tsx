@@ -25,8 +25,8 @@ export function BrandMark() {
     <svg className="site-logo-mark" viewBox="0 0 64 64" aria-hidden="true">
       <defs>
         <linearGradient id="mk-hdr-grad" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#f43f5e" />
-          <stop offset="100%" stopColor="#e11d48" />
+          <stop offset="0%" stopColor="#d06540" />
+          <stop offset="100%" stopColor="#b54924" />
         </linearGradient>
       </defs>
       <rect width="64" height="64" rx="16" fill="url(#mk-hdr-grad)" />

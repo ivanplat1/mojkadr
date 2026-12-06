@@ -7,15 +7,15 @@ export function StepUploadIllustration() {
           <stop offset="100%" stopColor="#efe4d7" />
         </linearGradient>
         <linearGradient id="st1-rose" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#f43f5e" />
-          <stop offset="100%" stopColor="#e11d48" />
+          <stop offset="0%" stopColor="#d06540" />
+          <stop offset="100%" stopColor="#c2562e" />
         </linearGradient>
       </defs>
       <rect width="400" height="420" fill="url(#st1-bg)" />
-      <rect x="44" y="42" width="312" height="336" rx="28" fill="#ffffff" stroke="#e3d5c5" strokeWidth="2" />
-      <rect x="74" y="76" width="252" height="196" rx="20" fill="#f9f6f3" stroke="#d1baa0" strokeWidth="2" strokeDasharray="8 6" />
-      <circle cx="200" cy="152" r="34" fill="#fff1f2" />
-      <path d="M200 138v28m-12-16 12-12 12 12" fill="none" stroke="#e11d48" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
+      <rect x="44" y="42" width="312" height="336" rx="28" fill="#ffffff" stroke="#eadfd9" strokeWidth="2" />
+      <rect x="74" y="76" width="252" height="196" rx="20" fill="#faf6f4" stroke="#d9c4b0" strokeWidth="2" strokeDasharray="8 6" />
+      <circle cx="200" cy="152" r="34" fill="#f6e7e0" />
+      <path d="M200 138v28m-12-16 12-12 12 12" fill="none" stroke="#c2562e" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
       <text x="200" y="218" textAnchor="middle" fill="#1c1917" fontSize="16" fontWeight="600" fontFamily="system-ui, sans-serif">
         Перетащите фото сюда
       </text>
@@ -62,8 +62,8 @@ export function StepChooseIllustration() {
       <rect x="34" y="216" width="156" height="168" rx="18" fill="url(#st2-c3)" />
       <rect x="210" y="216" width="156" height="168" rx="18" fill="url(#st2-c4)" />
 
-      <rect x="34" y="36" width="156" height="168" rx="18" fill="none" stroke="#e11d48" strokeWidth="4" />
-      <circle cx="170" cy="58" r="14" fill="#e11d48" />
+      <rect x="34" y="36" width="156" height="168" rx="18" fill="none" stroke="#c2562e" strokeWidth="4" />
+      <circle cx="170" cy="58" r="14" fill="#6b7f6d" />
       <path d="M164 58l4 4 8-8" fill="none" stroke="#fff" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
 
       <rect x="48" y="166" width="96" height="24" rx="12" fill="#1c1917" fillOpacity="0.55" />

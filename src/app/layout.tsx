@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Inter, Tenor_Sans } from "next/font/google";
+import { Lora, Manrope } from "next/font/google";
 import Link from "next/link";
 
 import { SiteFooter } from "@/components/site-footer";
@@ -7,16 +7,17 @@ import { SiteHeader } from "@/components/site-header";
 
 import "./globals.css";
 
-const tenorSans = Tenor_Sans({
-  weight: "400",
+const lora = Lora({
+  weight: ["400", "500", "600"],
+  style: ["normal", "italic"],
   subsets: ["cyrillic", "latin"],
-  variable: "--font-tenor",
+  variable: "--font-lora",
   display: "swap",
 });
 
-const inter = Inter({
+const manrope = Manrope({
   subsets: ["cyrillic", "latin"],
-  variable: "--font-inter",
+  variable: "--font-manrope",
   display: "swap",
 });
 
@@ -31,7 +32,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="ru" className={`${tenorSans.variable} ${inter.variable}`}>
+    <html lang="ru" className={`${lora.variable} ${manrope.variable}`}>
       <body>
         <div className="proto-bar">
           <div className="container proto-bar-inner">
