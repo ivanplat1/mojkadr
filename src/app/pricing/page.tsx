@@ -20,12 +20,12 @@ export default async function PricingPage() {
           <span>/</span>
           <span>Тарифы</span>
         </nav>
-        <p className="page-eyebrow">Предварительные пакеты</p>
-        <h1 className="page-title">Пакеты токенов</h1>
+        <p className="page-eyebrow">2 тарифа от 499 ₽</p>
+        <h1 className="page-title">Тарифы и токены</h1>
         <p className="page-lede">
           Одно фото стоит {formatTokens(TOKENS.photo)}, фотосессия из шести кадров — {formatTokens(TOKENS.photoshoot)}.
-          Новой почте начисляется {formatTokens(TOKENS.welcome)}: хватает на пять одиночных фото, а набор — первая
-          платная покупка.
+          Начинаем с двух понятных пакетов: 499 ₽ за 200 токенов (24,95 ₽ за фото) и 990 ₽ за 500 токенов (19,80 ₽ за
+          фото). Новой почте начисляется {formatTokens(TOKENS.welcome)}.
         </p>
       </header>
 

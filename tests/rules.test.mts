@@ -134,14 +134,17 @@ test("каталог держит только фото и наборы нужн
   }
 });
 
-test("цены пакетов сходятся с карточкой", () => {
+test("цены двух стартовых тарифов сходятся с расчётом", () => {
+  assert.equal(PACKS.length, 2);
   const byId = Object.fromEntries(PACKS.map((pack) => [pack.id, pack]));
-  assert.equal(rubForTokens(byId.trial.priceRub, byId.trial.tokens, TOKENS.photo), 33);
-  assert.equal(rubForTokens(byId.start.priceRub, byId.start.tokens, TOKENS.photo), 29.9);
-  assert.equal(rubForTokens(byId.plus.priceRub, byId.plus.tokens, TOKENS.photo), 23.45);
+  assert.equal(byId.start.priceRub, 499);
+  assert.equal(byId.start.tokens, 200);
+  assert.equal(rubForTokens(byId.start.priceRub, byId.start.tokens, TOKENS.photo), 24.95);
+  assert.equal(rubForTokens(byId.start.priceRub, byId.start.tokens, TOKENS.photoshoot), 149.7);
+  assert.equal(byId.max.priceRub, 990);
+  assert.equal(byId.max.tokens, 500);
   assert.equal(rubForTokens(byId.max.priceRub, byId.max.tokens, TOKENS.photo), 19.8);
   assert.equal(rubForTokens(byId.max.priceRub, byId.max.tokens, TOKENS.photoshoot), 118.8);
-  assert.equal(rubForTokens(byId.trial.priceRub, byId.trial.tokens, TOKENS.photoshoot), 198);
 });
 
 test("загрузка принимает форматы из сценария и требует согласие", () => {

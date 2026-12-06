@@ -72,7 +72,6 @@ export default function HomePage() {
 
   const cheapestPack = PACKS[PACKS.length - 1];
   const minSetPrice = rubForTokens(cheapestPack.priceRub, cheapestPack.tokens, TOKENS.photoshoot);
-  const minPhotoPrice = rubForTokens(cheapestPack.priceRub, cheapestPack.tokens, TOKENS.photo);
 
   return (
     <>
@@ -372,10 +371,10 @@ export default function HomePage() {
             </div>
 
             <div className="editorial-card editorial-card--warm">
-              <span className="page-eyebrow">Ориентир стоимости</span>
+              <span className="page-eyebrow">2 тарифа от 499 ₽</span>
               <h3>Дешевле часа с фотографом</h3>
               <p className="muted">
-                Оплата включится после замера реальной себестоимости модели. Предварительные ориентиры пакетов:
+                Начинаем с двух простых пакетов токенов без подписок — 499 ₽ за 200 токенов и 990 ₽ за 500 токенов:
               </p>
 
               <div className="compare-rows">
@@ -383,18 +382,25 @@ export default function HomePage() {
                   <span>Студийная съёмка (1 час)</span>
                   <strong>от 2 000–4 000 ₽</strong>
                 </div>
+                {PACKS.map((pack) => (
+                  <div
+                    key={pack.id}
+                    className={`compare-row${pack.id === "max" ? " compare-row--accent" : ""}`}
+                  >
+                    <span>
+                      {pack.title}: {formatRub(pack.priceRub)} · {formatTokens(pack.tokens)}
+                    </span>
+                    <strong>{formatRub(rubForTokens(pack.priceRub, pack.tokens, TOKENS.photo))} / фото</strong>
+                  </div>
+                ))}
                 <div className="compare-row">
-                  <span>Одно ИИ-фото (10 токенов)</span>
-                  <strong>от {formatRub(minPhotoPrice)}</strong>
-                </div>
-                <div className="compare-row compare-row--accent">
                   <span>Фотосессия 6 фото (60 токенов)</span>
                   <strong>от {formatRub(minSetPrice)}</strong>
                 </div>
               </div>
 
               <Link className="btn btn-dark" href="/pricing">
-                Смотреть все пакеты токенов
+                Подробнее о тарифах
               </Link>
             </div>
           </div>
