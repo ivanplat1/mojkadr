@@ -5,9 +5,17 @@ import path from "node:path";
 
 import type { JobMode } from "./policy";
 
+export const STORE_LIMITS = {
+  maxUsers: 1_000,
+  maxSessions: 2_000,
+  maxJobs: 2_000,
+  maxJobsPerOwner: 50,
+} as const;
+
 export type User = {
   id: string;
   email: string;
+  passwordHash?: string;
   tokens: number;
   createdAt: string;
 };
@@ -79,14 +87,32 @@ export function readStore(): StoreData {
   }
 }
 
+function pruneStore(draft: StoreData) {
+  if (draft.sessions.length > STORE_LIMITS.maxSessions) {
+    const excess = draft.sessions.length - STORE_LIMITS.maxSessions;
+    const guestSessions = draft.sessions
+      .filter((item) => item.userId === null)
+      .slice(0, excess);
+    const dropIds = new Set(guestSessions.map((item) => item.id));
+    if (dropIds.size > 0) {
+      draft.sessions = draft.sessions.filter((item) => !dropIds.has(item.id));
+    } else {
+      draft.sessions = draft.sessions.slice(-STORE_LIMITS.maxSessions);
+    }
+  }
+}
+
 let chain: Promise<unknown> = Promise.resolve();
 
 export function updateStore<T>(mutate: (draft: StoreData) => T): Promise<T> {
   const run = chain.then(() => {
     const draft = readStore();
     const result = mutate(draft);
+    pruneStore(draft);
     fs.mkdirSync(path.dirname(dataFile), { recursive: true });
-    fs.writeFileSync(dataFile, JSON.stringify(draft, null, 2));
+    const tmpFile = `${dataFile}.tmp`;
+    fs.writeFileSync(tmpFile, JSON.stringify(draft, null, 2), { mode: 0o600 });
+    fs.renameSync(tmpFile, dataFile);
     return result;
   });
   chain = run.then(

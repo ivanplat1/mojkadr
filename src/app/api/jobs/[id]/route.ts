@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { canAccessJob } from "@/lib/ownership";
+import { assertSameOrigin } from "@/lib/security";
 import { updateStore } from "@/lib/store";
 import { readViewer } from "@/lib/viewer";
 
@@ -8,7 +9,11 @@ export const runtime = "nodejs";
 
 type Context = { params: Promise<{ id: string }> };
 
-export async function DELETE(_request: Request, context: Context) {
+export async function DELETE(request: Request, context: Context) {
+  if (!assertSameOrigin(request)) {
+    return NextResponse.json({ message: "Запрос отклонён политикой безопасности." }, { status: 403 });
+  }
+
   const { id } = await context.params;
   const viewer = await readViewer();
   const removed = await updateStore((draft) => {

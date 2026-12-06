@@ -9,6 +9,10 @@ export const runtime = "nodejs";
 
 type Context = { params: Promise<{ id: string; shotId: string }> };
 
+function safeSlugPart(value: string): string {
+  return value.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 64) || "shot";
+}
+
 export async function GET(request: Request, context: Context) {
   const { id, shotId } = await context.params;
   const variant = new URL(request.url).searchParams.get("variant");
@@ -39,13 +43,15 @@ export async function GET(request: Request, context: Context) {
     version: job.editsUsed,
   });
 
+  const filename = `${safeSlugPart(job.templateSlug)}-${safeSlugPart(shot.templateShotId)}.svg`;
+
   return new NextResponse(svg, {
     headers: {
       "Content-Type": "image/svg+xml; charset=utf-8",
       "Cache-Control": "no-store",
-      "Content-Disposition": wantClean
-        ? `attachment; filename="${job.templateSlug}-${shot.templateShotId}.svg"`
-        : "inline",
+      "X-Content-Type-Options": "nosniff",
+      "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+      "Content-Disposition": wantClean ? `attachment; filename="${filename}"` : "inline",
     },
   });
 }

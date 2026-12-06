@@ -1880,6 +1880,38 @@ input {
   box-shadow: var(--shadow-md);
 }
 
+.auth-mode-switch {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  padding: 4px;
+  border-radius: var(--radius-full);
+  background: var(--merino-100);
+  border: 1px solid var(--merino-200);
+}
+
+.auth-mode-btn {
+  padding: 9px 14px;
+  border: none;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--ink-muted);
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.auth-mode-btn:hover {
+  color: var(--ink);
+}
+
+.auth-mode-btn.is-active {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-xs, 0 1px 2px rgb(43 34 32 / 8%));
+}
+
 .prose-card {
   background: var(--surface);
   border: 1px solid var(--merino-200);

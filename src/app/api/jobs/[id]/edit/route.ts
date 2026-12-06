@@ -5,6 +5,7 @@ import { NextResponse } from "next/server";
 import { editErrorMessage } from "@/lib/messages";
 import { canAccessJob } from "@/lib/ownership";
 import { decideEdit } from "@/lib/policy";
+import { assertSameOrigin, checkRateLimit, clientKey } from "@/lib/security";
 import { updateStore } from "@/lib/store";
 import { readViewer } from "@/lib/viewer";
 
@@ -12,9 +13,17 @@ export const runtime = "nodejs";
 
 type Context = { params: Promise<{ id: string }> };
 
-export async function POST(_request: Request, context: Context) {
+export async function POST(request: Request, context: Context) {
+  if (!assertSameOrigin(request)) {
+    return NextResponse.json({ message: "Запрос отклонён политикой безопасности." }, { status: 403 });
+  }
+
   const { id } = await context.params;
   const viewer = await readViewer();
+
+  if (!checkRateLimit("edit", clientKey(request, viewer.sid), 15, 10 * 60 * 1000)) {
+    return NextResponse.json({ message: "Слишком много запросов. Попробуйте позже." }, { status: 429 });
+  }
 
   try {
     const result = await updateStore((draft) => {

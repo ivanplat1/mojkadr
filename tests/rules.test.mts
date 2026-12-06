@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { safeNextPath, validEmail, validateUpload } from "../src/lib/input.ts";
+import { safeNextPath, validEmail, validPassword, validateUpload } from "../src/lib/input.ts";
 import { canAccessJob } from "../src/lib/ownership.ts";
+import { hashPassword, verifyPassword } from "../src/lib/password.ts";
 import { PACKS, rubForTokens } from "../src/lib/pricing.ts";
 import {
   SHOTS_IN_SET,
@@ -162,5 +163,21 @@ test("чужой результат не виден, обратный редир
   assert.equal(canAccessJob({ sessionId: "a", userId: "u" }, { sid: "b", userId: "x" }), false);
   assert.equal(safeNextPath("https://evil.test"), "/gallery");
   assert.equal(safeNextPath("//evil.test"), "/gallery");
+  assert.equal(safeNextPath("/\\evil.test"), "/gallery");
+  assert.equal(safeNextPath("///evil.test"), "/gallery");
+  assert.equal(safeNextPath("/api/auth/logout"), "/gallery");
   assert.equal(safeNextPath("/g/1"), "/g/1");
+  assert.equal(safeNextPath("/create/cafe-morning"), "/create/cafe-morning");
+});
+
+test("пароли хэшируются с солью и проверяются строго", () => {
+  assert.equal(validPassword("1234567"), false);
+  assert.equal(validPassword("12345678"), true);
+  const hash1 = hashPassword("super-secret-pass");
+  const hash2 = hashPassword("super-secret-pass");
+  assert.notEqual(hash1, hash2);
+  assert.equal(verifyPassword("super-secret-pass", hash1), true);
+  assert.equal(verifyPassword("wrong-pass", hash1), false);
+  assert.equal(verifyPassword("super-secret-pass", undefined), false);
+  assert.equal(verifyPassword("super-secret-pass", "plain:abc"), false);
 });
