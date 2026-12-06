@@ -18,19 +18,31 @@ const COLLECTIONS = [
     audience: "self" as const,
     title: "Идеи для личных ИИ-фото",
     subtitle: "Свет у окна, вечер в городе, цветы, прогулка и нарядные образы для ленты",
-    slugs: ["svet-u-okna", "obraz-s-tsvetami", "vecher-v-gorode"],
+    photos: [
+      { slug: "svet-u-okna", slot: "main" as const },
+      { slug: "obraz-s-tsvetami", slot: "main" as const },
+      { slug: "vecher-v-gorode", slot: "main" as const },
+    ],
   },
   {
     audience: "couple" as const,
     title: "Идеи для парных ИИ-фото",
     subtitle: "Совместный кадр или серия из 6 фото по двум отдельным снимкам",
-    slugs: ["vyhodnye-vdvoem", "kadr-vdvoem", "u-vody"],
+    photos: [
+      { slug: "vyhodnye-vdvoem", slot: "main" as const },
+      { slug: "kadr-vdvoem", slot: "main" as const },
+      { slug: "vyhodnye-vdvoem", slot: "sideTop" as const },
+    ],
   },
   {
     audience: "family" as const,
     title: "Идеи для семейных ИИ-фото",
     subtitle: "Тёплый домашний портрет и серия выходного дня без сборов в студию",
-    slugs: ["semeynye-vyhodnye", "semeyny-portret", "utro-doma"],
+    photos: [
+      { slug: "semeynye-vyhodnye", slot: "main" as const },
+      { slug: "semeyny-portret", slot: "main" as const },
+      { slug: "semeynye-vyhodnye", slot: "sideTop" as const },
+    ],
   },
 ];
 
@@ -124,6 +136,7 @@ export default function HomePage() {
                       palette={art.main}
                       id={`hero-${template.slug}-${index}`}
                       label={template.title}
+                      priority={index < 8}
                     />
                   </div>
                   <span className="hero-slide-badge">
@@ -178,9 +191,9 @@ export default function HomePage() {
           <div className="collage-grid-3">
             {COLLECTIONS.map((col) => {
               const count = templates.filter((item) => item.audience === col.audience).length;
-              const mainArt = getTemplateArt(col.slugs[0]).main;
-              const topArt = getTemplateArt(col.slugs[1]).main;
-              const bottomArt = getTemplateArt(col.slugs[2]).main;
+              const mainArt = getTemplateArt(col.photos[0].slug)[col.photos[0].slot];
+              const topArt = getTemplateArt(col.photos[1].slug)[col.photos[1].slot];
+              const bottomArt = getTemplateArt(col.photos[2].slug)[col.photos[2].slot];
 
               return (
                 <Link key={col.audience} href={`/templates?audience=${col.audience}`} className="collage-card">

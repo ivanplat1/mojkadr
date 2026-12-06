@@ -734,6 +734,7 @@ input {
 .collage-main {
   grid-column: span 3;
   height: 100%;
+  min-height: 0;
   overflow: hidden;
 }
 
@@ -743,23 +744,29 @@ input {
   grid-template-rows: repeat(2, minmax(0, 1fr));
   gap: 3px;
   height: 100%;
+  min-height: 0;
 }
 
 .collage-thumb {
   width: 100%;
   height: 100%;
+  min-height: 0;
   overflow: hidden;
 }
 
 .collage-main svg,
-.collage-thumb svg {
+.collage-thumb svg,
+.collage-main .art-canvas-img,
+.collage-thumb .art-canvas-img {
   width: 100%;
   height: 100%;
   transition: transform 0.5s ease;
 }
 
 .collage-card:hover .collage-main svg,
-.collage-card:hover .collage-thumb svg {
+.collage-card:hover .collage-thumb svg,
+.collage-card:hover .collage-main .art-canvas-img,
+.collage-card:hover .collage-thumb .art-canvas-img {
   transform: scale(1.06);
 }
 
@@ -877,13 +884,15 @@ input {
   box-shadow: var(--shadow-sm);
 }
 
-.photo-card svg {
+.photo-card svg,
+.photo-card .art-canvas-img {
   width: 100%;
   height: 100%;
   transition: transform 0.45s ease;
 }
 
-.photo-card:hover svg {
+.photo-card:hover svg,
+.photo-card:hover .art-canvas-img {
   transform: scale(1.06);
 }
 
@@ -1179,18 +1188,20 @@ input {
   grid-template-columns: 1.1fr 0.9fr;
   gap: 10px;
   align-items: stretch;
-  min-height: 300px;
+  height: 360px;
 }
 
 .cta-banner-slot {
   border-radius: var(--radius-md);
   overflow: hidden;
+  min-height: 0;
 }
 
 .cta-banner-stack {
   display: grid;
-  grid-template-rows: 1fr 1fr;
+  grid-template-rows: repeat(2, minmax(0, 1fr));
   gap: 10px;
+  min-height: 0;
 }
 
 /* Footer — Facee multi-column layout */
@@ -1348,14 +1359,44 @@ input {
   overflow: hidden;
 }
 
-.template-tile-media svg {
+.template-tile-media svg,
+.template-tile-media .art-canvas-img {
   width: 100%;
   height: 100%;
   transition: transform 0.5s ease;
 }
 
-.template-tile:hover .template-tile-media svg {
+.template-tile:hover .template-tile-media svg,
+.template-tile:hover .template-tile-media .art-canvas-img {
   transform: scale(1.05);
+}
+
+.art-canvas-frame {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  display: block;
+}
+
+.art-canvas-img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.art-canvas-scrim {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    rgb(20 15 12 / 0%) 48%,
+    rgb(20 15 12 / 58%) 100%
+  );
 }
 
 .template-tile-body {
