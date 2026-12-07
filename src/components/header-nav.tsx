@@ -26,7 +26,7 @@ export function BrandMark() {
   return (
     <svg className="site-logo-mark" viewBox="0 0 64 64" fill="none" aria-hidden="true">
       <rect width="64" height="64" rx="16" fill="#2B2220" />
-      <g transform="translate(32 32)">
+      <g transform="translate(32 32) scale(1.28)">
         {PETAL_ANGLES.map((angle, i) => (
           <path
             key={angle}
