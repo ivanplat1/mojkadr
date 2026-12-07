@@ -415,7 +415,7 @@ export default function HomePage() {
                 </li>
                 <li>
                   <span>Время</span>
-                  <strong>Готово за пару минут прямо с телефона</strong>
+                  <strong>Готово за несколько минут</strong>
                 </li>
                 <li>
                   <span>Подготовка</span>
