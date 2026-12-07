@@ -388,7 +388,7 @@ export default function HomePage() {
                   <strong>Поиск фотографа, аренда зала, визаж</strong>
                 </li>
                 <li>
-                  <span>Групповые фото</span>
+                  <span>Парные и семейные</span>
                   <strong>Нужно подгадывать общий день и место для всех</strong>
                 </li>
               </ul>
@@ -422,8 +422,8 @@ export default function HomePage() {
                   <strong>Без студии, визажиста и поездок</strong>
                 </li>
                 <li>
-                  <span>Групповые фото</span>
-                  <strong>Можно делать групповые фото вдвоём и семьёй по отдельным снимкам</strong>
+                  <span>Парные и семейные</span>
+                  <strong>Можно делать групповые фото</strong>
                 </li>
               </ul>
 
