@@ -68,7 +68,7 @@ export const TEMPLATE_ART: Record<string, TemplateArt> = {
       motif: "window",
       mood: "Крупный план",
       image: "/images/templates/utro-doma-3.webp",
-      imagePosition: "center 20%",
+      imagePosition: "center 35%",
     },
   },
   "vecher-v-gorode": {
@@ -341,7 +341,7 @@ export const TEMPLATE_ART: Record<string, TemplateArt> = {
       motif: "window",
       mood: "Вполоборота",
       image: "/images/templates/utro-doma-3.webp",
-      imagePosition: "center 20%",
+      imagePosition: "center 35%",
     },
   },
   progulka: {
