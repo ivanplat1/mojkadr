@@ -37,7 +37,7 @@ const COLLECTIONS = [
   {
     audience: "family" as const,
     title: "Идеи для семейных ИИ-фото",
-    subtitle: "Тёплый домашний портрет и серия выходного дня без сборов в студию",
+    subtitle: "Тёплый домашний портрет и серия выходного дня — не нужно подгадывать общий день",
     photos: [
       { slug: "semeynye-vyhodnye", slot: "main" as const },
       { slug: "semeyny-portret", slot: "main" as const },
@@ -295,7 +295,7 @@ export default function HomePage() {
         <div className="container">
           <div className="section-header">
             <h2>Как создать свои ИИ фото?</h2>
-            <p>Три простых шага к персональной онлайн-фотосессии без сборов и поездок в студию</p>
+            <p>Три простых шага к персональной онлайн-фотосессии без суеты и поездок в студию</p>
           </div>
 
           <div className="steps-grid">
@@ -381,7 +381,7 @@ export default function HomePage() {
                 </li>
                 <li>
                   <span>Время</span>
-                  <strong>Полдня на сборы + ретушь 5–14 дней</strong>
+                  <strong>Запись, подбор одежды, дорога + ретушь 5–14 дней</strong>
                 </li>
                 <li>
                   <span>Подготовка</span>
@@ -458,7 +458,7 @@ export default function HomePage() {
               <h2 className="cta-banner-title">Готовы создать свою фотосессию с ИИ?</h2>
               <p className="cta-banner-text">
                 Выберите готовый образ, загрузите снимок и посмотрите первый результат бесплатно — без студии, макияжа и
-                долгих сборов.
+                долгой подготовки.
               </p>
               <div>
                 <Link className="btn btn-white btn-lg" href="/templates">
