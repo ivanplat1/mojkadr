@@ -8,7 +8,7 @@ import {
 } from "@/components/step-illustrations";
 import { ArtCanvas } from "@/components/template-artwork";
 import { TOKENS } from "@/lib/policy";
-import { PACKS, formatRub, rubForTokens } from "@/lib/pricing";
+import { PACKS, formatRub } from "@/lib/pricing";
 import { getTemplateArt } from "@/lib/template-art";
 import { audienceLabel, templates } from "@/lib/templates";
 import { formatTokens } from "@/lib/words";
@@ -79,16 +79,7 @@ export default function HomePage() {
   const marqueeTemplates = [...templates.slice(0, 8), ...templates.slice(0, 8)];
 
   const startPack = PACKS[0];
-  const maxPack = PACKS[PACKS.length - 1];
   const startPhotos = Math.floor(startPack.tokens / TOKENS.photo);
-  const startSets = Math.floor(startPack.tokens / TOKENS.photoshoot);
-  const startExtraPhotos = Math.floor((startPack.tokens % TOKENS.photoshoot) / TOKENS.photo);
-  const startSetPrice = rubForTokens(startPack.priceRub, startPack.tokens, TOKENS.photoshoot);
-  const startPhotoPrice = rubForTokens(startPack.priceRub, startPack.tokens, TOKENS.photo);
-  const maxPhotos = Math.floor(maxPack.tokens / TOKENS.photo);
-  const maxSets = Math.floor(maxPack.tokens / TOKENS.photoshoot);
-  const maxSetPrice = rubForTokens(maxPack.priceRub, maxPack.tokens, TOKENS.photoshoot);
-  const maxPhotoPrice = rubForTokens(maxPack.priceRub, maxPack.tokens, TOKENS.photo);
 
   return (
     <>
@@ -361,10 +352,10 @@ export default function HomePage() {
       <section className="section-block">
         <div className="container">
           <div className="section-header">
-            <h2>20 готовых фото: студия vs МойКадр</h2>
+            <h2>{startPhotos} готовых фото: студия и МойКадр</h2>
             <p>
-              Обычный час с фотографом даёт около 20 обработанных снимков. Вот сколько те же {startPhotos} кадров
-              стоят и сколько времени занимают у нас
+              Обычный час с фотографом даёт около {startPhotos} обработанных снимков. Сравните, что вы получаете за
+              сопоставимое число фото
             </p>
           </div>
 
@@ -372,80 +363,68 @@ export default function HomePage() {
             <div className="editorial-card studio-compare-card">
               <div className="studio-compare-head">
                 <span className="studio-compare-tag">Обычная съёмка</span>
-                <h3>Фотосессия в студии · 1 час</h3>
+                <h3>Фотосессия в студии</h3>
                 <div className="studio-compare-price">
-                  <strong>5 000–8 000 ₽</strong>
-                  <span>≈ 250–400 ₽ за 1 готовое фото</span>
+                  <strong>от 5 000 ₽</strong>
+                  <span>за ~{startPhotos} обработанных фото</span>
                 </div>
               </div>
 
               <ul className="studio-compare-list studio-compare-list--muted">
                 <li>
-                  <span>Объём на выходе</span>
-                  <strong>~20 обработанных кадров</strong>
+                  <span>Результат</span>
+                  <strong>~{startPhotos} фото за 1 час съёмки</strong>
                 </li>
                 <li>
-                  <span>Образы и локации</span>
+                  <span>Локации и образы</span>
                   <strong>1 студия, 1–2 образа</strong>
                 </li>
                 <li>
-                  <span>Срок и усилия</span>
-                  <strong>Сборы, дорога + ретушь 5–14 дней</strong>
+                  <span>Время</span>
+                  <strong>Полдня на сборы + ретушь 5–14 дней</strong>
                 </li>
                 <li>
-                  <span>Доп. расходы</span>
-                  <strong>Аренда зала, визаж, укладка</strong>
+                  <span>Подготовка</span>
+                  <strong>Поиск фотографа, аренда зала, визаж</strong>
                 </li>
               </ul>
             </div>
 
             <div className="editorial-card editorial-card--warm studio-compare-card studio-compare-card--featured">
               <div className="studio-compare-head">
-                <span className="studio-compare-tag studio-compare-tag--accent">В 10 раз выгоднее</span>
-                <h3>МойКадр · пакет «{startPack.title}»</h3>
+                <span className="studio-compare-tag studio-compare-tag--accent">В 10 раз дешевле</span>
+                <h3>МойКадр</h3>
                 <div className="studio-compare-price">
-                  <strong>{formatRub(startPack.priceRub)}</strong>
-                  <span>
-                    {formatRub(startPhotoPrice)} за фото · {formatRub(startSetPrice)} за серию из 6 кадров
-                  </span>
+                  <strong>от {formatRub(startPack.priceRub)}</strong>
+                  <span>за {startPhotos} готовых фото</span>
                 </div>
               </div>
 
               <ul className="studio-compare-list">
                 <li>
-                  <span>Объём на выходе</span>
-                  <strong>
-                    {startPhotos} фото ({startSets} фотосессии по 6 кадров + {startExtraPhotos} фото)
-                  </strong>
+                  <span>Результат</span>
+                  <strong>{startPhotos} готовых фото по вашему снимку</strong>
                 </li>
                 <li>
-                  <span>Образы и локации</span>
-                  <strong>3+ разных образа: дом, город, парк, море, вечер</strong>
+                  <span>Локации и образы</span>
+                  <strong>Любые образы: дом, город, парк, море, вечер</strong>
                 </li>
                 <li>
-                  <span>Срок и усилия</span>
+                  <span>Время</span>
                   <strong>Готово за пару минут прямо с телефона</strong>
                 </li>
                 <li>
-                  <span>Парные и семейные</span>
-                  <strong>Можно собирать кадры вдвоём и семьёй без сборов</strong>
+                  <span>Подготовка</span>
+                  <strong>Без студии, визажиста и поездок</strong>
                 </li>
               </ul>
-
-              <div className="studio-compare-bonus">
-                <span>
-                  Пакет «{maxPack.title}»: <strong>{maxPhotos} фото</strong> ({maxSets} фотосессий по 6 кадров) за{" "}
-                  <strong>{formatRub(maxPack.priceRub)}</strong> — от {formatRub(maxSetPrice)} за фотосессию (
-                  {formatRub(maxPhotoPrice)} / фото)
-                </span>
-              </div>
 
               <div className="studio-compare-actions">
                 <Link className="btn btn-rose btn-lg" href="/templates">
                   Попробовать первое фото бесплатно
                 </Link>
                 <Link className="btn btn-outline" href="/pricing">
-                  Все тарифы
+                  Смотреть тарифы
                 </Link>
               </div>
             </div>
