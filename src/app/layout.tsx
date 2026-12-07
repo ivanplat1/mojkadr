@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { Lora, Manrope } from "next/font/google";
-import Link from "next/link";
 
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
@@ -34,15 +33,6 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="ru" className={`${lora.variable} ${manrope.variable}`}>
       <body>
-        <div className="proto-bar">
-          <div className="container proto-bar-inner">
-            <span className="proto-dot" aria-hidden="true" />
-            <span>
-              Каркас МойКадр в режиме прототипа: правила токенов и пробника настоящие, на выходе макет, пиксели фото не
-              сохраняются. <Link href="/privacy">Подробнее</Link>
-            </span>
-          </div>
-        </div>
         <SiteHeader />
         <main>{children}</main>
         <SiteFooter />

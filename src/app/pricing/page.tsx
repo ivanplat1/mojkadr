@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { DemoGrant } from "@/components/demo-grant";
 import { TOKENS } from "@/lib/policy";
 import { PACKS, formatRub, rubForTokens } from "@/lib/pricing";
 import { readViewer } from "@/lib/viewer";
@@ -20,7 +19,7 @@ export default async function PricingPage() {
           <span>/</span>
           <span>Тарифы</span>
         </nav>
-        <p className="page-eyebrow">2 тарифа от 499 ₽</p>
+        <p className="page-eyebrow">Без подписок · 2 пакета токенов</p>
         <h1 className="page-title">Тарифы и токены</h1>
         <p className="page-lede">
           Одно фото стоит {formatTokens(TOKENS.photo)}, фотосессия из шести кадров — {formatTokens(TOKENS.photoshoot)}.
@@ -28,14 +27,6 @@ export default async function PricingPage() {
           При регистрации начисляется {formatTokens(TOKENS.welcome)}.
         </p>
       </header>
-
-      <div className="alert alert-warn">
-        <p>
-          <strong>Оплата пока не подключена.</strong> Целевая цена кадра в расчётах — около 25 ₽, а ориентир
-          себестоимости модели — 20–50 ₽. Пока не проведён тестовый прогон на реальных снимках и не зафиксирована
-          себестоимость, пакеты ниже — только ориентир, не боевой прайс.
-        </p>
-      </div>
 
       <div className="pricing-grid">
         {PACKS.map((pack) => {
@@ -59,30 +50,37 @@ export default async function PricingPage() {
               </div>
 
               <p className="price-note">{pack.note}</p>
+
+              <Link
+                className={isBest ? "btn btn-rose btn-lg" : "btn btn-dark btn-lg"}
+                href={viewer.user ? "/templates" : "/login?next=/pricing"}
+              >
+                {viewer.user ? "Выбрать образ" : `Выбрать «${pack.title}»`}
+              </Link>
             </article>
           );
         })}
       </div>
 
       <section className="editorial-card editorial-card--warm">
-        <span className="page-eyebrow">Тестирование прототипа</span>
-        <h3>Как проверить фотосессию из 6 кадров в макете</h3>
+        <span className="page-eyebrow">Первое фото бесплатно</span>
+        <h3>Попробуйте сервис до покупки пакета</h3>
         <p className="muted" style={{ maxWidth: 680 }}>
           {viewer.user
-            ? `Вы вошли как ${viewer.user.email}, сейчас на балансе ${formatTokens(viewer.user.tokens)}. `
-            : "Сначала войдите по почте: первый вход начислит 50 приветственных токенов. "}
-          Кнопка ниже добавляет 100 демо-токенов, чтобы можно было пройти сценарий набора за 60 токенов. Перед
-          подключением реальной модели эта кнопка будет удалена.
+            ? `Вы вошли как ${viewer.user.email}, сейчас на балансе ${formatTokens(viewer.user.tokens)}. Выбирайте любой готовый образ или фотосессию из 6 кадров.`
+            : `Выберите любой образ из каталога и соберите первый кадр бесплатно. После входа мы снимем водяной знак и начислим ${formatTokens(TOKENS.welcome)} на баланс.`}
         </p>
         <div className="action-bar" style={{ marginBottom: 0 }}>
-          <DemoGrant />
+          <Link className="btn btn-rose" href="/templates">
+            Смотреть образы
+          </Link>
           {!viewer.user ? (
-            <Link className="btn btn-rose" href="/login?next=/pricing">
-              Войти по почте
+            <Link className="btn btn-outline" href="/login?next=/pricing">
+              Войти и получить {formatTokens(TOKENS.welcome)}
             </Link>
           ) : (
-            <Link className="btn btn-rose" href="/templates?kind=photoshoot">
-              Выбрать фотосессию
+            <Link className="btn btn-outline" href="/gallery">
+              Открыть галерею
             </Link>
           )}
         </div>

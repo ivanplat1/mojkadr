@@ -32,7 +32,7 @@ export async function POST(request: Request) {
   const provider = process.env.IMAGE_PROVIDER ?? "mock";
   if (provider !== "mock") {
     return NextResponse.json(
-      { message: `Провайдер «${provider}» ещё не подключён. Для этого среза оставьте IMAGE_PROVIDER=mock.` },
+      { message: `Провайдер «${provider}» не настроен.` },
       { status: 501 },
     );
   }
@@ -173,13 +173,13 @@ export async function POST(request: Request) {
     }
     if (error instanceof Error && error.message === "OWNER_LIMIT") {
       return NextResponse.json(
-        { message: "В галерее достигнут лимит результатов прототипа. Удалите лишние кадры и повторите." },
+        { message: "В галерее достигнут лимит сохранённых результатов. Удалите лишние кадры и повторите." },
         { status: 400 },
       );
     }
     if (error instanceof Error && error.message === "STORE_LIMIT") {
       return NextResponse.json(
-        { message: "Хранилище прототипа заполнено. Попробуйте позже." },
+        { message: "Сервис временно перегружен. Попробуйте чуть позже." },
         { status: 503 },
       );
     }

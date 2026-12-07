@@ -148,7 +148,7 @@ export default async function CreatePage({ params, searchParams }: Props) {
             </li>
             <li>
               <span className="check-icon" aria-hidden="true">3</span>
-              <span>В прототипе пиксели проверяются на валидность и никуда не отправляются.</span>
+              <span>Снимки используются только для создания выбранного образа и доступны только вам.</span>
             </li>
           </ul>
         </aside>

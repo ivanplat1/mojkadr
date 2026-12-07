@@ -64,21 +64,21 @@ export function SiteFooter() {
           </div>
 
           <div className="footer-col">
-            <h3>Данные и границы</h3>
+            <h3>Информация</h3>
             <ul className="footer-links">
               <li>
                 <Link href="/privacy">Как обращаемся с фото</Link>
               </li>
               <li>
-                <Link href="/pricing">Статус оплаты и макета</Link>
+                <Link href="/pricing">Тарифы и оплата</Link>
               </li>
             </ul>
           </div>
         </div>
 
         <div className="footer-bottom">
-          <span>МойКадр · рабочий каркас сервиса нейрофотосессий</span>
-          <span>Режим макета: нейросеть не подключена, пиксели исходников не сохраняются</span>
+          <span>© МойКадр · Сервис ИИ-фото и нейрофотосессий</span>
+          <span>Личные, парные и семейные образы по вашему снимку</span>
         </div>
       </div>
     </footer>

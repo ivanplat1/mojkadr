@@ -28,7 +28,7 @@ export default async function LoginPage({ searchParams }: Props) {
         <LoginForm nextPath={nextPath} />
 
         <p className="muted" style={{ marginTop: 18, marginBottom: 0, fontSize: "0.84rem" }}>
-          Продолжая, вы соглашаетесь с правилами прототипа.{" "}
+          Продолжая, вы соглашаетесь с условиями сервиса.{" "}
           <Link href="/privacy" style={{ color: "var(--rose-600)", textDecoration: "underline" }}>
             Как обращаемся с фото
           </Link>

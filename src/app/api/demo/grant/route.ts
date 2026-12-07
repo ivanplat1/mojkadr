@@ -35,7 +35,7 @@ export async function POST(request: Request) {
     if (!user) return { message: "Аккаунт не найден.", status: 404 };
     if (user.tokens >= CAP) {
       return {
-        message: `На балансе уже ${user.tokens}. Для макета этого достаточно.`,
+        message: `На балансе уже ${user.tokens} токенов.`,
         status: 400,
       };
     }

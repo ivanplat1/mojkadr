@@ -39,7 +39,7 @@ export default async function ResultPage({ params }: Props) {
             ? `Фотосессия готова. Списано ${formatTokens(job.tokensCharged)}.`
             : job.mode === "paid_photo"
               ? `Кадр готов. Списано ${formatTokens(job.tokensCharged)}.`
-              : "Пробный кадр собран. В режиме прототипа на выходе макет без переноса лица."}
+              : "Пробный кадр готов. Вы можете пересобрать вариант или войти, чтобы скачать фото без водяного знака."}
         </p>
       </header>
 

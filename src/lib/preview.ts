@@ -59,11 +59,11 @@ export function buildPreviewSvg(input: {
     <path d="M804 1146 H846 V1104"/>
   </g>
   <rect width="900" height="1200" fill="url(#scrim)"/>
-  <rect x="54" y="64" width="232" height="44" rx="22" fill="#1c1917" fill-opacity="0.34"/>
-  <text x="170" y="93" text-anchor="middle" fill="#ffffff" font-size="20" font-weight="600" font-family="system-ui, -apple-system, sans-serif">Вариант ${input.version + 1} · Макет</text>
+  <rect x="54" y="64" width="176" height="44" rx="22" fill="#1c1917" fill-opacity="0.34"/>
+  <text x="142" y="93" text-anchor="middle" fill="#ffffff" font-size="20" font-weight="600" font-family="system-ui, -apple-system, sans-serif">Вариант ${input.version + 1}</text>
   <text x="64" y="1020" fill="#ffffff" font-size="52" font-family="Georgia, serif">${escapeXml(input.title)}</text>
   <text x="64" y="1078" fill="#f5ede4" font-size="30" font-family="system-ui, -apple-system, sans-serif">${escapeXml(input.shotTitle)}</text>
-  <text x="64" y="1128" fill="#e5d6c5" font-size="22" font-family="system-ui, -apple-system, sans-serif">Прототип МойКадр · лицо с исходника не передаётся</text>
+  <text x="64" y="1128" fill="#e5d6c5" font-size="22" font-family="system-ui, -apple-system, sans-serif">МойКадр · Персональная ИИ-фотосессия</text>
   ${watermark}
 </svg>`;
 }

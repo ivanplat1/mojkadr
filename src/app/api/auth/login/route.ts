@@ -82,7 +82,7 @@ export async function POST(request: Request) {
           return {
             ok: false as const,
             status: 503 as const,
-            message: "Достигнут лимит аккаунтов прототипа.",
+            message: "Регистрация временно приостановлена. Попробуйте позже.",
           };
         }
         user = {

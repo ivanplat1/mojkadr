@@ -101,38 +101,6 @@ input {
   margin-inline: auto;
 }
 
-/* Prototype honesty strip */
-.proto-bar {
-  background: var(--ink);
-  color: #f5efe7;
-  font-size: 0.8125rem;
-  line-height: 1.4;
-}
-
-.proto-bar-inner {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  padding: 8px 0;
-  text-align: center;
-  flex-wrap: wrap;
-}
-
-.proto-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--sage-500);
-  flex-shrink: 0;
-}
-
-.proto-bar a {
-  color: #f3c8b4;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
 /* Sticky Header */
 .site-header {
   position: sticky;

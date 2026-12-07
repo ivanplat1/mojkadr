@@ -112,7 +112,7 @@ export function CreateForm(props: {
       <label className="consent-row">
         <input name="consent" type="checkbox" required />
         <span>
-          Люди на фото согласны, что я загружаю снимок. В прототипе он не сохраняется и не уходит в нейросеть.{" "}
+          Подтверждаю, что люди на фото согласны на обработку снимка для создания образа.{" "}
           <a href="/privacy">Как обращаемся с фото</a>
         </span>
       </label>
