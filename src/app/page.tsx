@@ -352,70 +352,41 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* 7. HONEST TRIAL & STUDIO PRICE COMPARISON */}
+      {/* 7. STUDIO PRICE COMPARISON */}
       <section className="section-block">
-        <div className="container">
-          <div className="honest-grid">
-            <div className="editorial-card">
-              <span className="page-eyebrow">Честный онбординг</span>
-              <h3>Первое фото не пропадает на экране входа</h3>
-              <p className="muted">
-                Мы сдвинули регистрацию на момент скачивания, чтобы вы сначала увидели результат, а не глухую стену
-                входа и оплаты.
-              </p>
-              <ul className="check-list">
-                <li>
-                  <span className="check-icon" aria-hidden="true">✓</span>
-                  <span>Пробный кадр собирается без аккаунта и сразу попадает в вашу галерею.</span>
-                </li>
-                <li>
-                  <span className="check-icon" aria-hidden="true">✓</span>
-                  <span>До входа можно сделать ещё 2 варианта того же кадра бесплатно.</span>
-                </li>
-                <li>
-                  <span className="check-icon" aria-hidden="true">✓</span>
-                  <span>После входа по почте этот же кадр открывается без водяного знака + 50 токенов в подарок.</span>
-                </li>
-                <li>
-                  <span className="check-icon" aria-hidden="true">✓</span>
-                  <span>Никаких скрытых подписок и списаний: оплата будет только за понятные пакеты токенов.</span>
-                </li>
-              </ul>
-            </div>
+        <div className="container-narrow">
+          <div className="editorial-card editorial-card--warm">
+            <span className="page-eyebrow">2 тарифа от 499 ₽</span>
+            <h3>Дешевле часа с фотографом</h3>
+            <p className="muted">
+              Начинаем с двух простых пакетов токенов без подписок — 499 ₽ за 200 токенов и 990 ₽ за 500 токенов:
+            </p>
 
-            <div className="editorial-card editorial-card--warm">
-              <span className="page-eyebrow">2 тарифа от 499 ₽</span>
-              <h3>Дешевле часа с фотографом</h3>
-              <p className="muted">
-                Начинаем с двух простых пакетов токенов без подписок — 499 ₽ за 200 токенов и 990 ₽ за 500 токенов:
-              </p>
-
-              <div className="compare-rows">
-                <div className="compare-row">
-                  <span>Студийная съёмка (1 час)</span>
-                  <strong>от 2 000–4 000 ₽</strong>
-                </div>
-                {PACKS.map((pack) => (
-                  <div
-                    key={pack.id}
-                    className={`compare-row${pack.id === "max" ? " compare-row--accent" : ""}`}
-                  >
-                    <span>
-                      {pack.title}: {formatRub(pack.priceRub)} · {formatTokens(pack.tokens)}
-                    </span>
-                    <strong>{formatRub(rubForTokens(pack.priceRub, pack.tokens, TOKENS.photo))} / фото</strong>
-                  </div>
-                ))}
-                <div className="compare-row">
-                  <span>Фотосессия 6 фото (60 токенов)</span>
-                  <strong>от {formatRub(minSetPrice)}</strong>
-                </div>
+            <div className="compare-rows">
+              <div className="compare-row">
+                <span>Студийная съёмка (1 час)</span>
+                <strong>от 2 000–4 000 ₽</strong>
               </div>
-
-              <Link className="btn btn-dark" href="/pricing">
-                Подробнее о тарифах
-              </Link>
+              {PACKS.map((pack) => (
+                <div
+                  key={pack.id}
+                  className={`compare-row${pack.id === "max" ? " compare-row--accent" : ""}`}
+                >
+                  <span>
+                    {pack.title}: {formatRub(pack.priceRub)} · {formatTokens(pack.tokens)}
+                  </span>
+                  <strong>{formatRub(rubForTokens(pack.priceRub, pack.tokens, TOKENS.photo))} / фото</strong>
+                </div>
+              ))}
+              <div className="compare-row">
+                <span>Фотосессия 6 фото (60 токенов)</span>
+                <strong>от {formatRub(minSetPrice)}</strong>
+              </div>
             </div>
+
+            <Link className="btn btn-dark" href="/pricing">
+              Подробнее о тарифах
+            </Link>
           </div>
         </div>
       </section>

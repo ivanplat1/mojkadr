@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { BrandMark } from "./header-nav";
+import { BrandMark, BrandWordmark } from "./header-nav";
 
 export function SiteFooter() {
   return (
@@ -10,7 +10,7 @@ export function SiteFooter() {
           <div>
             <Link className="site-logo" href="/">
               <BrandMark />
-              <span className="site-logo-text">МойКадр</span>
+              <BrandWordmark />
             </Link>
             <p className="footer-brand-desc">
               Нейрофотосессии и ИИ-фото по вашему снимку без студии и фотографа. Готовые личные, парные и семейные

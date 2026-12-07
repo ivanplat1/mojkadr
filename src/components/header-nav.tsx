@@ -20,32 +20,33 @@ type HeaderNavProps = {
   };
 };
 
+const PETAL_ANGLES = [0, 60, 120, 180, 240, 300] as const;
+
 export function BrandMark() {
   return (
-    <svg className="site-logo-mark" viewBox="0 0 64 64" aria-hidden="true">
-      <defs>
-        <linearGradient id="mk-hdr-grad" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#d06540" />
-          <stop offset="100%" stopColor="#b54924" />
-        </linearGradient>
-      </defs>
-      <rect width="64" height="64" rx="16" fill="url(#mk-hdr-grad)" />
-      <path
-        d="M16 24V18a2 2 0 0 1 2-2h6M40 16h6a2 2 0 0 1 2 2v6M48 40v6a2 2 0 0 1-2 2h-6M24 48h-6a2 2 0 0 1-2-2v-6"
-        fill="none"
-        stroke="#fff"
-        strokeWidth="3.5"
-        strokeLinecap="round"
-      />
-      <circle cx="32" cy="27" r="6" fill="#fff" />
-      <path
-        d="M22 43c2.4-5.4 6-8 10-8s7.6 2.6 10 8"
-        fill="none"
-        stroke="#fff"
-        strokeWidth="3.5"
-        strokeLinecap="round"
-      />
+    <svg className="site-logo-mark" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+      <rect width="64" height="64" rx="16" fill="#2B2220" />
+      <g transform="translate(32 32)">
+        {PETAL_ANGLES.map((angle, i) => (
+          <path
+            key={angle}
+            d="M -3 -19 C 4 -19 10 -14 11 -6 L 2 -4 C 1 -9 -2 -12 -6 -13 Z"
+            transform={`rotate(${angle})`}
+            fill={i % 3 === 0 ? "#C2562E" : i % 3 === 1 ? "#FFFBF8" : "#6B7F6D"}
+          />
+        ))}
+        <circle r="4.5" fill="#E07B54" />
+      </g>
     </svg>
+  );
+}
+
+export function BrandWordmark() {
+  return (
+    <span className="site-logo-text">
+      <span className="site-logo-primary">Мой</span>
+      <span className="site-logo-accent">Кадр</span>
+    </span>
   );
 }
 
@@ -99,7 +100,7 @@ export function HeaderNav({ user, counts }: HeaderNavProps) {
         <div className="site-header-row">
           <Link className="site-logo" href="/" onClick={closeAll}>
             <BrandMark />
-            <span className="site-logo-text">МойКадр</span>
+            <BrandWordmark />
           </Link>
 
           <nav className="site-nav" aria-label="Основная навигация">
