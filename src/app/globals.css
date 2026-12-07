@@ -1015,6 +1015,123 @@ input {
 }
 
 /* Studio Comparison */
+.studio-compare-grid {
+  display: grid;
+  grid-template-columns: 0.92fr 1.08fr;
+  gap: 20px;
+  align-items: stretch;
+}
+
+.studio-compare-card {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.studio-compare-card--featured {
+  border-color: rgba(194, 86, 46, 0.34);
+  box-shadow: var(--shadow-md);
+}
+
+.studio-compare-head h3 {
+  margin: 10px 0 12px;
+}
+
+.studio-compare-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 12px;
+  border-radius: var(--radius-full);
+  background: var(--merino-100);
+  color: var(--ink-muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.studio-compare-tag--accent {
+  background: var(--rose-soft);
+  color: var(--rose-600);
+}
+
+.studio-compare-price {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.studio-compare-price strong {
+  font-family: var(--font-display);
+  font-size: clamp(1.75rem, 3vw, 2.35rem);
+  font-weight: 500;
+  line-height: 1.05;
+  color: var(--ink);
+}
+
+.studio-compare-card--featured .studio-compare-price strong {
+  color: var(--rose-600);
+}
+
+.studio-compare-price span {
+  font-size: 0.9rem;
+  color: var(--ink-muted);
+}
+
+.studio-compare-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.studio-compare-list li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: rgb(255 255 255 / 78%);
+  border: 1px solid var(--merino-200);
+}
+
+.studio-compare-list--muted li {
+  background: var(--merino-50);
+}
+
+.studio-compare-list li span {
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ink-muted);
+}
+
+.studio-compare-list li strong {
+  font-size: 0.96rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.studio-compare-bonus {
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--sage-soft);
+  border: 1px solid rgb(107 127 109 / 24%);
+  font-size: 0.88rem;
+  line-height: 1.45;
+  color: var(--ink);
+}
+
+.studio-compare-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: auto;
+}
+
 .editorial-card {
   background: var(--surface);
   border: 1px solid var(--merino-200);
@@ -2011,6 +2128,7 @@ input {
   .step-card--reversed {
     flex-direction: column;
   }
+  .studio-compare-grid,
   .detail-layout,
   .studio-layout,
   .cta-banner {
