@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 
+import { hashSessionId } from "@/lib/password";
 import { assertSameOrigin } from "@/lib/security";
 import { SESSION_COOKIE } from "@/lib/session-cookie";
 import { updateStore } from "@/lib/store";
@@ -13,10 +14,11 @@ export async function POST(request: Request) {
   }
 
   const jar = await cookies();
-  const sid = jar.get(SESSION_COOKIE)?.value;
-  if (sid) {
+  const rawSid = jar.get(SESSION_COOKIE)?.value;
+  if (rawSid) {
+    const sidHash = hashSessionId(rawSid);
     await updateStore((draft) => {
-      draft.sessions = draft.sessions.filter((item) => item.id !== sid);
+      draft.sessions = draft.sessions.filter((item) => item.id !== sidHash);
     });
   }
 

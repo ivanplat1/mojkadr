@@ -1,7 +1,10 @@
-import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 
 const KEY_LEN = 64;
 const SALT_BYTES = 16;
+
+export const DUMMY_PASSWORD_HASH =
+  "scrypt:00000000000000000000000000000000:00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000";
 
 export function hashPassword(password: string): string {
   const salt = randomBytes(SALT_BYTES).toString("hex");
@@ -23,4 +26,8 @@ export function verifyPassword(password: string, stored: string | undefined): bo
   } catch {
     return false;
   }
+}
+
+export function hashSessionId(rawSid: string): string {
+  return createHash("sha256").update(rawSid).digest("hex");
 }

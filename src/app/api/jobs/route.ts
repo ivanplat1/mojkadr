@@ -4,8 +4,15 @@ import { NextResponse } from "next/server";
 
 import { MAX_FILE_BYTES, validateUpload, type IncomingFile } from "@/lib/input";
 import { startErrorMessage } from "@/lib/messages";
+import { hashSessionId } from "@/lib/password";
 import { decideStart } from "@/lib/policy";
-import { assertSameOrigin, checkRateLimit, clientKey } from "@/lib/security";
+import {
+  PayloadTooLargeError,
+  assertSameOrigin,
+  checkRateLimit,
+  clientKey,
+  readFormDataWithLimit,
+} from "@/lib/security";
 import { SESSION_COOKIE, sessionCookieOptions } from "@/lib/session-cookie";
 import { STORE_LIMITS, updateStore, type Session, type Shot } from "@/lib/store";
 import { getTemplate } from "@/lib/templates";
@@ -16,10 +23,10 @@ export const runtime = "nodejs";
 const MAX_REQUEST_BYTES = MAX_FILE_BYTES * 4 + 2 * 1024 * 1024;
 const MAX_FILENAME_LEN = 120;
 
-function ensureSession(sessions: Session[], sid: string): Session {
-  const existing = sessions.find((session) => session.id === sid);
+function ensureSession(sessions: Session[], sidHash: string): Session {
+  const existing = sessions.find((session) => session.id === sidHash);
   if (existing) return existing;
-  const created: Session = { id: sid, userId: null, createdAt: new Date().toISOString() };
+  const created: Session = { id: sidHash, userId: null, createdAt: new Date().toISOString() };
   sessions.push(created);
   return created;
 }
@@ -31,24 +38,14 @@ export async function POST(request: Request) {
 
   const provider = process.env.IMAGE_PROVIDER ?? "mock";
   if (provider !== "mock") {
-    return NextResponse.json(
-      { message: `Провайдер «${provider}» не настроен.` },
-      { status: 501 },
-    );
-  }
-
-  const contentLength = Number(request.headers.get("content-length") ?? "0");
-  if (Number.isFinite(contentLength) && contentLength > MAX_REQUEST_BYTES) {
-    return NextResponse.json(
-      { message: "Слишком большой запрос. Каждое фото должно быть не больше 8 МБ." },
-      { status: 413 },
-    );
+    return NextResponse.json({ message: `Провайдер «${provider}» не настроен.` }, { status: 501 });
   }
 
   const viewer = await readViewer();
-  const rateKey = clientKey(request, viewer.sid);
-  const limit = viewer.user ? 30 : 5;
-  if (!checkRateLimit(viewer.user ? "jobs_auth" : "jobs_guest", rateKey, limit, 60 * 60 * 1000)) {
+  const rateKey = viewer.user ? `user:${viewer.user.id}` : clientKey(request, viewer.sid);
+  const perKeyLimit = viewer.user ? 30 : 5;
+  const globalLimit = viewer.user ? 300 : 60;
+  if (!checkRateLimit(viewer.user ? "jobs_auth" : "jobs_guest", rateKey, perKeyLimit, 60 * 60 * 1000, globalLimit)) {
     return NextResponse.json(
       { message: "Превышен лимит запросов. Попробуйте чуть позже." },
       { status: 429 },
@@ -57,8 +54,14 @@ export async function POST(request: Request) {
 
   let form: FormData;
   try {
-    form = await request.formData();
-  } catch {
+    form = await readFormDataWithLimit(request, MAX_REQUEST_BYTES);
+  } catch (error) {
+    if (error instanceof PayloadTooLargeError) {
+      return NextResponse.json(
+        { message: "Слишком большой запрос. Каждое фото должно быть не больше 8 МБ." },
+        { status: 413 },
+      );
+    }
     return NextResponse.json({ message: "Не удалось прочитать форму." }, { status: 400 });
   }
 
@@ -87,8 +90,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ message: uploadError }, { status: 400 });
   }
 
-  const createdSid = !viewer.sid;
-  const sid = viewer.sid ?? randomBytes(32).toString("hex");
+  const createdRawSid = viewer.sid ? null : randomBytes(32).toString("hex");
+  const sidHash = viewer.sid ?? hashSessionId(createdRawSid!);
 
   const decision = decideStart(intent, {
     isAuthenticated: Boolean(viewer.user),
@@ -115,15 +118,11 @@ export async function POST(request: Request) {
 
   try {
     await updateStore((draft) => {
-      const session = ensureSession(draft.sessions, sid);
+      const session = ensureSession(draft.sessions, sidHash);
       if (viewer.user && session.userId && session.userId !== viewer.user.id) {
         throw new Error("Сессия привязана к другому аккаунту.");
       }
       if (viewer.user) session.userId = viewer.user.id;
-
-      if (draft.jobs.length >= STORE_LIMITS.maxJobs) {
-        throw new Error("STORE_LIMIT");
-      }
 
       if (viewer.user) {
         const ownerJobs = draft.jobs.filter((job) => job.userId === viewer.user?.id).length;
@@ -132,7 +131,9 @@ export async function POST(request: Request) {
         }
       }
 
-      const freshTrial = draft.jobs.some((job) => job.sessionId === sid && job.mode === "trial_photo");
+      const freshTrial = draft.jobs.some(
+        (job) => job.sessionId === sidHash && job.userId === null && job.mode === "trial_photo",
+      );
       if (decision.mode === "trial_photo" && freshTrial) {
         throw new Error("TRIAL_RACE");
       }
@@ -147,7 +148,7 @@ export async function POST(request: Request) {
 
       draft.jobs.push({
         id: jobId,
-        sessionId: sid,
+        sessionId: sidHash,
         userId: viewer.user?.id ?? null,
         templateSlug: template.slug,
         templateTitle: template.title,
@@ -177,20 +178,14 @@ export async function POST(request: Request) {
         { status: 400 },
       );
     }
-    if (error instanceof Error && error.message === "STORE_LIMIT") {
-      return NextResponse.json(
-        { message: "Сервис временно перегружен. Попробуйте чуть позже." },
-        { status: 503 },
-      );
-    }
     console.error(error);
     return NextResponse.json({ message: "Не получилось сохранить результат." }, { status: 500 });
   }
 
-  if (createdSid) {
+  if (createdRawSid) {
     const { cookies } = await import("next/headers");
     const jar = await cookies();
-    jar.set(SESSION_COOKIE, sid, sessionCookieOptions());
+    jar.set(SESSION_COOKIE, createdRawSid, sessionCookieOptions());
   }
 
   return NextResponse.json({ id: jobId });

@@ -10,6 +10,7 @@ export const STORE_LIMITS = {
   maxSessions: 2_000,
   maxJobs: 2_000,
   maxJobsPerOwner: 50,
+  guestJobTtlMs: 24 * 60 * 60 * 1000,
 } as const;
 
 export type User = {
@@ -88,6 +89,27 @@ export function readStore(): StoreData {
 }
 
 function pruneStore(draft: StoreData) {
+  const cutoffIso = new Date(Date.now() - STORE_LIMITS.guestJobTtlMs).toISOString();
+
+  // Drop expired guest jobs first so anonymous traffic cannot exhaust storage.
+  draft.jobs = draft.jobs.filter((job) => job.userId !== null || job.createdAt >= cutoffIso);
+
+  if (draft.jobs.length > STORE_LIMITS.maxJobs) {
+    const excess = draft.jobs.length - STORE_LIMITS.maxJobs;
+    const guestJobIds = new Set(
+      draft.jobs
+        .filter((job) => job.userId === null)
+        .slice(0, excess)
+        .map((job) => job.id),
+    );
+    if (guestJobIds.size > 0) {
+      draft.jobs = draft.jobs.filter((job) => !guestJobIds.has(job.id));
+    }
+    if (draft.jobs.length > STORE_LIMITS.maxJobs) {
+      draft.jobs = draft.jobs.slice(-STORE_LIMITS.maxJobs);
+    }
+  }
+
   if (draft.sessions.length > STORE_LIMITS.maxSessions) {
     const excess = draft.sessions.length - STORE_LIMITS.maxSessions;
     const guestSessions = draft.sessions
@@ -96,8 +118,30 @@ function pruneStore(draft: StoreData) {
     const dropIds = new Set(guestSessions.map((item) => item.id));
     if (dropIds.size > 0) {
       draft.sessions = draft.sessions.filter((item) => !dropIds.has(item.id));
-    } else {
+    }
+    if (draft.sessions.length > STORE_LIMITS.maxSessions) {
       draft.sessions = draft.sessions.slice(-STORE_LIMITS.maxSessions);
+    }
+  }
+
+  if (draft.users.length > STORE_LIMITS.maxUsers) {
+    const activeUserIds = new Set(draft.jobs.map((job) => job.userId).filter((id): id is string => id !== null));
+    const excess = draft.users.length - STORE_LIMITS.maxUsers;
+    const evictableIds = new Set(
+      draft.users
+        .filter((user) => !activeUserIds.has(user.id))
+        .slice(0, excess)
+        .map((user) => user.id),
+    );
+    if (evictableIds.size > 0) {
+      draft.users = draft.users.filter((user) => !evictableIds.has(user.id));
+      draft.sessions = draft.sessions.filter((s) => s.userId === null || !evictableIds.has(s.userId));
+    }
+    if (draft.users.length > STORE_LIMITS.maxUsers) {
+      const keepUsers = draft.users.slice(-STORE_LIMITS.maxUsers);
+      const keepIds = new Set(keepUsers.map((user) => user.id));
+      draft.users = keepUsers;
+      draft.sessions = draft.sessions.filter((s) => s.userId === null || keepIds.has(s.userId));
     }
   }
 }

@@ -21,7 +21,8 @@ export async function POST(request: Request, context: Context) {
   const { id } = await context.params;
   const viewer = await readViewer();
 
-  if (!checkRateLimit("edit", clientKey(request, viewer.sid), 15, 10 * 60 * 1000)) {
+  const rateKey = viewer.user ? `user:${viewer.user.id}` : clientKey(request, viewer.sid);
+  if (!checkRateLimit("edit", rateKey, 15, 10 * 60 * 1000, 150)) {
     return NextResponse.json({ message: "Слишком много запросов. Попробуйте позже." }, { status: 429 });
   }
 

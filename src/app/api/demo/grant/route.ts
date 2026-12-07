@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { assertSameOrigin, checkRateLimit, clientKey } from "@/lib/security";
+import { assertSameOrigin, checkRateLimit } from "@/lib/security";
 import { updateStore } from "@/lib/store";
 import { readViewer } from "@/lib/viewer";
 
@@ -14,8 +14,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ message: "Запрос отклонён политикой безопасности." }, { status: 403 });
   }
 
-  if ((process.env.IMAGE_PROVIDER ?? "mock") !== "mock") {
-    return NextResponse.json({ message: "Демо-начисление отключено." }, { status: 404 });
+  if (process.env.ENABLE_DEMO_GRANT !== "true" || (process.env.IMAGE_PROVIDER ?? "mock") !== "mock") {
+    return NextResponse.json({ message: "Не найдено." }, { status: 404 });
   }
 
   const viewer = await readViewer();
@@ -26,7 +26,7 @@ export async function POST(request: Request) {
     );
   }
 
-  if (!checkRateLimit("demo_grant", clientKey(request, viewer.sid), 10, 10 * 60 * 1000)) {
+  if (!checkRateLimit("demo_grant", `user:${viewer.user.id}`, 3, 60 * 60 * 1000, 30)) {
     return NextResponse.json({ message: "Слишком много запросов. Попробуйте позже." }, { status: 429 });
   }
 

@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import { safeNextPath, validEmail, validPassword, validateUpload } from "../src/lib/input.ts";
 import { canAccessJob } from "../src/lib/ownership.ts";
-import { hashPassword, verifyPassword } from "../src/lib/password.ts";
+import { hashPassword, hashSessionId, verifyPassword } from "../src/lib/password.ts";
 import { PACKS, rubForTokens } from "../src/lib/pricing.ts";
 import {
   SHOTS_IN_SET,
@@ -161,6 +161,8 @@ test("чужой результат не виден, обратный редир
   assert.equal(canAccessJob({ sessionId: "a", userId: null }, { sid: "a", userId: null }), true);
   assert.equal(canAccessJob({ sessionId: "a", userId: "u" }, { sid: "b", userId: "u" }), true);
   assert.equal(canAccessJob({ sessionId: "a", userId: "u" }, { sid: "b", userId: "x" }), false);
+  assert.equal(canAccessJob({ sessionId: "a", userId: "u" }, { sid: "a", userId: "x" }), false);
+  assert.equal(canAccessJob({ sessionId: "a", userId: "u" }, { sid: "a", userId: null }), false);
   assert.equal(safeNextPath("https://evil.test"), "/gallery");
   assert.equal(safeNextPath("//evil.test"), "/gallery");
   assert.equal(safeNextPath("/\\evil.test"), "/gallery");
@@ -170,7 +172,20 @@ test("чужой результат не виден, обратный редир
   assert.equal(safeNextPath("/create/cafe-morning"), "/create/cafe-morning");
 });
 
-test("пароли хэшируются с солью и проверяются строго", () => {
+test("при смене аккаунта чужие работы из прошлой сессии не переназначаются", () => {
+  const jobs = [
+    { sessionId: "shared", userId: "alice", mode: "paid_photo" as const, watermark: false },
+    { sessionId: "shared", userId: "alice", mode: "trial_photo" as const, watermark: false },
+    { sessionId: "shared", userId: null, mode: "trial_photo" as const, watermark: true },
+  ];
+  const attached = attachSessionJobs(jobs, "shared", "bob", false);
+  assert.equal(attached[0]?.userId, "alice");
+  assert.equal(attached[1]?.userId, "alice");
+  assert.equal(attached[2]?.userId, "bob");
+  assert.equal(attached[2]?.watermark, false);
+});
+
+test("пароли и идентификаторы сессий хэшируются строго", () => {
   assert.equal(validPassword("1234567"), false);
   assert.equal(validPassword("12345678"), true);
   const hash1 = hashPassword("super-secret-pass");
@@ -180,4 +195,9 @@ test("пароли хэшируются с солью и проверяются 
   assert.equal(verifyPassword("wrong-pass", hash1), false);
   assert.equal(verifyPassword("super-secret-pass", undefined), false);
   assert.equal(verifyPassword("super-secret-pass", "plain:abc"), false);
+
+  const sidHash = hashSessionId("raw-session-token");
+  assert.equal(sidHash.length, 64);
+  assert.notEqual(sidHash, "raw-session-token");
+  assert.equal(sidHash, hashSessionId("raw-session-token"));
 });

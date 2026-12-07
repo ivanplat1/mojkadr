@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { formatWhen } from "@/lib/format";
+import { canAccessJob } from "@/lib/ownership";
 import { readStore } from "@/lib/store";
 import { readViewer } from "@/lib/viewer";
 
@@ -10,11 +11,7 @@ export const metadata: Metadata = { title: "Галерея" };
 export default async function GalleryPage() {
   const viewer = await readViewer();
   const jobs = readStore()
-    .jobs.filter((job) => {
-      if (viewer.user && job.userId === viewer.user.id) return true;
-      if (viewer.sid && job.sessionId === viewer.sid) return true;
-      return false;
-    })
+    .jobs.filter((job) => canAccessJob(job, { sid: viewer.sid, userId: viewer.user?.id ?? null }))
     .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
 
   return (

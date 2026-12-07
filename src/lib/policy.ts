@@ -108,7 +108,8 @@ export type AttachableJob = {
 };
 
 /**
- * Привязывает работы текущей сессии к аккаунту.
+ * Привязывает гостевые работы текущей сессии к аккаунту.
+ * Уже привязанные к другому аккаунту работы никогда не переназначаются.
  * Чистое пробное фото снимаем с водяного знака только один раз на аккаунт.
  */
 export function attachSessionJobs<T extends AttachableJob>(
@@ -119,7 +120,7 @@ export function attachSessionJobs<T extends AttachableJob>(
 ): T[] {
   let unlocked = false;
   return jobs.map((job) => {
-    if (job.sessionId !== sessionId) return job;
+    if (job.sessionId !== sessionId || job.userId !== null) return job;
     if (job.mode !== "trial_photo") {
       return { ...job, userId };
     }
