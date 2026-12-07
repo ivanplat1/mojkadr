@@ -387,6 +387,10 @@ export default function HomePage() {
                   <span>Подготовка</span>
                   <strong>Поиск фотографа, аренда зала, визаж</strong>
                 </li>
+                <li>
+                  <span>Групповые фото</span>
+                  <strong>Нужно подгадывать общий день и место для всех</strong>
+                </li>
               </ul>
             </div>
 
@@ -416,6 +420,10 @@ export default function HomePage() {
                 <li>
                   <span>Подготовка</span>
                   <strong>Без студии, визажиста и поездок</strong>
+                </li>
+                <li>
+                  <span>Групповые фото</span>
+                  <strong>Можно делать групповые фото вдвоём и семьёй по отдельным снимкам</strong>
                 </li>
               </ul>
 
