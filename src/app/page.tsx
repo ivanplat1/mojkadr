@@ -112,7 +112,7 @@ export default function HomePage() {
             </div>
 
             <p className="hero-micro">
-              1-й кадр бесплатно с двумя вариантами · {formatTokens(TOKENS.welcome)} после входа · JPG, PNG, WEBP, HEIC
+              1-й кадр бесплатно с двумя вариантами · {formatTokens(TOKENS.welcome)} в подарок после регистрации · JPG, PNG, WEBP, HEIC
             </p>
           </div>
         </div>
