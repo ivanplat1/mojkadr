@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { ExampleGallery } from "@/components/example-gallery";
 import { formatWhen } from "@/lib/format";
 import { galleryExamples } from "@/lib/gallery-examples";
 import { canAccessJob } from "@/lib/ownership";
@@ -63,25 +64,11 @@ export default async function GalleryPage() {
         <h2 id="gallery-examples-title" className="gallery-examples-title">
           Как это выглядит
         </h2>
-        <p className="gallery-examples-lede">Один женский аватар в четырёх образах. Нажмите кадр, чтобы открыть шаблон.</p>
-        <div className="gallery-grid">
-          {galleryExamples.map((example) => (
-            <Link className="gallery-card" key={example.slug} href={`/templates/${example.slug}`}>
-              <img
-                className="gallery-card-img"
-                src={example.image}
-                alt={example.title}
-                style={{ objectPosition: example.imagePosition }}
-              />
-              <div className="gallery-card-body">
-                <h3>{example.title}</h3>
-                <div className="gallery-card-meta">
-                  <span>Пример результата</span>
-                </div>
-              </div>
-            </Link>
-          ))}
-        </div>
+        <p className="gallery-examples-lede">
+          Один женский аватар в четырёх образах. Нажмите кадр, чтобы открыть его на часть экрана или на весь, и
+          приблизить.
+        </p>
+        <ExampleGallery examples={galleryExamples} />
       </section>
 
       {jobs.length === 0 ? (
