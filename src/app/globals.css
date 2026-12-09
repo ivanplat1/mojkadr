@@ -1832,6 +1832,19 @@ input {
   margin: 20px 0;
 }
 
+.gallery-examples-title {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 1.8rem;
+  margin: 0 0 8px;
+}
+
+.gallery-examples-lede {
+  margin: 0 0 18px;
+  max-width: 640px;
+  color: var(--muted);
+}
+
 .gallery-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
