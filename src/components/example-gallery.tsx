@@ -27,7 +27,7 @@ export function ExampleGallery({ examples }: { examples: GalleryExample[] }) {
                   alt={example.title}
                   style={{ objectPosition: example.imagePosition }}
                 />
-                <PhotoMark tiled />
+                <PhotoMark />
               </span>
             </button>
             <div className="gallery-card-body">

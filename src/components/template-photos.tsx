@@ -75,7 +75,7 @@ export function TemplatePhotos({ layout, shots, badge }: Props) {
         <PhotoViewer
           photos={photos}
           index={index}
-          mark="caption"
+          mark="none"
           onIndex={setIndex}
           onClose={() => setIndex(null)}
         />

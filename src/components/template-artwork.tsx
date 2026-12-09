@@ -3,25 +3,18 @@ import { useId } from "react";
 import type { ArtPalette } from "@/lib/template-art";
 import { watermarkPatternSvg } from "@/lib/watermark";
 
-export function PhotoMark({ tiled = false }: { tiled?: boolean }) {
+export function PhotoMark() {
   const patternId = `wm${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
-  if (tiled) {
-    return (
-      <svg
-        className="photo-mark-pattern"
-        viewBox="0 0 900 1200"
-        preserveAspectRatio="xMidYMid slice"
-        aria-hidden="true"
-        dangerouslySetInnerHTML={{
-          __html: `<defs>${watermarkPatternSvg(patternId)}</defs><rect width="900" height="1200" fill="url(#${patternId})"/>`,
-        }}
-      />
-    );
-  }
   return (
-    <span className="photo-mark" aria-hidden="true">
-      МойКадр
-    </span>
+    <svg
+      className="photo-mark-pattern"
+      viewBox="0 0 900 1200"
+      preserveAspectRatio="xMidYMid slice"
+      aria-hidden="true"
+      dangerouslySetInnerHTML={{
+        __html: `<defs>${watermarkPatternSvg(patternId)}</defs><rect width="900" height="1200" fill="url(#${patternId})"/>`,
+      }}
+    />
   );
 }
 
@@ -55,7 +48,6 @@ export function ArtCanvas({
         style={{ objectPosition: palette.imagePosition ?? "center 25%" }}
       />
       {!compact ? <span className="art-canvas-scrim" aria-hidden="true" /> : null}
-      <PhotoMark />
     </div>
   );
 }

@@ -15,7 +15,7 @@ export type ViewerPhoto = {
 type Props = {
   photos: ViewerPhoto[];
   index: number;
-  mark: "tile" | "caption" | "none";
+  mark: "tile" | "none";
   onIndex: (index: number) => void;
   onClose: () => void;
 };
@@ -130,7 +130,7 @@ export function PhotoViewer({ photos, index, mark, onIndex, onClose }: Props) {
       >
         <div className="lightbox-frame" style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` }}>
           <img src={photo.src} alt={photo.alt} draggable={false} style={{ objectPosition: photo.position ?? "center 18%" }} />
-          {mark === "none" ? null : <PhotoMark tiled={mark === "tile"} />}
+          {mark === "tile" ? <PhotoMark /> : null}
         </div>
       </div>
       {many ? (
