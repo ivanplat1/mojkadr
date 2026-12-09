@@ -126,6 +126,18 @@ export const templates: Template[] = [
     selfInput,
   ),
   photo(
+    "retro-nuar",
+    "Ретро-нуар",
+    "self",
+    "Чёрно-белый портрет в духе старого кино: тёмный фон и полосы света от жалюзи.",
+    {
+      id: "blinds",
+      title: "У жалюзи",
+      note: "Чёрная водолазка и тёмное пальто, тень жалюзи, тёмный фон, кадр по грудь.",
+    },
+    selfInput,
+  ),
+  photo(
     "parizhskoe-kafe",
     "Парижское кафе",
     "self",
