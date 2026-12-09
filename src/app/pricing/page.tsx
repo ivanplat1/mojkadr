@@ -24,7 +24,7 @@ export default async function PricingPage() {
         <p className="page-lede">
           Одно фото стоит {formatTokens(TOKENS.photo)}, фотосессия из шести кадров — {formatTokens(TOKENS.photoshoot)}.
           Пакет «Старт» за 499 ₽ даёт 20 фото (24,95 ₽ за кадр), пакет «Максимум» за 990 ₽ — 50 фото (19,80 ₽ за кадр).
-          При регистрации начисляется {formatTokens(TOKENS.welcome)}.
+          При регистрации начисляется {TOKENS.welcome} бесплатных токенов.
         </p>
       </header>
 
