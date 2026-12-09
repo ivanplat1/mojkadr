@@ -1370,6 +1370,23 @@ input {
 }
 
 /* Catalog Filters */
+.catalog-search {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 18px;
+}
+
+.catalog-search label {
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.catalog-search-count {
+  margin: 0;
+  font-size: 0.86rem;
+  color: var(--muted);
+}
+
 .catalog-filters {
   display: flex;
   flex-wrap: wrap;

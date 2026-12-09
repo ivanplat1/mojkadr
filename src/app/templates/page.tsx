@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { TemplateCard } from "@/components/template-card";
+import { CatalogBrowser } from "@/components/catalog-browser";
 import { filterTemplates } from "@/lib/templates";
 
 export const metadata: Metadata = {
@@ -92,11 +92,7 @@ export default async function TemplatesPage({ searchParams }: Props) {
           </Link>
         </div>
       ) : (
-        <div className="catalog-grid">
-          {list.map((template) => (
-            <TemplateCard key={template.slug} template={template} />
-          ))}
-        </div>
+        <CatalogBrowser templates={list} />
       )}
     </div>
   );
