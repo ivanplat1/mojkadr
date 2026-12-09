@@ -209,6 +209,11 @@ export function PhotoViewer({ photos, index, mark, onIndex, onClose }: Props) {
           ›
         </button>
       ) : null}
+      <button className="lightbox-close" type="button" aria-label="Закрыть" onClick={onClose}>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M6 6 L18 18 M18 6 L6 18" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+        </svg>
+      </button>
       <div className="lightbox-bar">
         <p>
           {photo.alt}
@@ -221,9 +226,6 @@ export function PhotoViewer({ photos, index, mark, onIndex, onClose }: Props) {
           <span>{Math.round(zoom * 100)}%</span>
           <button type="button" aria-label="Приблизить" onClick={() => changeZoom(zoom + 0.5)} disabled={zoom >= 3}>
             <Loupe />
-          </button>
-          <button type="button" onClick={onClose}>
-            Закрыть
           </button>
         </div>
       </div>
