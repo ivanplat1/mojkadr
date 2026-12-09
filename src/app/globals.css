@@ -1651,7 +1651,13 @@ input {
 
 .form-stack {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 18px;
+  min-width: 0;
+}
+
+.form-stack > * {
+  min-width: 0;
 }
 
 .dropzone {
@@ -2576,6 +2582,17 @@ input {
   .auth-card,
   .prose-card {
     padding: 22px;
+  }
+
+  .studio-card {
+    min-width: 0;
+  }
+
+  .studio-card .btn {
+    white-space: normal;
+    line-height: 1.25;
+    padding-top: 12px;
+    padding-bottom: 12px;
   }
   .cta-banner-visual {
     min-height: 220px;
