@@ -2,32 +2,41 @@ import { useId } from "react";
 
 import type { ArtPalette } from "@/lib/template-art";
 
+const TILES = Array.from({ length: 12 }, (_, index) => index);
+
 export function PhotoMark({ tiled = false }: { tiled?: boolean }) {
-  const patternId = `wm${useId().replace(/:/g, "")}`;
+  const patternId = useId();
   if (tiled) {
     return (
-      <svg className="photo-mark-tile" aria-hidden="true">
-        <defs>
-          <pattern
-            id={patternId}
-            width="168"
-            height="108"
-            patternUnits="userSpaceOnUse"
-            patternTransform="rotate(-32)"
-          >
-            <text x="0" y="28" fill="#ffffff" fontSize="18" fontFamily="Georgia, serif">
-              МойКадр
-            </text>
-          </pattern>
-        </defs>
-        <rect width="100%" height="100%" fill={`url(#${patternId})`} opacity="0.055" />
-      </svg>
+      <div className="photo-mark-tile" aria-hidden="true" data-pattern={patternId}>
+        {TILES.map((index) => (
+          <span key={index}>МойКадр</span>
+        ))}
+      </div>
     );
   }
   return (
     <span className="photo-mark" aria-hidden="true">
+      <MarkEmblem />
       МойКадр
     </span>
+  );
+}
+
+function MarkEmblem() {
+  return (
+    <svg className="photo-mark-emblem" viewBox="0 0 64 64" aria-hidden="true">
+      <rect width="64" height="64" rx="16" fill="#2B2220" />
+      <g transform="translate(32 32) scale(1.28)">
+        <path d="M -3 -19 C 4 -19 10 -14 11 -6 L 2 -4 C 1 -9 -2 -12 -6 -13 Z" transform="rotate(0)" fill="#C2562E" />
+        <path d="M -3 -19 C 4 -19 10 -14 11 -6 L 2 -4 C 1 -9 -2 -12 -6 -13 Z" transform="rotate(60)" fill="#FFFBF8" />
+        <path d="M -3 -19 C 4 -19 10 -14 11 -6 L 2 -4 C 1 -9 -2 -12 -6 -13 Z" transform="rotate(120)" fill="#6B7F6D" />
+        <path d="M -3 -19 C 4 -19 10 -14 11 -6 L 2 -4 C 1 -9 -2 -12 -6 -13 Z" transform="rotate(180)" fill="#C2562E" />
+        <path d="M -3 -19 C 4 -19 10 -14 11 -6 L 2 -4 C 1 -9 -2 -12 -6 -13 Z" transform="rotate(240)" fill="#FFFBF8" />
+        <path d="M -3 -19 C 4 -19 10 -14 11 -6 L 2 -4 C 1 -9 -2 -12 -6 -13 Z" transform="rotate(300)" fill="#6B7F6D" />
+        <circle r="4.5" fill="#E07B54" />
+      </g>
+    </svg>
   );
 }
 

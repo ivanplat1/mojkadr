@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { ArtCanvas } from "@/components/template-artwork";
+import { TemplatePhotos } from "@/components/template-photos";
 import { TOKENS } from "@/lib/policy";
 import { tokenCost } from "@/lib/pricing";
 import { getTemplateArt } from "@/lib/template-art";
@@ -47,50 +47,54 @@ export default async function TemplatePage({ params }: Props) {
 
       <div className="detail-layout">
         <div className="detail-visual-card">
-          {template.kind === "photoshoot" && art.frames && art.frames.length === template.shots.length ? (
-            <div className="detail-frames">
-              {art.frames.map((image, idx) => {
-                const shot = template.shots[idx];
-                return (
-                  <figure className="detail-frame" key={shot?.id ?? image}>
-                    <div className="detail-frame-photo">
-                      <ArtCanvas
-                        palette={{
-                          ...art.main,
-                          image,
-                          mood: shot?.title ?? template.title,
-                          imagePosition: "center 16%",
-                        }}
-                        id={`detail-${template.slug}-f${idx}`}
-                        label={shot?.title ?? template.title}
-                        compact
-                      />
-                    </div>
-                    {shot ? <figcaption>{shot.title}</figcaption> : null}
-                  </figure>
-                );
-              })}
-            </div>
-          ) : template.kind === "photoshoot" ? (
-            <div className="collage-frame">
-              <div className="collage-badge">{template.shots.length} фото в одном образе</div>
-              <div className="collage-main">
-                <ArtCanvas palette={art.main} id={`detail-${template.slug}-m`} label={template.title} />
-              </div>
-              <div className="collage-side">
-                <div className="collage-thumb">
-                  <ArtCanvas palette={art.sideTop} id={`detail-${template.slug}-t`} compact />
-                </div>
-                <div className="collage-thumb">
-                  <ArtCanvas palette={art.sideBottom} id={`detail-${template.slug}-b`} compact />
-                </div>
-              </div>
-            </div>
-          ) : (
-            <div style={{ borderRadius: 18, overflow: "hidden", aspectRatio: "4 / 4.4" }}>
-              <ArtCanvas palette={art.main} id={`detail-${template.slug}`} label={template.title} />
-            </div>
-          )}
+          <TemplatePhotos
+            layout={
+              template.kind === "photoshoot" && art.frames && art.frames.length === template.shots.length
+                ? "frames"
+                : template.kind === "photoshoot"
+                  ? "collage"
+                  : "single"
+            }
+            badge={template.kind === "photoshoot" ? `${template.shots.length} фото в одном образе` : undefined}
+            shots={
+              template.kind === "photoshoot" && art.frames && art.frames.length === template.shots.length
+                ? art.frames.map((image, idx) => ({
+                    image,
+                    title: template.shots[idx]?.title ?? template.title,
+                    position: "center 16%",
+                    palette: art.main,
+                  }))
+                : template.kind === "photoshoot"
+                  ? [
+                      {
+                        image: art.main.image,
+                        title: art.main.mood,
+                        position: art.main.imagePosition,
+                        palette: art.main,
+                      },
+                      {
+                        image: art.sideTop.image,
+                        title: art.sideTop.mood,
+                        position: art.sideTop.imagePosition,
+                        palette: art.sideTop,
+                      },
+                      {
+                        image: art.sideBottom.image,
+                        title: art.sideBottom.mood,
+                        position: art.sideBottom.imagePosition,
+                        palette: art.sideBottom,
+                      },
+                    ]
+                  : [
+                      {
+                        image: art.main.image,
+                        title: template.title,
+                        position: art.main.imagePosition,
+                        palette: art.main,
+                      },
+                    ]
+            }
+          />
 
           <h2 className="display-title" style={{ fontSize: "1.55rem", marginTop: 24 }}>
             {template.kind === "photoshoot" ? "Какие 6 кадров входят в серию" : "Композиция кадра"}

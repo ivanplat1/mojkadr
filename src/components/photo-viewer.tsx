@@ -1,0 +1,172 @@
+"use client";
+
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+
+import { PhotoMark } from "@/components/template-artwork";
+
+const ZOOMS = [1, 1.5, 2, 3];
+
+export type ViewerPhoto = {
+  src: string;
+  alt: string;
+  position?: string;
+};
+
+type Props = {
+  photos: ViewerPhoto[];
+  index: number;
+  mark: "tile" | "caption" | "none";
+  onIndex: (index: number) => void;
+  onClose: () => void;
+};
+
+export function PhotoViewer({ photos, index, mark, onIndex, onClose }: Props) {
+  const photo = photos[index];
+  const [zoom, setZoom] = useState(1);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const stageRef = useRef<HTMLDivElement>(null);
+  const dragRef = useRef<{ x: number; y: number; panX: number; panY: number } | null>(null);
+  const many = photos.length > 1;
+
+  function changeZoom(next: number) {
+    const clamped = Math.min(ZOOMS[ZOOMS.length - 1], Math.max(ZOOMS[0], next));
+    setZoom(clamped);
+    if (clamped === 1) setPan({ x: 0, y: 0 });
+  }
+
+  function step(delta: number) {
+    if (!many) return;
+    const next = (index + delta + photos.length) % photos.length;
+    onIndex(next);
+    setZoom(1);
+    setPan({ x: 0, y: 0 });
+  }
+
+  useEffect(() => {
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previous;
+    };
+  }, []);
+
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") onClose();
+      if (event.key === "ArrowRight") step(1);
+      if (event.key === "ArrowLeft") step(-1);
+      if (event.key === "+" || event.key === "=") changeZoom(zoom + 0.5);
+      if (event.key === "-" || event.key === "_") changeZoom(zoom - 0.5);
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [index, zoom, photos.length]);
+
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    function onWheel(event: WheelEvent) {
+      event.preventDefault();
+      changeZoom(zoom + (event.deltaY < 0 ? 0.5 : -0.5));
+    }
+    stage.addEventListener("wheel", onWheel, { passive: false });
+    return () => stage.removeEventListener("wheel", onWheel);
+  }, [zoom, index]);
+
+  function clamp(next: { x: number; y: number }, scale: number) {
+    const stage = stageRef.current;
+    if (!stage || scale <= 1) return { x: 0, y: 0 };
+    const maxX = ((scale - 1) * stage.clientWidth) / 2;
+    const maxY = ((scale - 1) * stage.clientHeight) / 2;
+    return {
+      x: Math.max(-maxX, Math.min(maxX, next.x)),
+      y: Math.max(-maxY, Math.min(maxY, next.y)),
+    };
+  }
+
+  function onPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
+    event.currentTarget.setPointerCapture(event.pointerId);
+    dragRef.current = { x: event.clientX, y: event.clientY, panX: pan.x, panY: pan.y };
+  }
+
+  function onPointerMove(event: ReactPointerEvent<HTMLDivElement>) {
+    const drag = dragRef.current;
+    if (!drag || zoom <= 1) return;
+    setPan(
+      clamp(
+        { x: drag.panX + event.clientX - drag.x, y: drag.panY + event.clientY - drag.y },
+        zoom,
+      ),
+    );
+  }
+
+  function onPointerUp(event: ReactPointerEvent<HTMLDivElement>) {
+    const drag = dragRef.current;
+    dragRef.current = null;
+    if (!drag || zoom > 1 || !many) return;
+    const dx = event.clientX - drag.x;
+    const dy = event.clientY - drag.y;
+    if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy)) step(dx < 0 ? 1 : -1);
+  }
+
+  if (!photo) return null;
+
+  return (
+    <div className="lightbox" role="dialog" aria-modal="true" aria-label={photo.alt}>
+      <button className="lightbox-backdrop" type="button" aria-label="Закрыть просмотр" onClick={onClose} />
+      {many ? (
+        <button className="lightbox-arrow lightbox-arrow-prev" type="button" aria-label="Предыдущее фото" onClick={() => step(-1)}>
+          ‹
+        </button>
+      ) : null}
+      <div
+        ref={stageRef}
+        className={zoom > 1 ? "lightbox-stage lightbox-stage-grab" : "lightbox-stage"}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
+        onDoubleClick={() => changeZoom(zoom === 1 ? 2 : 1)}
+      >
+        <div className="lightbox-frame" style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` }}>
+          <img src={photo.src} alt={photo.alt} draggable={false} style={{ objectPosition: photo.position ?? "center 18%" }} />
+          {mark === "none" ? null : <PhotoMark tiled={mark === "tile"} />}
+        </div>
+      </div>
+      {many ? (
+        <button className="lightbox-arrow lightbox-arrow-next" type="button" aria-label="Следующее фото" onClick={() => step(1)}>
+          ›
+        </button>
+      ) : null}
+      <div className="lightbox-bar">
+        <p>
+          {photo.alt}
+          {many ? <span>{index + 1} / {photos.length}</span> : null}
+        </p>
+        <div className="lightbox-tools">
+          <button type="button" aria-label="Отдалить" onClick={() => changeZoom(zoom - 0.5)} disabled={zoom <= 1}>
+            <Loupe minus />
+          </button>
+          <span>{Math.round(zoom * 100)}%</span>
+          <button type="button" aria-label="Приблизить" onClick={() => changeZoom(zoom + 0.5)} disabled={zoom >= 3}>
+            <Loupe />
+          </button>
+          <button type="button" onClick={onClose}>
+            Закрыть
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Loupe({ minus = false }: { minus?: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="10" cy="10" r="6.25" fill="none" stroke="currentColor" strokeWidth="1.8" />
+      <path d="M14.5 14.5 L20 20" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+      <path d="M7.2 10 H12.8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+      {minus ? null : <path d="M10 7.2 V12.8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />}
+    </svg>
+  );
+}

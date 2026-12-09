@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { ExampleGallery } from "@/components/example-gallery";
+import { GalleryJobs } from "@/components/gallery-jobs";
 import { formatWhen } from "@/lib/format";
 import { galleryExamples } from "@/lib/gallery-examples";
 import { canAccessJob } from "@/lib/ownership";
@@ -30,30 +31,22 @@ export default async function GalleryPage() {
       </header>
 
       {jobs.length > 0 ? (
-        <div className="gallery-grid">
-          {jobs.map((job) => {
-            const cover = job.shots[0];
-            return (
-              <Link className="gallery-card" key={job.id} href={`/g/${job.id}`}>
-                {cover ? (
-                  <img
-                    className="gallery-card-img"
-                    src={`/api/jobs/${job.id}/shots/${cover.id}${job.watermark ? "?soft=1" : ""}`}
-                    alt={job.templateTitle}
-                  />
-                ) : null}
-                <div className="gallery-card-body">
-                  <h3>{job.templateTitle}</h3>
-                  <div className="gallery-card-meta">
-                    <span>{formatWhen(job.createdAt)}</span>
-                    {job.watermark ? <span>· водяной знак</span> : <span>· без знака</span>}
-                    {job.mode === "paid_photoshoot" ? <span>· 6 фото</span> : null}
-                  </div>
-                </div>
-              </Link>
-            );
-          })}
-        </div>
+        <GalleryJobs
+          jobs={jobs.map((job) => ({
+            id: job.id,
+            title: job.templateTitle,
+            href: `/g/${job.id}`,
+            meta: [
+              formatWhen(job.createdAt),
+              job.watermark ? "· водяной знак" : "· без знака",
+              job.mode === "paid_photoshoot" ? "· 6 фото" : "",
+            ].filter(Boolean),
+            photos: job.shots.map((shot) => ({
+              src: `/api/jobs/${job.id}/shots/${shot.id}`,
+              alt: shot.title,
+            })),
+          }))}
+        />
       ) : null}
 
       {jobs.length === 0 ? <ExampleGallery examples={galleryExamples} /> : null}

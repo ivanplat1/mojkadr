@@ -1466,24 +1466,47 @@ input {
   right: 10px;
   bottom: 8px;
   z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
   color: #fff;
   font-family: var(--font-display);
-  font-size: clamp(0.58rem, 2.6cqi, 0.82rem);
+  font-size: clamp(1.16rem, 5.2cqi, 1.64rem);
   letter-spacing: 0.03em;
   line-height: 1;
   white-space: nowrap;
   pointer-events: none;
-  opacity: 0.88;
-  text-shadow: 0 1px 2px rgb(20 12 8 / 40%);
+  opacity: 0.92;
+  text-shadow: 0 1px 2px rgb(20 12 8 / 45%);
+}
+
+.photo-mark-emblem {
+  width: 1.15em;
+  height: 1.15em;
+  flex: none;
+  filter: drop-shadow(0 1px 2px rgb(20 12 8 / 45%));
 }
 
 .photo-mark-tile {
   position: absolute;
-  inset: 0;
+  inset: -35%;
   z-index: 2;
-  width: 100%;
-  height: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, max-content);
+  gap: 2.4rem 2.8rem;
+  align-content: center;
+  justify-content: center;
+  transform: rotate(-28deg);
   pointer-events: none;
+  mix-blend-mode: difference;
+}
+
+.photo-mark-tile span {
+  color: rgb(255 255 255 / 78%);
+  font-family: var(--font-display);
+  font-size: clamp(0.95rem, 4.8cqi, 1.45rem);
+  letter-spacing: 0.14em;
+  white-space: nowrap;
 }
 
 .art-canvas-img {
@@ -1893,14 +1916,168 @@ input {
   color: var(--muted);
 }
 
-.example-photo {
+.example-photo,
+.photo-open {
   display: block;
   width: 100%;
+  height: 100%;
   padding: 0;
   border: 0;
   background: none;
   cursor: zoom-in;
   color: inherit;
+  text-align: inherit;
+}
+
+.lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  background: rgb(8 6 5 / 92%);
+}
+
+.lightbox-backdrop {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.lightbox-stage {
+  position: relative;
+  z-index: 1;
+  height: min(86vh, 980px);
+  max-width: calc(100vw - 132px);
+  display: grid;
+  place-items: center;
+  touch-action: none;
+}
+
+.lightbox-frame {
+  position: relative;
+  height: 100%;
+  max-width: 100%;
+  aspect-ratio: 3 / 4;
+  container-type: inline-size;
+  transform-origin: center center;
+}
+
+.lightbox-frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  user-select: none;
+  pointer-events: none;
+}
+
+.lightbox-stage-grab {
+  cursor: grab;
+}
+
+.lightbox-arrow {
+  position: absolute;
+  top: 50%;
+  z-index: 2;
+  transform: translateY(-50%);
+  width: 52px;
+  height: 52px;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(255 250 245 / 92%);
+  color: var(--ink);
+  font-size: 2rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.lightbox-arrow-prev {
+  left: 16px;
+}
+
+.lightbox-arrow-next {
+  right: 16px;
+}
+
+.lightbox-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px 16px;
+  color: #fffaf5;
+}
+
+.lightbox-bar p {
+  margin: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+}
+
+.lightbox-bar p span {
+  font-family: var(--font-sans);
+  font-size: 0.88rem;
+  opacity: 0.75;
+}
+
+.lightbox-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.lightbox-tools button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 40px;
+  height: 40px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: rgb(255 250 245 / 92%);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.lightbox-tools button svg {
+  width: 20px;
+  height: 20px;
+}
+
+.lightbox-tools button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.lightbox-tools span {
+  min-width: 3.2rem;
+  text-align: center;
+  font-size: 0.88rem;
+}
+
+.detail-frame-photo .photo-open,
+.collage-main .photo-open,
+.collage-thumb .photo-open {
+  height: 100%;
+}
+
+.shot-card .photo-open img {
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
 }
 
 .example-photo-frame {

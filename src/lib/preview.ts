@@ -26,7 +26,7 @@ export function buildPreviewSvg(input: {
 }): string {
   const palette = PALETTES[Math.abs(input.seed) % PALETTES.length];
   const shift = (Math.abs(input.seed) % 50) + 15;
-  const markOpacity = input.watermarkOpacity ?? 0.07;
+  const markOpacity = input.watermarkOpacity ?? 0.34;
   const watermark = input.watermark
     ? `<rect width="900" height="1200" fill="url(#mark)" opacity="${markOpacity}"/>`
     : "";

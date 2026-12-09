@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { JobActions } from "@/components/job-actions";
+import { ShotPhotos } from "@/components/shot-photos";
 import { formatWhen } from "@/lib/format";
 import { canAccessJob } from "@/lib/ownership";
 import { TOKENS } from "@/lib/policy";
@@ -64,17 +65,13 @@ export default async function ResultPage({ params }: Props) {
         </div>
       ) : null}
 
-      <div className="shot-grid">
-        {job.shots.map((shot) => (
-          <figure key={shot.id} className="shot-card">
-            <img src={`/api/jobs/${job.id}/shots/${shot.id}`} alt={shot.title} />
-            <figcaption>
-              <span>{shot.title}</span>
-              {!job.watermark ? <span className="pack-price-chip">Готово</span> : null}
-            </figcaption>
-          </figure>
-        ))}
-      </div>
+      <ShotPhotos
+        shots={job.shots.map((shot) => ({
+          src: `/api/jobs/${job.id}/shots/${shot.id}`,
+          title: shot.title,
+          clean: !job.watermark,
+        }))}
+      />
 
       <JobActions
         jobId={job.id}
