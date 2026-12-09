@@ -1,8 +1,31 @@
+import { useId } from "react";
+
 import type { ArtPalette } from "@/lib/template-art";
 
-export function PhotoMark({ faint = false }: { faint?: boolean }) {
+export function PhotoMark({ tiled = false }: { tiled?: boolean }) {
+  const patternId = `wm${useId().replace(/:/g, "")}`;
+  if (tiled) {
+    return (
+      <svg className="photo-mark-tile" aria-hidden="true">
+        <defs>
+          <pattern
+            id={patternId}
+            width="168"
+            height="108"
+            patternUnits="userSpaceOnUse"
+            patternTransform="rotate(-32)"
+          >
+            <text x="0" y="28" fill="#ffffff" fontSize="18" fontFamily="Georgia, serif">
+              МойКадр
+            </text>
+          </pattern>
+        </defs>
+        <rect width="100%" height="100%" fill={`url(#${patternId})`} opacity="0.055" />
+      </svg>
+    );
+  }
   return (
-    <span className={faint ? "photo-mark photo-mark-faint" : "photo-mark"} aria-hidden="true">
+    <span className="photo-mark" aria-hidden="true">
       МойКадр
     </span>
   );

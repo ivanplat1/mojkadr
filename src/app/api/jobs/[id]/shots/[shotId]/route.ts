@@ -47,7 +47,7 @@ export async function GET(request: Request, context: Context) {
     shotTitle: shot.title,
     seed: shot.seed,
     watermark: wantClean ? false : job.watermark,
-    watermarkOpacity: soft ? 0.1 : undefined,
+    watermarkOpacity: soft ? 0.05 : undefined,
     version: job.editsUsed,
   });
 

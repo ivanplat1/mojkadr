@@ -26,10 +26,7 @@ export default async function GalleryPage() {
         </nav>
         <p className="page-eyebrow">Мои результаты</p>
         <h1 className="page-title">Галерея</h1>
-        <p className="page-lede">
-          Сюда попадают пробное фото и готовые фотосессии. Ниже — как готовый кадр выглядит у вас: тот же образ и едва
-          заметный знак в углу.
-        </p>
+        <p className="page-lede">Сюда попадают пробное фото с водяным знаком и готовые фотосессии из 6 кадров.</p>
       </header>
 
       {jobs.length > 0 ? (
@@ -59,26 +56,7 @@ export default async function GalleryPage() {
         </div>
       ) : null}
 
-      <section className="gallery-examples" aria-labelledby="gallery-examples-title">
-        <h2 id="gallery-examples-title" className="gallery-examples-title">
-          Как кадр выглядит у вас
-        </h2>
-        <p className="gallery-examples-lede">
-          Одно лицо в четырёх образах — так фото лежит в галерее. Знак в правом нижнем углу почти прозрачный, чтобы не
-          мешал смотреть. Нажмите кадр, чтобы открыть его на часть экрана или на весь и приблизить.
-        </p>
-        <ExampleGallery examples={galleryExamples} />
-      </section>
-
-      {jobs.length === 0 ? (
-        <div className="empty-state">
-          <h2>Ваших кадров пока нет</h2>
-          <p>Выберите готовый образ и соберите первый пробный кадр — это бесплатно и без регистрации.</p>
-          <Link className="btn btn-rose btn-lg" href="/templates">
-            Выбрать образ
-          </Link>
-        </div>
-      ) : null}
+      {jobs.length === 0 ? <ExampleGallery examples={galleryExamples} /> : null}
     </div>
   );
 }

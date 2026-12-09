@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 
 import { PhotoMark } from "@/components/template-artwork";
@@ -113,15 +112,15 @@ export function ExampleGallery({ examples }: Props) {
                   alt={example.title}
                   style={{ objectPosition: example.imagePosition }}
                 />
-                <PhotoMark faint />
+                <PhotoMark tiled />
               </span>
             </button>
             <div className="gallery-card-body">
-              <h3>
-                <Link href={`/templates/${example.slug}`}>{example.title}</Link>
-              </h3>
+              <h3>{example.title}</h3>
               <div className="gallery-card-meta">
-                <span>Готовый кадр</span>
+                <span>Сегодня</span>
+                <span>· пробное фото</span>
+                <span>· водяной знак</span>
               </div>
             </div>
           </article>
@@ -156,7 +155,7 @@ export function ExampleGallery({ examples }: Props) {
                   draggable={false}
                   style={{ objectPosition: active.imagePosition }}
                 />
-                <PhotoMark faint />
+                <PhotoMark tiled />
               </div>
             </div>
             <div className="example-toolbar">
@@ -172,7 +171,6 @@ export function ExampleGallery({ examples }: Props) {
                 <button type="button" onClick={() => setFull((value) => !value)}>
                   {full ? "На часть экрана" : "На весь экран"}
                 </button>
-                <Link href={`/templates/${active.slug}`}>Открыть образ</Link>
                 <button type="button" onClick={close}>
                   Закрыть
                 </button>

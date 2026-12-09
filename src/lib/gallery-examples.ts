@@ -5,25 +5,13 @@ export type GalleryExample = {
   imagePosition: string;
 };
 
-/** One face in several looks, shown in the gallery as a sample of the result. */
+/** Two trial frames shown in an empty gallery, as a guest would see them. */
 export const galleryExamples: GalleryExample[] = [
   {
     slug: "svet-u-okna",
     title: "Свет у окна",
     image: "/images/examples/okno.webp",
     imagePosition: "center 18%",
-  },
-  {
-    slug: "chb-portret",
-    title: "Ч/б портрет",
-    image: "/images/examples/chb.webp",
-    imagePosition: "center 16%",
-  },
-  {
-    slug: "parizhskoe-kafe",
-    title: "Парижское кафе",
-    image: "/images/examples/kafe.webp",
-    imagePosition: "center 20%",
   },
   {
     slug: "vecher-v-gorode",
