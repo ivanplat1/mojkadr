@@ -492,27 +492,6 @@ input {
   max-width: 960px;
 }
 
-.hero-eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 14px;
-  border-radius: var(--radius-full);
-  background: rgb(255 255 255 / 72%);
-  border: 1px solid var(--merino-200);
-  font-size: 0.82rem;
-  font-weight: 600;
-  color: var(--merino-950);
-  margin-bottom: 18px;
-}
-
-.hero-eyebrow-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--sage-500);
-}
-
 .hero-title {
   margin: 0 0 18px;
   font-family: var(--font-display);
@@ -734,8 +713,8 @@ input {
   overflow: hidden;
 }
 
-.collage-main svg:not(.photo-mark-emblem),
-.collage-thumb svg:not(.photo-mark-emblem),
+.collage-main svg,
+.collage-thumb svg,
 .collage-main .art-canvas-img,
 .collage-thumb .art-canvas-img {
   width: 100%;
@@ -743,8 +722,8 @@ input {
   transition: transform 0.5s ease;
 }
 
-.collage-card:hover .collage-main svg:not(.photo-mark-emblem):not(.photo-mark-pattern),
-.collage-card:hover .collage-thumb svg:not(.photo-mark-emblem):not(.photo-mark-pattern),
+.collage-card:hover .collage-main svg:not(.photo-mark-pattern),
+.collage-card:hover .collage-thumb svg:not(.photo-mark-pattern),
 .collage-card:hover .collage-main .art-canvas-img,
 .collage-card:hover .collage-thumb .art-canvas-img {
   transform: scale(1.06);
@@ -864,14 +843,14 @@ input {
   box-shadow: var(--shadow-sm);
 }
 
-.photo-card svg:not(.photo-mark-emblem),
+.photo-card svg,
 .photo-card .art-canvas-img {
   width: 100%;
   height: 100%;
   transition: transform 0.45s ease;
 }
 
-.photo-card:hover svg:not(.photo-mark-emblem):not(.photo-mark-pattern),
+.photo-card:hover svg:not(.photo-mark-pattern),
 .photo-card:hover .art-canvas-img {
   transform: scale(1.06);
 }
@@ -1440,14 +1419,14 @@ input {
   overflow: hidden;
 }
 
-.template-tile-media svg:not(.photo-mark-emblem),
+.template-tile-media svg,
 .template-tile-media .art-canvas-img {
   width: 100%;
   height: 100%;
   transition: transform 0.5s ease;
 }
 
-.template-tile:hover .template-tile-media svg:not(.photo-mark-emblem):not(.photo-mark-pattern),
+.template-tile:hover .template-tile-media svg:not(.photo-mark-pattern),
 .template-tile:hover .template-tile-media .art-canvas-img {
   transform: scale(1.05);
 }
@@ -1478,15 +1457,6 @@ input {
   pointer-events: none;
   opacity: 0.92;
   text-shadow: 0 1px 2px rgb(20 12 8 / 45%);
-}
-
-.photo-mark > .photo-mark-emblem {
-  width: 1.15em;
-  height: 1.15em;
-  max-width: 1.15em;
-  max-height: 1.15em;
-  flex: none;
-  filter: drop-shadow(0 1px 2px rgb(20 12 8 / 45%));
 }
 
 .photo-mark-pattern {

@@ -87,11 +87,6 @@ export default function HomePage() {
       <section id="hero" className="hero-section">
         <div className="container">
           <div className="hero-top">
-            <div className="hero-eyebrow">
-              <span className="hero-eyebrow-dot" aria-hidden="true" />
-              <span>Нейрофотосессия по вашему фото · Россия</span>
-            </div>
-
             <h1 className="hero-title">
               <span className="hero-highlight">ИИ фото</span> с вашим лицом{" "}
               <span className="hero-italic">без фотографа и студии</span>
