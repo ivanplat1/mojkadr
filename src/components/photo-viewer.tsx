@@ -26,6 +26,7 @@ export function PhotoViewer({ photos, index, mark, onIndex, onClose }: Props) {
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const stageRef = useRef<HTMLDivElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<{ x: number; y: number; panX: number; panY: number } | null>(null);
   const many = photos.length > 1;
 
@@ -48,6 +49,36 @@ export function PhotoViewer({ photos, index, mark, onIndex, onClose }: Props) {
     document.body.style.overflow = "hidden";
     return () => {
       document.body.style.overflow = previous;
+    };
+  }, []);
+
+  useEffect(() => {
+    const root = rootRef.current;
+    const viewport = window.visualViewport;
+    if (!root) return;
+    const frame = root;
+    const narrow = window.matchMedia("(max-width: 640px)");
+    function place() {
+      if (!narrow.matches || !viewport) {
+        frame.style.top = "";
+        frame.style.left = "";
+        frame.style.width = "";
+        frame.style.height = "";
+        return;
+      }
+      frame.style.top = `${viewport.offsetTop}px`;
+      frame.style.left = `${viewport.offsetLeft}px`;
+      frame.style.width = `${viewport.width}px`;
+      frame.style.height = `${viewport.height}px`;
+    }
+    place();
+    narrow.addEventListener("change", place);
+    viewport?.addEventListener("resize", place);
+    viewport?.addEventListener("scroll", place);
+    return () => {
+      narrow.removeEventListener("change", place);
+      viewport?.removeEventListener("resize", place);
+      viewport?.removeEventListener("scroll", place);
     };
   }, []);
 
@@ -104,16 +135,21 @@ export function PhotoViewer({ photos, index, mark, onIndex, onClose }: Props) {
   function onPointerUp(event: ReactPointerEvent<HTMLDivElement>) {
     const drag = dragRef.current;
     dragRef.current = null;
-    if (!drag || zoom > 1 || !many) return;
+    if (!drag || zoom > 1) return;
     const dx = event.clientX - drag.x;
     const dy = event.clientY - drag.y;
-    if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy)) step(dx < 0 ? 1 : -1);
+    if (many && Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy)) {
+      step(dx < 0 ? 1 : -1);
+      return;
+    }
+    const narrow = window.matchMedia("(max-width: 640px)").matches;
+    if (narrow && event.target === event.currentTarget && Math.abs(dx) < 10 && Math.abs(dy) < 10) onClose();
   }
 
   if (!photo || typeof document === "undefined") return null;
 
   return createPortal(
-    <div className="lightbox" role="dialog" aria-modal="true" aria-label={photo.alt}>
+    <div ref={rootRef} className="lightbox" role="dialog" aria-modal="true" aria-label={photo.alt}>
       <button className="lightbox-backdrop" type="button" aria-label="Закрыть просмотр" onClick={onClose} />
       {many ? (
         <button className="lightbox-arrow lightbox-arrow-prev" type="button" aria-label="Предыдущее фото" onClick={() => step(-1)}>

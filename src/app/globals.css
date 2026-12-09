@@ -2534,8 +2534,23 @@ input {
     display: none;
   }
 
+  .lightbox {
+    top: 0;
+    right: 0;
+    bottom: auto;
+    left: 0;
+    box-sizing: border-box;
+    width: 100%;
+    height: 100svh;
+    padding:
+      max(12px, env(safe-area-inset-top, 0px))
+      max(12px, env(safe-area-inset-right, 0px))
+      max(12px, env(safe-area-inset-bottom, 0px))
+      max(12px, env(safe-area-inset-left, 0px));
+  }
+
   .lightbox-stage {
-    padding: 8px 8px 4px;
+    padding: 0 4px;
   }
 
   .lightbox-arrow {
@@ -2544,20 +2559,39 @@ input {
     font-size: 1.5rem;
   }
 
+  .lightbox-arrow-prev {
+    left: max(12px, env(safe-area-inset-left, 0px));
+  }
+
+  .lightbox-arrow-next {
+    right: max(12px, env(safe-area-inset-right, 0px));
+  }
+
   .lightbox-bar {
-    flex-direction: column;
-    align-items: stretch;
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    justify-content: center;
     gap: 8px;
-    padding: 10px 12px calc(12px + env(safe-area-inset-bottom));
+    padding:
+      8px
+      max(16px, env(safe-area-inset-right, 0px))
+      max(12px, env(safe-area-inset-bottom, 0px))
+      max(16px, env(safe-area-inset-left, 0px));
+    background: transparent;
+    pointer-events: none;
   }
 
   .lightbox-bar p {
+    flex: 0 1 auto;
+    justify-content: center;
+    text-align: center;
     font-size: 1.05rem;
   }
 
   .lightbox-tools {
-    width: 100%;
-    justify-content: space-between;
+    display: none;
   }
 }
 
