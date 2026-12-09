@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { createPortal } from "react-dom";
 
 import { PhotoMark } from "@/components/template-artwork";
 
@@ -109,9 +110,9 @@ export function PhotoViewer({ photos, index, mark, onIndex, onClose }: Props) {
     if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy)) step(dx < 0 ? 1 : -1);
   }
 
-  if (!photo) return null;
+  if (!photo || typeof document === "undefined") return null;
 
-  return (
+  return createPortal(
     <div className="lightbox" role="dialog" aria-modal="true" aria-label={photo.alt}>
       <button className="lightbox-backdrop" type="button" aria-label="Закрыть просмотр" onClick={onClose} />
       {many ? (
@@ -156,7 +157,8 @@ export function PhotoViewer({ photos, index, mark, onIndex, onClose }: Props) {
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

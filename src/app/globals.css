@@ -1889,9 +1889,11 @@ input {
 .lightbox {
   position: fixed;
   inset: 0;
-  z-index: 90;
+  z-index: 200;
   display: grid;
-  place-items: center;
+  grid-template-rows: minmax(0, 1fr) auto;
+  overflow: hidden;
+  max-width: 100%;
   background: rgb(8 6 5 / 92%);
 }
 
@@ -1906,19 +1908,26 @@ input {
 .lightbox-stage {
   position: relative;
   z-index: 1;
-  height: min(86vh, 980px);
-  max-width: calc(100vw - 132px);
+  min-width: 0;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
   display: grid;
   place-items: center;
+  overflow: hidden;
+  container-type: size;
+  padding: 16px 76px 12px;
   touch-action: none;
 }
 
 .lightbox-frame {
   position: relative;
-  height: 100%;
+  width: min(100cqw, calc(100cqh * 3 / 4));
   max-width: 100%;
+  max-height: 100%;
+  height: auto;
   aspect-ratio: 3 / 4;
-  container-type: inline-size;
+  overflow: hidden;
   transform-origin: center center;
 }
 
@@ -1959,11 +1968,9 @@ input {
 }
 
 .lightbox-bar {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  position: relative;
   z-index: 2;
+  min-width: 0;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -1971,15 +1978,21 @@ input {
   gap: 12px;
   padding: 14px 18px 16px;
   color: #fffaf5;
+  background: rgb(8 6 5 / 94%);
 }
 
 .lightbox-bar p {
   margin: 0;
+  min-width: 0;
+  flex: 1 1 160px;
   display: flex;
   align-items: baseline;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 8px 12px;
   font-family: var(--font-display);
   font-size: 1.25rem;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
 }
 
 .lightbox-bar p span {
@@ -2426,7 +2439,13 @@ input {
   .detail-layout,
   .studio-layout,
   .cta-banner {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .detail-visual-card,
+  .detail-sidebar {
+    min-width: 0;
+    max-width: 100%;
   }
   .detail-sidebar {
     position: static;
@@ -2439,6 +2458,42 @@ input {
 @media (max-width: 640px) {
   .site-header-row {
     min-height: 58px;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .site-logo {
+    min-width: 0;
+    gap: 8px;
+  }
+
+  .site-logo-text {
+    font-size: 1.05rem;
+  }
+
+  .site-header-actions {
+    gap: 6px;
+  }
+
+  .site-header-actions .btn-rose-sm {
+    padding: 0 10px;
+  }
+
+  .site-menu-btn {
+    position: relative;
+    padding: 8px;
+  }
+
+  .site-menu-btn span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
   }
   .hero-section {
     padding-top: 24px;
@@ -2477,6 +2532,32 @@ input {
   }
   .hide-xs {
     display: none;
+  }
+
+  .lightbox-stage {
+    padding: 8px 8px 4px;
+  }
+
+  .lightbox-arrow {
+    width: 36px;
+    height: 36px;
+    font-size: 1.5rem;
+  }
+
+  .lightbox-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 10px 12px calc(12px + env(safe-area-inset-bottom));
+  }
+
+  .lightbox-bar p {
+    font-size: 1.05rem;
+  }
+
+  .lightbox-tools {
+    width: 100%;
+    justify-content: space-between;
   }
 }
 

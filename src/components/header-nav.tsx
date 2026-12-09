@@ -160,6 +160,7 @@ export function HeaderNav({ user, counts }: HeaderNavProps) {
             <button
               type="button"
               className="site-menu-btn"
+              aria-label="Меню"
               aria-expanded={mobileOpen}
               aria-controls="mobile-nav-drawer"
               onClick={() => {
