@@ -54,9 +54,9 @@ export const TEMPLATE_ART: Record<string, TemplateArt> = {
       accent: "#C2562E",
       ink: "#fffaf5",
       motif: "window",
-      mood: "Утренний кадр",
-      image: "/images/templates/utro-doma-1.webp",
-      imagePosition: "center 20%",
+      mood: "У окна",
+      image: "/images/templates/svet-u-okna.webp",
+      imagePosition: "center 18%",
     },
     sideBottom: {
       bgFrom: "#d8bfa9",
@@ -67,8 +67,8 @@ export const TEMPLATE_ART: Record<string, TemplateArt> = {
       ink: "#fffaf5",
       motif: "window",
       mood: "Крупный план",
-      image: "/images/templates/utro-doma-3.webp",
-      imagePosition: "center 35%",
+      image: "/images/templates/svet-u-okna.webp",
+      imagePosition: "center 22%",
     },
   },
   "vecher-v-gorode": {
@@ -83,7 +83,7 @@ export const TEMPLATE_ART: Record<string, TemplateArt> = {
       motif: "city",
       mood: "Вечерние огни",
       image: "/images/templates/vecher-v-gorode.webp",
-      imagePosition: "center 35%",
+      imagePosition: "center 18%",
     },
     sideTop: {
       bgFrom: "#362747",
@@ -95,7 +95,7 @@ export const TEMPLATE_ART: Record<string, TemplateArt> = {
       motif: "city",
       mood: "Боке",
       image: "/images/templates/vecher-v-gorode.webp",
-      imagePosition: "center 35%",
+      imagePosition: "center 18%",
     },
     sideBottom: {
       bgFrom: "#1f1b33",
@@ -107,7 +107,7 @@ export const TEMPLATE_ART: Record<string, TemplateArt> = {
       motif: "city",
       mood: "Огни проспекта",
       image: "/images/templates/vecher-v-gorode.webp",
-      imagePosition: "center 35%",
+      imagePosition: "center 18%",
     },
   },
   "obraz-s-tsvetami": {
@@ -366,9 +366,9 @@ export const TEMPLATE_ART: Record<string, TemplateArt> = {
       accent: "#E07B54",
       ink: "#fbfdf7",
       motif: "walk",
-      mood: "На ходу",
+      mood: "Крупно",
       image: "/images/templates/progulka-2.webp",
-      imagePosition: "center 30%",
+      imagePosition: "center 16%",
     },
     sideBottom: {
       bgFrom: "#c7d6bc",
@@ -380,7 +380,7 @@ export const TEMPLATE_ART: Record<string, TemplateArt> = {
       motif: "walk",
       mood: "На скамейке",
       image: "/images/templates/progulka-3.webp",
-      imagePosition: "center 20%",
+      imagePosition: "center 14%",
     },
   },
   "prazdnichny-vyhod": {
@@ -434,7 +434,7 @@ export const TEMPLATE_ART: Record<string, TemplateArt> = {
       motif: "couple",
       mood: "Уикенд вдвоём",
       image: "/images/templates/vyhodnye-vdvoem-1.webp",
-      imagePosition: "center 30%",
+      imagePosition: "center 18%",
     },
     sideTop: {
       bgFrom: "#c6ccd9",
@@ -446,7 +446,7 @@ export const TEMPLATE_ART: Record<string, TemplateArt> = {
       motif: "couple",
       mood: "С кофе",
       image: "/images/templates/vyhodnye-vdvoem-2.webp",
-      imagePosition: "center 25%",
+      imagePosition: "center 16%",
     },
     sideBottom: {
       bgFrom: "#e6d5c8",
@@ -458,7 +458,7 @@ export const TEMPLATE_ART: Record<string, TemplateArt> = {
       motif: "couple",
       mood: "Улыбки вдвоём",
       image: "/images/templates/vyhodnye-vdvoem-3.webp",
-      imagePosition: "center 28%",
+      imagePosition: "center 18%",
     },
   },
   "semeynye-vyhodnye": {
