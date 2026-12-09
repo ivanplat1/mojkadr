@@ -1,3 +1,5 @@
+import { WATERMARK_STYLE, watermarkPatternSvg } from "@/lib/watermark";
+
 function escapeXml(value: string): string {
   return value
     .replaceAll("&", "&amp;")
@@ -20,15 +22,15 @@ export function buildPreviewSvg(input: {
   shotTitle: string;
   seed: number;
   watermark: boolean;
-  /** Gallery thumbs use a barely visible mark so the frame can be judged. */
+  /** Text opacity of the diagonal repeat. Defaults to the stock-style mark. */
   watermarkOpacity?: number;
   version: number;
 }): string {
   const palette = PALETTES[Math.abs(input.seed) % PALETTES.length];
   const shift = (Math.abs(input.seed) % 50) + 15;
-  const markOpacity = input.watermarkOpacity ?? 0.34;
+  const markOpacity = input.watermarkOpacity ?? WATERMARK_STYLE.opacity;
   const watermark = input.watermark
-    ? `<rect width="900" height="1200" fill="url(#mark)" opacity="${markOpacity}"/>`
+    ? `<rect width="900" height="1200" fill="url(#mark)"/>`
     : "";
 
   return `<?xml version="1.0" encoding="UTF-8"?>
@@ -47,9 +49,7 @@ export function buildPreviewSvg(input: {
       <stop offset="0%" stop-color="#140f0c" stop-opacity="0"/>
       <stop offset="100%" stop-color="#140f0c" stop-opacity="0.78"/>
     </linearGradient>
-    <pattern id="mark" width="340" height="210" patternUnits="userSpaceOnUse" patternTransform="rotate(-30)">
-      <text x="8" y="46" fill="#ffffff" font-size="32" font-family="Georgia, serif">МойКадр</text>
-    </pattern>
+    ${input.watermark ? watermarkPatternSvg("mark", markOpacity) : ""}
   </defs>
   <rect width="900" height="1200" fill="url(#bg)"/>
   <rect width="900" height="1200" fill="url(#glow)"/>

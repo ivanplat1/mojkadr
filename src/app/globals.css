@@ -743,8 +743,8 @@ input {
   transition: transform 0.5s ease;
 }
 
-.collage-card:hover .collage-main svg:not(.photo-mark-emblem),
-.collage-card:hover .collage-thumb svg:not(.photo-mark-emblem),
+.collage-card:hover .collage-main svg:not(.photo-mark-emblem):not(.photo-mark-pattern),
+.collage-card:hover .collage-thumb svg:not(.photo-mark-emblem):not(.photo-mark-pattern),
 .collage-card:hover .collage-main .art-canvas-img,
 .collage-card:hover .collage-thumb .art-canvas-img {
   transform: scale(1.06);
@@ -871,7 +871,7 @@ input {
   transition: transform 0.45s ease;
 }
 
-.photo-card:hover svg:not(.photo-mark-emblem),
+.photo-card:hover svg:not(.photo-mark-emblem):not(.photo-mark-pattern),
 .photo-card:hover .art-canvas-img {
   transform: scale(1.06);
 }
@@ -1447,7 +1447,7 @@ input {
   transition: transform 0.5s ease;
 }
 
-.template-tile:hover .template-tile-media svg:not(.photo-mark-emblem),
+.template-tile:hover .template-tile-media svg:not(.photo-mark-emblem):not(.photo-mark-pattern),
 .template-tile:hover .template-tile-media .art-canvas-img {
   transform: scale(1.05);
 }
@@ -1489,26 +1489,13 @@ input {
   filter: drop-shadow(0 1px 2px rgb(20 12 8 / 45%));
 }
 
-.photo-mark-tile {
+.photo-mark-pattern {
   position: absolute;
-  inset: -35%;
+  inset: 0;
   z-index: 2;
-  display: grid;
-  grid-template-columns: repeat(3, max-content);
-  gap: 2.4rem 2.8rem;
-  align-content: center;
-  justify-content: center;
-  transform: rotate(-28deg);
+  width: 100%;
+  height: 100%;
   pointer-events: none;
-  mix-blend-mode: difference;
-}
-
-.photo-mark-tile span {
-  color: rgb(255 255 255 / 78%);
-  font-family: var(--font-display);
-  font-size: clamp(0.95rem, 4.8cqi, 1.45rem);
-  letter-spacing: 0.14em;
-  white-space: nowrap;
 }
 
 .art-canvas-img {

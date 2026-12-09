@@ -1,18 +1,21 @@
 import { useId } from "react";
 
 import type { ArtPalette } from "@/lib/template-art";
-
-const TILES = Array.from({ length: 12 }, (_, index) => index);
+import { watermarkPatternSvg } from "@/lib/watermark";
 
 export function PhotoMark({ tiled = false }: { tiled?: boolean }) {
-  const patternId = useId();
+  const patternId = `wm${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   if (tiled) {
     return (
-      <div className="photo-mark-tile" aria-hidden="true" data-pattern={patternId}>
-        {TILES.map((index) => (
-          <span key={index}>МойКадр</span>
-        ))}
-      </div>
+      <svg
+        className="photo-mark-pattern"
+        viewBox="0 0 900 1200"
+        preserveAspectRatio="xMidYMid slice"
+        aria-hidden="true"
+        dangerouslySetInnerHTML={{
+          __html: `<defs>${watermarkPatternSvg(patternId)}</defs><rect width="900" height="1200" fill="url(#${patternId})"/>`,
+        }}
+      />
     );
   }
   return (
