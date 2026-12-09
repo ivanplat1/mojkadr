@@ -18,6 +18,13 @@ export const FIRST_TRIAL_WATERMARK = {
   tileHeight: Math.round(WATERMARK_STYLE.tileHeight * SPARSE_SCALE),
 } as const;
 
+/** Gallery examples: same repeat spacing as the first trial, at the regular white. */
+export const GALLERY_WATERMARK = {
+  opacity: WATERMARK_STYLE.opacity,
+  tileWidth: FIRST_TRIAL_WATERMARK.tileWidth,
+  tileHeight: FIRST_TRIAL_WATERMARK.tileHeight,
+} as const;
+
 export function watermarkPatternSvg(
   id: string,
   opacity: number = WATERMARK_STYLE.opacity,

@@ -1,7 +1,7 @@
 import { useId } from "react";
 
 import type { ArtPalette } from "@/lib/template-art";
-import { watermarkPatternSvg } from "@/lib/watermark";
+import { GALLERY_WATERMARK, watermarkPatternSvg } from "@/lib/watermark";
 
 export function PhotoMark() {
   const patternId = `wm${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
@@ -12,7 +12,7 @@ export function PhotoMark() {
       preserveAspectRatio="xMidYMid slice"
       aria-hidden="true"
       dangerouslySetInnerHTML={{
-        __html: `<defs>${watermarkPatternSvg(patternId)}</defs><rect width="900" height="1200" fill="url(#${patternId})"/>`,
+        __html: `<defs>${watermarkPatternSvg(patternId, GALLERY_WATERMARK.opacity, GALLERY_WATERMARK)}</defs><rect width="900" height="1200" fill="url(#${patternId})"/>`,
       }}
     />
   );

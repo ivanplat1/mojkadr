@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { buildPreviewSvg } from "../src/lib/preview.ts";
-import { FIRST_TRIAL_WATERMARK, WATERMARK_STYLE } from "../src/lib/watermark.ts";
+import { FIRST_TRIAL_WATERMARK, GALLERY_WATERMARK, WATERMARK_STYLE } from "../src/lib/watermark.ts";
 
 const frame = {
   title: "Свет у окна",
@@ -21,6 +21,14 @@ test("первый пробный кадр несёт редкую и более
     (WATERMARK_STYLE.tileWidth * WATERMARK_STYLE.tileHeight);
   assert.ok(areaRatio > 2.9 && areaRatio < 3.1);
   assert.ok(FIRST_TRIAL_WATERMARK.opacity < WATERMARK_STYLE.opacity / 2);
+});
+
+test("галерея повторяет знак втрое реже обычной сетки", () => {
+  const areaRatio =
+    (GALLERY_WATERMARK.tileWidth * GALLERY_WATERMARK.tileHeight) /
+    (WATERMARK_STYLE.tileWidth * WATERMARK_STYLE.tileHeight);
+  assert.ok(areaRatio > 2.9 && areaRatio < 3.1);
+  assert.equal(GALLERY_WATERMARK.opacity, WATERMARK_STYLE.opacity);
 });
 
 test("повторный пробный кадр и обычный знак остаются плотными", () => {
