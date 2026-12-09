@@ -1567,6 +1567,28 @@ input {
   box-shadow: var(--shadow-sm);
 }
 
+.detail-frames {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.detail-frame {
+  margin: 0;
+}
+
+.detail-frame-photo {
+  aspect-ratio: 3 / 4;
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.detail-frame figcaption {
+  margin-top: 6px;
+  font-size: 0.84rem;
+  color: var(--muted);
+}
+
 .detail-shots-list {
   list-style: none;
   padding: 0;
@@ -2298,6 +2320,9 @@ input {
   .detail-shots-list,
   .footer-grid {
     grid-template-columns: 1fr;
+  }
+  .detail-frames {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .photo-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));

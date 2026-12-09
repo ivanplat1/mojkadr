@@ -47,7 +47,31 @@ export default async function TemplatePage({ params }: Props) {
 
       <div className="detail-layout">
         <div className="detail-visual-card">
-          {template.kind === "photoshoot" ? (
+          {template.kind === "photoshoot" && art.frames && art.frames.length === template.shots.length ? (
+            <div className="detail-frames">
+              {art.frames.map((image, idx) => {
+                const shot = template.shots[idx];
+                return (
+                  <figure className="detail-frame" key={shot?.id ?? image}>
+                    <div className="detail-frame-photo">
+                      <ArtCanvas
+                        palette={{
+                          ...art.main,
+                          image,
+                          mood: shot?.title ?? template.title,
+                          imagePosition: "center 16%",
+                        }}
+                        id={`detail-${template.slug}-f${idx}`}
+                        label={shot?.title ?? template.title}
+                        compact
+                      />
+                    </div>
+                    {shot ? <figcaption>{shot.title}</figcaption> : null}
+                  </figure>
+                );
+              })}
+            </div>
+          ) : template.kind === "photoshoot" ? (
             <div className="collage-frame">
               <div className="collage-badge">{template.shots.length} фото в одном образе</div>
               <div className="collage-main">

@@ -16,6 +16,8 @@ export type TemplateArt = {
   sideTop: ArtPalette;
   sideBottom: ArtPalette;
   badge?: string;
+  /** Full photoshoot, in shot order. Catalog cards still use the three collage slots. */
+  frames?: string[];
 };
 
 const defaultPalette: ArtPalette = {
@@ -509,10 +511,10 @@ export const TEMPLATE_ART: Record<string, TemplateArt> = {
       glow: "#f0d7a8",
       accent: "#C2562E",
       ink: "#fffaf5",
-      motif: "window",
-      mood: "В кресле",
-      image: "/images/templates/ostrye-kozyrki-1.webp",
-      imagePosition: "center 12%",
+      motif: "city",
+      mood: "В переулке",
+      image: "/images/templates/ostrye-kozyrki-4.webp",
+      imagePosition: "center 14%",
     },
     sideTop: {
       bgFrom: "#4a342c",
@@ -522,9 +524,9 @@ export const TEMPLATE_ART: Record<string, TemplateArt> = {
       accent: "#E07B54",
       ink: "#fffaf5",
       motif: "city",
-      mood: "У кирпича",
-      image: "/images/templates/ostrye-kozyrki-2.webp",
-      imagePosition: "center 14%",
+      mood: "У машины",
+      image: "/images/templates/ostrye-kozyrki-1.webp",
+      imagePosition: "center 18%",
     },
     sideBottom: {
       bgFrom: "#2c241c",
@@ -534,10 +536,18 @@ export const TEMPLATE_ART: Record<string, TemplateArt> = {
       accent: "#C2562E",
       ink: "#fffaf5",
       motif: "window",
-      mood: "Без пальто",
-      image: "/images/templates/ostrye-kozyrki-3.webp",
-      imagePosition: "center 12%",
+      mood: "В кресле",
+      image: "/images/templates/ostrye-kozyrki-2.webp",
+      imagePosition: "center 16%",
     },
+    frames: [
+      "/images/templates/ostrye-kozyrki-1.webp",
+      "/images/templates/ostrye-kozyrki-2.webp",
+      "/images/templates/ostrye-kozyrki-3.webp",
+      "/images/templates/ostrye-kozyrki-4.webp",
+      "/images/templates/ostrye-kozyrki-5.webp",
+      "/images/templates/ostrye-kozyrki-6.webp",
+    ],
   },
   "retro-nuar": {
     badge: "Ретро-кадр",
