@@ -25,9 +25,11 @@ export function PhotoViewer({ photos, index, mark, onIndex, onClose }: Props) {
   const photo = photos[index];
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [dragX, setDragX] = useState(0);
+  const [dragging, setDragging] = useState(false);
   const stageRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
-  const dragRef = useRef<{ x: number; y: number; panX: number; panY: number } | null>(null);
+  const dragRef = useRef<{ x: number; y: number; panX: number; panY: number; lastX: number; lastY: number } | null>(null);
   const many = photos.length > 1;
 
   function changeZoom(next: number) {
@@ -101,8 +103,17 @@ export function PhotoViewer({ photos, index, mark, onIndex, onClose }: Props) {
       event.preventDefault();
       changeZoom(zoom + (event.deltaY < 0 ? 0.5 : -0.5));
     }
+    function keepTouch(event: TouchEvent) {
+      if (window.matchMedia("(max-width: 640px)").matches) event.preventDefault();
+    }
     stage.addEventListener("wheel", onWheel, { passive: false });
-    return () => stage.removeEventListener("wheel", onWheel);
+    stage.addEventListener("touchstart", keepTouch, { passive: false });
+    stage.addEventListener("touchmove", keepTouch, { passive: false });
+    return () => {
+      stage.removeEventListener("wheel", onWheel);
+      stage.removeEventListener("touchstart", keepTouch);
+      stage.removeEventListener("touchmove", keepTouch);
+    };
   }, [zoom, index]);
 
   function clamp(next: { x: number; y: number }, scale: number) {
@@ -117,32 +128,52 @@ export function PhotoViewer({ photos, index, mark, onIndex, onClose }: Props) {
   }
 
   function onPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
+    if (event.pointerType === "mouse" && event.button !== 0) return;
     event.currentTarget.setPointerCapture(event.pointerId);
-    dragRef.current = { x: event.clientX, y: event.clientY, panX: pan.x, panY: pan.y };
+    dragRef.current = {
+      x: event.clientX,
+      y: event.clientY,
+      panX: pan.x,
+      panY: pan.y,
+      lastX: event.clientX,
+      lastY: event.clientY,
+    };
+    setDragging(true);
   }
 
   function onPointerMove(event: ReactPointerEvent<HTMLDivElement>) {
     const drag = dragRef.current;
-    if (!drag || zoom <= 1) return;
-    setPan(
-      clamp(
-        { x: drag.panX + event.clientX - drag.x, y: drag.panY + event.clientY - drag.y },
-        zoom,
-      ),
-    );
+    if (!drag) return;
+    drag.lastX = event.clientX;
+    drag.lastY = event.clientY;
+    if (zoom > 1) {
+      setPan(
+        clamp(
+          { x: drag.panX + event.clientX - drag.x, y: drag.panY + event.clientY - drag.y },
+          zoom,
+        ),
+      );
+      return;
+    }
+    if (many && window.matchMedia("(max-width: 640px)").matches) setDragX(event.clientX - drag.x);
   }
 
   function onPointerUp(event: ReactPointerEvent<HTMLDivElement>) {
     const drag = dragRef.current;
     dragRef.current = null;
+    setDragging(false);
     if (!drag || zoom > 1) return;
-    const dx = event.clientX - drag.x;
-    const dy = event.clientY - drag.y;
-    if (many && Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy)) {
+    const dx = drag.lastX - drag.x;
+    const dy = drag.lastY - drag.y;
+    const narrow = window.matchMedia("(max-width: 640px)").matches;
+    const minSwipe = narrow ? 36 : 70;
+    if (many && Math.abs(dx) > minSwipe && Math.abs(dx) > Math.abs(dy)) {
+      setDragX(0);
       step(dx < 0 ? 1 : -1);
       return;
     }
-    const narrow = window.matchMedia("(max-width: 640px)").matches;
+    if (narrow) requestAnimationFrame(() => setDragX(0));
+    else setDragX(0);
     if (narrow && event.target === event.currentTarget && Math.abs(dx) < 10 && Math.abs(dy) < 10) onClose();
   }
 
@@ -165,7 +196,10 @@ export function PhotoViewer({ photos, index, mark, onIndex, onClose }: Props) {
         onPointerCancel={onPointerUp}
         onDoubleClick={() => changeZoom(zoom === 1 ? 2 : 1)}
       >
-        <div className="lightbox-frame" style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` }}>
+        <div
+          className={dragging ? "lightbox-frame lightbox-frame-dragging" : "lightbox-frame"}
+          style={{ transform: `translate(${pan.x + dragX}px, ${pan.y}px) scale(${zoom})` }}
+        >
           <img src={photo.src} alt={photo.alt} draggable={false} style={{ objectPosition: photo.position ?? "center 18%" }} />
           {mark === "tile" ? <PhotoMark /> : null}
         </div>

@@ -1929,6 +1929,7 @@ input {
   aspect-ratio: 3 / 4;
   overflow: hidden;
   transform-origin: center center;
+  touch-action: none;
 }
 
 .lightbox-frame img {
@@ -2551,6 +2552,14 @@ input {
 
   .lightbox-stage {
     padding: 0 4px;
+  }
+
+  .lightbox-frame {
+    transition: transform 180ms ease;
+  }
+
+  .lightbox-frame-dragging {
+    transition: none;
   }
 
   .lightbox-arrow {
