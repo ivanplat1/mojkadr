@@ -27,8 +27,8 @@ export default async function GalleryPage() {
         <p className="page-eyebrow">Мои результаты</p>
         <h1 className="page-title">Галерея</h1>
         <p className="page-lede">
-          Сюда автоматически попадают и пробное фото с водяным знаком, и готовые фотосессии из 6 кадров. Ниже — пример
-          одного лица в разных образах.
+          Сюда попадают пробное фото и готовые фотосессии. Ниже — как готовый кадр выглядит у вас: тот же образ и едва
+          заметный знак в углу.
         </p>
       </header>
 
@@ -41,7 +41,7 @@ export default async function GalleryPage() {
                 {cover ? (
                   <img
                     className="gallery-card-img"
-                    src={`/api/jobs/${job.id}/shots/${cover.id}`}
+                    src={`/api/jobs/${job.id}/shots/${cover.id}${job.watermark ? "?soft=1" : ""}`}
                     alt={job.templateTitle}
                   />
                 ) : null}
@@ -60,13 +60,12 @@ export default async function GalleryPage() {
       ) : null}
 
       <section className="gallery-examples" aria-labelledby="gallery-examples-title">
-        <p className="page-eyebrow">Образец</p>
         <h2 id="gallery-examples-title" className="gallery-examples-title">
-          Как это выглядит
+          Как кадр выглядит у вас
         </h2>
         <p className="gallery-examples-lede">
-          Один женский аватар в четырёх образах. Нажмите кадр, чтобы открыть его на часть экрана или на весь, и
-          приблизить.
+          Одно лицо в четырёх образах — так фото лежит в галерее. Знак в правом нижнем углу почти прозрачный, чтобы не
+          мешал смотреть. Нажмите кадр, чтобы открыть его на часть экрана или на весь и приблизить.
         </p>
         <ExampleGallery examples={galleryExamples} />
       </section>

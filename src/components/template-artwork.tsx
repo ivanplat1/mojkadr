@@ -1,5 +1,13 @@
 import type { ArtPalette } from "@/lib/template-art";
 
+export function PhotoMark({ faint = false }: { faint?: boolean }) {
+  return (
+    <span className={faint ? "photo-mark photo-mark-faint" : "photo-mark"} aria-hidden="true">
+      МойКадр
+    </span>
+  );
+}
+
 export function ArtCanvas({
   palette,
   label,
@@ -30,6 +38,7 @@ export function ArtCanvas({
         style={{ objectPosition: palette.imagePosition ?? "center 25%" }}
       />
       {!compact ? <span className="art-canvas-scrim" aria-hidden="true" /> : null}
+      <PhotoMark />
     </div>
   );
 }

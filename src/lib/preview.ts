@@ -20,14 +20,16 @@ export function buildPreviewSvg(input: {
   shotTitle: string;
   seed: number;
   watermark: boolean;
+  /** Gallery thumbs use a barely visible mark so the frame can be judged. */
+  watermarkOpacity?: number;
   version: number;
 }): string {
   const palette = PALETTES[Math.abs(input.seed) % PALETTES.length];
   const shift = (Math.abs(input.seed) % 50) + 15;
+  const markOpacity = input.watermarkOpacity ?? 0.42;
   const watermark = input.watermark
-    ? `<g opacity="0.52" transform="rotate(-26 450 580)">
-        <rect x="130" y="510" width="640" height="118" rx="59" fill="#1c1917" fill-opacity="0.34"/>
-        <text x="450" y="586" text-anchor="middle" fill="#ffffff" font-size="48" font-weight="600" font-family="system-ui, -apple-system, sans-serif" letter-spacing="4">МОЙКАДР · ПРОБНИК</text>
+    ? `<g opacity="${markOpacity}" transform="rotate(-28 830 1092)">
+        <text x="830" y="1092" text-anchor="end" fill="#ffffff" font-size="46" font-family="Georgia, serif" letter-spacing="2">МойКадр</text>
       </g>`
     : "";
 

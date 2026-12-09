@@ -1458,6 +1458,30 @@ input {
   height: 100%;
   overflow: hidden;
   display: block;
+  container-type: inline-size;
+}
+
+.photo-mark {
+  position: absolute;
+  right: 7%;
+  bottom: 11%;
+  z-index: 2;
+  transform: rotate(-28deg);
+  transform-origin: right center;
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: clamp(0.7rem, 8cqi, 2.4rem);
+  letter-spacing: 0.08em;
+  line-height: 1;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0.42;
+  text-shadow: 0 1px 2px rgb(20 12 8 / 28%);
+}
+
+.photo-mark-faint {
+  opacity: 0.1;
+  text-shadow: none;
 }
 
 .art-canvas-img {
@@ -1846,7 +1870,6 @@ input {
 }
 
 .example-photo {
-  position: relative;
   display: block;
   width: 100%;
   padding: 0;
@@ -1856,21 +1879,10 @@ input {
   color: inherit;
 }
 
-.site-plaque {
-  position: absolute;
-  right: 10px;
-  bottom: 10px;
-  z-index: 2;
-  padding: 4px 9px;
-  border-radius: var(--radius-full);
-  background: rgb(255 250 245 / 92%);
-  color: var(--ink);
-  font-family: var(--font-display);
-  font-size: 0.74rem;
-  letter-spacing: 0.03em;
-  line-height: 1.2;
-  pointer-events: none;
-  box-shadow: 0 2px 8px rgb(43 34 32 / 18%);
+.example-photo-frame {
+  position: relative;
+  display: block;
+  container-type: inline-size;
 }
 
 .example-viewer {
@@ -1916,6 +1928,8 @@ input {
 
 .example-stage {
   position: relative;
+  display: grid;
+  place-items: center;
   flex: 1;
   min-height: 0;
   height: min(72vh, 820px);
@@ -1924,16 +1938,24 @@ input {
   touch-action: none;
 }
 
-.example-viewer-full .example-stage {
-  height: auto;
+.example-frame {
+  position: relative;
+  height: 100%;
+  max-width: 100%;
+  aspect-ratio: 3 / 4;
+  container-type: inline-size;
+  transform-origin: center center;
 }
 
-.example-stage img {
+.example-frame img {
   width: 100%;
   height: 100%;
-  object-fit: contain;
-  transform-origin: center center;
+  object-fit: cover;
   user-select: none;
+}
+
+.example-viewer-full .example-stage {
+  height: auto;
 }
 
 .example-stage-grab {

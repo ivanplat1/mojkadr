@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 
+import { PhotoMark } from "@/components/template-artwork";
 import type { GalleryExample } from "@/lib/gallery-examples";
 
 const ZOOMS = [1, 1.5, 2, 3];
@@ -105,20 +106,22 @@ export function ExampleGallery({ examples }: Props) {
         {examples.map((example) => (
           <article className="gallery-card" key={example.slug}>
             <button className="example-photo" type="button" onClick={() => open(example)}>
-              <img
-                className="gallery-card-img"
-                src={example.image}
-                alt={example.title}
-                style={{ objectPosition: example.imagePosition }}
-              />
-              <span className="site-plaque">МойКадр</span>
+              <span className="example-photo-frame">
+                <img
+                  className="gallery-card-img"
+                  src={example.image}
+                  alt={example.title}
+                  style={{ objectPosition: example.imagePosition }}
+                />
+                <PhotoMark faint />
+              </span>
             </button>
             <div className="gallery-card-body">
               <h3>
                 <Link href={`/templates/${example.slug}`}>{example.title}</Link>
               </h3>
               <div className="gallery-card-meta">
-                <span>Пример результата</span>
+                <span>Готовый кадр</span>
               </div>
             </div>
           </article>
@@ -143,16 +146,18 @@ export function ExampleGallery({ examples }: Props) {
               onPointerCancel={onPointerUp}
               onDoubleClick={() => changeZoom(zoom === 1 ? 2 : 1)}
             >
-              <img
-                src={active.image}
-                alt={active.title}
-                draggable={false}
-                style={{
-                  objectPosition: active.imagePosition,
-                  transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
-                }}
-              />
-              <span className="site-plaque">МойКадр</span>
+              <div
+                className="example-frame"
+                style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` }}
+              >
+                <img
+                  src={active.image}
+                  alt={active.title}
+                  draggable={false}
+                  style={{ objectPosition: active.imagePosition }}
+                />
+                <PhotoMark faint />
+              </div>
             </div>
             <div className="example-toolbar">
               <h2 id="example-viewer-title">{active.title}</h2>

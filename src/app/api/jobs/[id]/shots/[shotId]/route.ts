@@ -34,6 +34,7 @@ export async function GET(request: Request, context: Context) {
   }
 
   const wantClean = variant === "clean";
+  const soft = new URL(request.url).searchParams.get("soft") === "1";
   if (wantClean && job.watermark) {
     return NextResponse.json(
       { message: "Без водяного знака этот кадр откроется после входа." },
@@ -46,6 +47,7 @@ export async function GET(request: Request, context: Context) {
     shotTitle: shot.title,
     seed: shot.seed,
     watermark: wantClean ? false : job.watermark,
+    watermarkOpacity: soft ? 0.1 : undefined,
     version: job.editsUsed,
   });
 
