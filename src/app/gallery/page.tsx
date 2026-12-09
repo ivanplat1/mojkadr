@@ -27,7 +27,7 @@ export default async function GalleryPage() {
         </nav>
         <p className="page-eyebrow">Мои результаты</p>
         <h1 className="page-title">Галерея</h1>
-        <p className="page-lede">Сюда попадают пробное фото с водяным знаком и готовые фотосессии из 6 кадров.</p>
+        <p className="page-lede">Сюда попадают ваши готовые фото.</p>
       </header>
 
       {jobs.length > 0 ? (

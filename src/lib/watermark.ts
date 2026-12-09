@@ -10,8 +10,21 @@ export const WATERMARK_STYLE = {
   font: "Arial, Helvetica, sans-serif",
 } as const;
 
-export function watermarkPatternSvg(id: string, opacity: number = WATERMARK_STYLE.opacity): string {
-  const { angle, fontSize, tileWidth, tileHeight, font } = WATERMARK_STYLE;
+/** First free trial only: about three times fewer repeats, and a lighter white. */
+const SPARSE_SCALE = Math.sqrt(3);
+export const FIRST_TRIAL_WATERMARK = {
+  opacity: 0.2,
+  tileWidth: Math.round(WATERMARK_STYLE.tileWidth * SPARSE_SCALE),
+  tileHeight: Math.round(WATERMARK_STYLE.tileHeight * SPARSE_SCALE),
+} as const;
+
+export function watermarkPatternSvg(
+  id: string,
+  opacity: number = WATERMARK_STYLE.opacity,
+  tile: { tileWidth: number; tileHeight: number } = WATERMARK_STYLE,
+): string {
+  const { angle, fontSize, font } = WATERMARK_STYLE;
+  const { tileWidth, tileHeight } = tile;
   const text = (x: number, y: number) =>
     `<text x="${x}" y="${y}" fill="#ffffff" fill-opacity="${opacity}" font-size="${fontSize}" font-weight="500" font-family="${font}">${WATERMARK_LABEL}</text>`;
   return `<pattern id="${id}" width="${tileWidth}" height="${tileHeight}" patternUnits="userSpaceOnUse" patternTransform="rotate(${angle})">${text(10, 54)}${text(tileWidth / 2, 54 + tileHeight / 2)}</pattern>`;

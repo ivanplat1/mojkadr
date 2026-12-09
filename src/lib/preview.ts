@@ -1,4 +1,4 @@
-import { WATERMARK_STYLE, watermarkPatternSvg } from "@/lib/watermark";
+import { FIRST_TRIAL_WATERMARK, WATERMARK_STYLE, watermarkPatternSvg } from "@/lib/watermark";
 
 function escapeXml(value: string): string {
   return value
@@ -22,13 +22,18 @@ export function buildPreviewSvg(input: {
   shotTitle: string;
   seed: number;
   watermark: boolean;
+  /** First free frame only. Later trial variants keep the regular grid. */
+  sparseWatermark?: boolean;
   /** Text opacity of the diagonal repeat. Defaults to the stock-style mark. */
   watermarkOpacity?: number;
   version: number;
 }): string {
   const palette = PALETTES[Math.abs(input.seed) % PALETTES.length];
   const shift = (Math.abs(input.seed) % 50) + 15;
-  const markOpacity = input.watermarkOpacity ?? WATERMARK_STYLE.opacity;
+  const markOpacity = input.sparseWatermark
+    ? FIRST_TRIAL_WATERMARK.opacity
+    : (input.watermarkOpacity ?? WATERMARK_STYLE.opacity);
+  const markTile = input.sparseWatermark ? FIRST_TRIAL_WATERMARK : WATERMARK_STYLE;
   const watermark = input.watermark
     ? `<rect width="900" height="1200" fill="url(#mark)"/>`
     : "";
@@ -49,7 +54,7 @@ export function buildPreviewSvg(input: {
       <stop offset="0%" stop-color="#140f0c" stop-opacity="0"/>
       <stop offset="100%" stop-color="#140f0c" stop-opacity="0.78"/>
     </linearGradient>
-    ${input.watermark ? watermarkPatternSvg("mark", markOpacity) : ""}
+    ${input.watermark ? watermarkPatternSvg("mark", markOpacity, markTile) : ""}
   </defs>
   <rect width="900" height="1200" fill="url(#bg)"/>
   <rect width="900" height="1200" fill="url(#glow)"/>

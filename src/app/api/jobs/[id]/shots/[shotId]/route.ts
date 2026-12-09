@@ -46,6 +46,7 @@ export async function GET(request: Request, context: Context) {
     shotTitle: shot.title,
     seed: shot.seed,
     watermark: wantClean ? false : job.watermark,
+    sparseWatermark: job.mode === "trial_photo" && job.editsUsed === 0 && job.watermark && !wantClean,
     version: job.editsUsed,
   });
 
