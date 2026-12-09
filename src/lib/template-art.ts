@@ -590,7 +590,7 @@ export const TEMPLATE_ART: Record<string, TemplateArt> = {
       motif: "city",
       mood: "Ночной город",
       image: "/images/templates/v-mashine.webp",
-      imagePosition: "32% 28%",
+      imagePosition: "center 20%",
     },
     sideTop: {
       bgFrom: "#243044",
@@ -602,7 +602,7 @@ export const TEMPLATE_ART: Record<string, TemplateArt> = {
       motif: "city",
       mood: "За рулём",
       image: "/images/templates/v-mashine.webp",
-      imagePosition: "32% 28%",
+      imagePosition: "center 20%",
     },
     sideBottom: {
       bgFrom: "#141820",
@@ -614,7 +614,7 @@ export const TEMPLATE_ART: Record<string, TemplateArt> = {
       motif: "city",
       mood: "Огни за стеклом",
       image: "/images/templates/v-mashine.webp",
-      imagePosition: "32% 28%",
+      imagePosition: "center 20%",
     },
   },
   "chb-portret": {
