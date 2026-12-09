@@ -30,6 +30,8 @@ export function PhotoViewer({ photos, index, mark, onIndex, onClose }: Props) {
   const stageRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<{ x: number; y: number; panX: number; panY: number; lastX: number; lastY: number } | null>(null);
+  const tapRef = useRef(true);
+  const downTargetRef = useRef<EventTarget | null>(null);
   const many = photos.length > 1;
 
   function changeZoom(next: number) {
@@ -146,6 +148,7 @@ export function PhotoViewer({ photos, index, mark, onIndex, onClose }: Props) {
     if (!drag) return;
     drag.lastX = event.clientX;
     drag.lastY = event.clientY;
+    if (Math.abs(event.clientX - drag.x) > 10 || Math.abs(event.clientY - drag.y) > 10) tapRef.current = false;
     if (zoom > 1) {
       setPan(
         clamp(
@@ -165,6 +168,7 @@ export function PhotoViewer({ photos, index, mark, onIndex, onClose }: Props) {
     if (!drag || zoom > 1) return;
     const dx = drag.lastX - drag.x;
     const dy = drag.lastY - drag.y;
+    if (Math.abs(dx) > 10 || Math.abs(dy) > 10) tapRef.current = false;
     const narrow = window.matchMedia("(max-width: 640px)").matches;
     const minSwipe = narrow ? 36 : 70;
     if (many && Math.abs(dx) > minSwipe && Math.abs(dx) > Math.abs(dy)) {
@@ -174,13 +178,42 @@ export function PhotoViewer({ photos, index, mark, onIndex, onClose }: Props) {
     }
     if (narrow) requestAnimationFrame(() => setDragX(0));
     else setDragX(0);
-    if (narrow && event.target === event.currentTarget && Math.abs(dx) < 10 && Math.abs(dy) < 10) onClose();
+  }
+
+  function onRootPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
+    tapRef.current = true;
+    downTargetRef.current = event.target;
+  }
+
+  function onRootPointerUp(event: ReactPointerEvent<HTMLDivElement>) {
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    const tap = tapRef.current;
+    const origin = downTargetRef.current;
+    tapRef.current = true;
+    downTargetRef.current = null;
+    if (!tap) return;
+    if (origin instanceof Element && origin.closest(".lightbox-frame, .lightbox-arrow, .lightbox-close, .lightbox-tools")) return;
+    const swallow = (click: Event) => {
+      click.preventDefault();
+      click.stopPropagation();
+    };
+    document.addEventListener("click", swallow, true);
+    window.setTimeout(() => document.removeEventListener("click", swallow, true), 500);
+    onClose();
   }
 
   if (!photo || typeof document === "undefined") return null;
 
   return createPortal(
-    <div ref={rootRef} className="lightbox" role="dialog" aria-modal="true" aria-label={photo.alt}>
+    <div
+      ref={rootRef}
+      className="lightbox"
+      role="dialog"
+      aria-modal="true"
+      aria-label={photo.alt}
+      onPointerDown={onRootPointerDown}
+      onPointerUp={onRootPointerUp}
+    >
       <button className="lightbox-backdrop" type="button" aria-label="Закрыть просмотр" onClick={onClose} />
       {many ? (
         <button className="lightbox-arrow lightbox-arrow-prev" type="button" aria-label="Предыдущее фото" onClick={() => step(-1)}>
