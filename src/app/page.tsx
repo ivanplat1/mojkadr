@@ -295,7 +295,7 @@ export default function HomePage() {
         <div className="container">
           <div className="section-header">
             <h2>Как создать свои ИИ фото?</h2>
-            <p>Три простых шага к персональной онлайн-фотосессии без суеты и поездок в студию</p>
+            <p>Три простых шага к персональной онлайн-фотосессии без подготовки и поездок в студию</p>
           </div>
 
           <div className="steps-grid">
