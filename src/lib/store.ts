@@ -3,6 +3,7 @@ import "server-only";
 import fs from "node:fs";
 import path from "node:path";
 
+import { appDataDir } from "./data-dir";
 import type { JobMode } from "./policy";
 
 export const STORE_LIMITS = {
@@ -62,7 +63,9 @@ export type StoreData = {
   jobs: Job[];
 };
 
-const dataFile = path.join(process.cwd(), "data", "store.json");
+function storeFile(): string {
+  return path.join(appDataDir(), "store.json");
+}
 
 function emptyStore(): StoreData {
   return { users: [], sessions: [], jobs: [] };
@@ -76,10 +79,10 @@ function isStore(value: unknown): value is StoreData {
 
 export function readStore(): StoreData {
   try {
-    const raw = fs.readFileSync(dataFile, "utf8");
+    const raw = fs.readFileSync(storeFile(), "utf8");
     const parsed: unknown = JSON.parse(raw);
     if (!isStore(parsed)) {
-      throw new Error("Файл data/store.json повреждён.");
+      throw new Error("Хранилище повреждено.");
     }
     return parsed;
   } catch (error) {
@@ -153,10 +156,12 @@ export function updateStore<T>(mutate: (draft: StoreData) => T): Promise<T> {
     const draft = readStore();
     const result = mutate(draft);
     pruneStore(draft);
-    fs.mkdirSync(path.dirname(dataFile), { recursive: true });
-    const tmpFile = `${dataFile}.tmp`;
+    const file = storeFile();
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.chmodSync(path.dirname(file), 0o700);
+    const tmpFile = `${file}.tmp`;
     fs.writeFileSync(tmpFile, JSON.stringify(draft, null, 2), { mode: 0o600 });
-    fs.renameSync(tmpFile, dataFile);
+    fs.renameSync(tmpFile, file);
     return result;
   });
   chain = run.then(

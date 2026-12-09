@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { canAccessJob } from "@/lib/ownership";
 import { buildPreviewSvg } from "@/lib/preview";
+import { checkRateLimit, clientKey } from "@/lib/security";
 import { readStore } from "@/lib/store";
 import { readViewer } from "@/lib/viewer";
 
@@ -17,6 +18,11 @@ export async function GET(request: Request, context: Context) {
   const { id, shotId } = await context.params;
   const variant = new URL(request.url).searchParams.get("variant");
   const viewer = await readViewer();
+  const rateKey = viewer.user ? `user:${viewer.user.id}` : clientKey(request, viewer.sid);
+  if (!checkRateLimit("shot_preview", rateKey, 120, 10 * 60 * 1000, 2_000)) {
+    return NextResponse.json({ message: "Превышен лимит запросов. Попробуйте чуть позже." }, { status: 429 });
+  }
+
   const job = readStore().jobs.find((item) => item.id === id);
   if (!job || !canAccessJob(job, { sid: viewer.sid, userId: viewer.user?.id ?? null })) {
     return NextResponse.json({ message: "Результат не найден." }, { status: 404 });

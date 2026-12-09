@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Lora, Manrope } from "next/font/google";
+import { headers } from "next/headers";
 
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
@@ -29,7 +30,8 @@ export const metadata: Metadata = {
     "Сделайте ИИ фото или фотосессию из 6 кадров по своему снимку — личные, парные и семейные образы без фотографа и студии. Первое фото бесплатно и до регистрации.",
 };
 
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  await headers();
   return (
     <html lang="ru" className={`${lora.variable} ${manrope.variable}`}>
       <body>

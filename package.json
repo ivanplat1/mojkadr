@@ -8,7 +8,7 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --test tests/*.test.mts",
-    "reset": "rm -f data/store.json"
+    "reset": "rm -f \"$HOME/.mojkadr/store.json\" \"$HOME/.mojkadr/rate-limits.json\" data/store.json"
   },
   "dependencies": {
     "next": "^15.5.4",

@@ -1,12 +1,18 @@
 import "server-only";
 
+import fs from "node:fs";
+import path from "node:path";
+
+import { appDataDir } from "./data-dir";
+
 type BucketEntry = {
   count: number;
   resetAt: number;
 };
 
 const MAX_RATE_ENTRIES = 5_000;
-const rateStore = new Map<string, BucketEntry>();
+const memoryStore = new Map<string, BucketEntry>();
+let persistRates = true;
 
 export class PayloadTooLargeError extends Error {
   constructor() {
@@ -14,40 +20,86 @@ export class PayloadTooLargeError extends Error {
   }
 }
 
-function requestHost(request: Request): string | null {
-  const forwarded = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
-  const host = forwarded || request.headers.get("host")?.trim();
-  return host ? host.toLowerCase() : null;
+function rateFile(): string {
+  return path.join(appDataDir(), "rate-limits.json");
+}
+
+function readRateFile(now: number): Map<string, BucketEntry> {
+  const map = new Map<string, BucketEntry>();
+  let raw: string;
+  try {
+    raw = fs.readFileSync(rateFile(), "utf8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return map;
+    throw error;
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return map;
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return map;
+
+  for (const [key, value] of Object.entries(parsed)) {
+    if (key.length > 160 || !value || typeof value !== "object") continue;
+    const count = (value as BucketEntry).count;
+    const resetAt = (value as BucketEntry).resetAt;
+    if (!Number.isFinite(count) || !Number.isFinite(resetAt) || resetAt <= now) continue;
+    map.set(key, { count, resetAt });
+  }
+  return map;
+}
+
+function writeRateFile(map: Map<string, BucketEntry>) {
+  const dir = appDataDir();
+  fs.mkdirSync(dir, { recursive: true });
+  fs.chmodSync(dir, 0o700);
+  const payload: Record<string, BucketEntry> = {};
+  for (const [key, entry] of map) payload[key] = entry;
+  const file = rateFile();
+  const tmpFile = `${file}.tmp`;
+  fs.writeFileSync(tmpFile, JSON.stringify(payload), { mode: 0o600 });
+  fs.renameSync(tmpFile, file);
+}
+
+function loadRateStore(now: number): Map<string, BucketEntry> {
+  if (!persistRates) return memoryStore;
+  try {
+    return readRateFile(now);
+  } catch {
+    persistRates = false;
+    return memoryStore;
+  }
+}
+
+function saveRateStore(map: Map<string, BucketEntry>) {
+  if (!persistRates) return;
+  try {
+    writeRateFile(map);
+  } catch {
+    persistRates = false;
+    memoryStore.clear();
+    for (const [key, entry] of map) memoryStore.set(key, entry);
+  }
 }
 
 export function assertSameOrigin(request: Request): boolean {
-  const fetchSite = request.headers.get("sec-fetch-site");
-  if (fetchSite && fetchSite !== "same-origin" && fetchSite !== "none") {
+  const fetchSite = request.headers.get("sec-fetch-site")?.trim().toLowerCase();
+  if (fetchSite) {
+    return fetchSite === "same-origin" || fetchSite === "none";
+  }
+
+  const origin = request.headers.get("origin")?.trim();
+  if (!origin || origin === "null") return false;
+
+  try {
+    const protocol = new URL(origin).protocol;
+    return protocol === "https:" || protocol === "http:";
+  } catch {
     return false;
   }
-
-  const expectedHost = requestHost(request);
-  const origin = request.headers.get("origin");
-  if (origin) {
-    if (!expectedHost) return false;
-    try {
-      return new URL(origin).host.toLowerCase() === expectedHost;
-    } catch {
-      return false;
-    }
-  }
-
-  const referer = request.headers.get("referer");
-  if (referer) {
-    if (!expectedHost) return false;
-    try {
-      return new URL(referer).host.toLowerCase() === expectedHost;
-    } catch {
-      return false;
-    }
-  }
-
-  return true;
 }
 
 export function clientKey(request: Request, fallbackSidHash: string | null): string {
@@ -71,6 +123,7 @@ export function clientKey(request: Request, fallbackSidHash: string | null): str
 }
 
 function hitBucket(mapKey: string, limit: number, windowMs: number, now: number): boolean {
+  const rateStore = loadRateStore(now);
   if (rateStore.size >= MAX_RATE_ENTRIES) {
     for (const [entryKey, entry] of rateStore) {
       if (entry.resetAt <= now) rateStore.delete(entryKey);
@@ -82,17 +135,17 @@ function hitBucket(mapKey: string, limit: number, windowMs: number, now: number)
   }
 
   const existing = rateStore.get(mapKey);
+  let allowed = true;
   if (!existing || existing.resetAt <= now) {
     rateStore.set(mapKey, { count: 1, resetAt: now + windowMs });
-    return true;
+  } else if (existing.count >= limit) {
+    allowed = false;
+  } else {
+    existing.count += 1;
   }
 
-  if (existing.count >= limit) {
-    return false;
-  }
-
-  existing.count += 1;
-  return true;
+  saveRateStore(rateStore);
+  return allowed;
 }
 
 export function checkRateLimit(
