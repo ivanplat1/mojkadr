@@ -17,11 +17,11 @@ const COLLECTIONS = [
   {
     audience: "self" as const,
     title: "Идеи для личных ИИ-фото",
-    subtitle: "Свет у окна, ретро-нуар, цветы и прогулка",
+    subtitle: "Острые козырьки, ретро-нуар, свет у окна и прогулка",
     photos: [
+      { slug: "ostrye-kozyrki", slot: "main" as const },
       { slug: "retro-nuar", slot: "main" as const },
       { slug: "svet-u-okna", slot: "main" as const },
-      { slug: "obraz-s-tsvetami", slot: "main" as const },
     ],
   },
   {
