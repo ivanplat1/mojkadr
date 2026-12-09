@@ -138,6 +138,14 @@ export const templates: Template[] = [
     selfInput,
   ),
   photo(
+    "v-mashine",
+    "В машине",
+    "self",
+    "Ночной кадр за рулём: чёрная толстовка, кепка и огни города за окном.",
+    { id: "wheel", title: "За рулём", note: "Сидит в машине, чёрная толстовка и кепка, ночной город за стеклом." },
+    selfInput,
+  ),
+  photo(
     "parizhskoe-kafe",
     "Парижское кафе",
     "self",
