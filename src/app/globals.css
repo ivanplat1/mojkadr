@@ -1995,38 +1995,63 @@ input {
   position: relative;
   z-index: 2;
   min-width: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 12px;
+  justify-content: center;
+  gap: 10px;
   padding: 14px 18px 16px;
   color: #fffaf5;
+  text-align: center;
   background: rgb(8 6 5 / 94%);
 }
 
-.lightbox-bar p {
+.lightbox-caption {
   margin: 0;
   min-width: 0;
-  flex: 1 1 160px;
+  max-width: 100%;
   display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 8px 12px;
-  font-family: var(--font-display);
-  font-size: 1.25rem;
-  line-height: 1.25;
-  overflow-wrap: anywhere;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
 }
 
-.lightbox-bar p span {
+.lightbox-caption-name {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  max-width: 100%;
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 500;
+  font-size: clamp(1.15rem, 2.2vw, 1.55rem);
+  letter-spacing: 0.03em;
+  line-height: 1.15;
+}
+
+.lightbox-caption-name::before,
+.lightbox-caption-name::after {
+  content: "";
+  width: 28px;
+  height: 1px;
+  flex: 0 0 28px;
+  background: currentColor;
+  opacity: 0.55;
+}
+
+.lightbox-caption-count {
   font-family: var(--font-sans);
-  font-size: 0.88rem;
-  opacity: 0.75;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.28em;
+  line-height: 1;
+  text-transform: uppercase;
+  opacity: 0.72;
 }
 
 .lightbox-tools {
-  grid-column: 2;
-  justify-self: center;
+  order: -1;
   display: flex;
   align-items: center;
   gap: 4px;
@@ -2627,16 +2652,18 @@ input {
     pointer-events: none;
   }
 
-  .lightbox-bar p {
-    flex: 0 1 auto;
-    justify-content: center;
-    text-align: center;
-    font-size: 1.05rem;
+  .lightbox-caption-name {
+    gap: 10px;
+    font-size: 1.2rem;
+  }
+
+  .lightbox-caption-name::before,
+  .lightbox-caption-name::after {
+    flex-basis: 18px;
+    width: 18px;
   }
 
   .lightbox-tools {
-    display: flex;
-    order: -1;
     pointer-events: auto;
     gap: 2px;
   }

@@ -215,9 +215,9 @@ export function PhotoViewer({ photos, index, mark, onIndex, onClose }: Props) {
         </svg>
       </button>
       <div className="lightbox-bar">
-        <p>
-          {photo.alt}
-          {many ? <span>{index + 1} / {photos.length}</span> : null}
+        <p className="lightbox-caption">
+          <span className="lightbox-caption-name">{photo.alt}</span>
+          {many ? <span className="lightbox-caption-count">{index + 1} / {photos.length}</span> : null}
         </p>
         <div className="lightbox-tools">
           <button type="button" aria-label="Отдалить" onClick={() => changeZoom(zoom - 0.5)} disabled={zoom <= 1}>
