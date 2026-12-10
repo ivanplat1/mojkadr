@@ -117,8 +117,8 @@ export default async function HomePage() {
           </div>
         </div>
 
-        <p className="hero-marquee-label">Тренды</p>
-        <div className="hero-marquee" aria-label="Тренды">
+        <h2 className="hero-marquee-label">Главные тренды</h2>
+        <div className="hero-marquee" aria-label="Главные тренды">
           <div className="hero-marquee-track">
             {marqueeTemplates.map((template, index) => {
               const art = getTemplateArt(template.slug);

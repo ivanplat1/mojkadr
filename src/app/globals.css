@@ -539,12 +539,13 @@ input {
 /* Infinite Horizontal Marquee — Facee hero carousel */
 .hero-marquee-label {
   width: min(var(--container), calc(100% - 32px));
-  margin: 28px auto 10px;
-  font-size: clamp(1.35rem, 2.6vw, 1.85rem);
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  line-height: 1.15;
-  text-transform: uppercase;
+  margin: 28px auto 16px;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: clamp(2rem, 4.4vw, 3.35rem);
+  letter-spacing: -0.03em;
+  line-height: 1.06;
+  text-align: center;
   color: var(--rose-600);
 }
 
