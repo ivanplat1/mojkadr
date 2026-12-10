@@ -17,6 +17,7 @@ type HeaderNavProps = {
     self: number;
     couple: number;
     family: number;
+    trends: number;
   };
 };
 
@@ -187,6 +188,10 @@ export function HeaderNav({ user, counts }: HeaderNavProps) {
             <div>
               <p className="dropdown-col-title">По сценарию</p>
               <div className="dropdown-links">
+                <Link className="dropdown-link" href="/templates?trend=1" onClick={closeAll}>
+                  <span>Тренды</span>
+                  <small>{counts.trends}</small>
+                </Link>
                 <Link className="dropdown-link" href="/templates" onClick={closeAll}>
                   <span>Все образы</span>
                   <small>{counts.all}</small>
@@ -243,6 +248,10 @@ export function HeaderNav({ user, counts }: HeaderNavProps) {
         <div id="mobile-nav-drawer" className="mobile-drawer">
           <div className="container">
             <div className="mobile-drawer-list">
+              <Link className="mobile-drawer-link" href="/templates?trend=1" onClick={closeAll}>
+                <span>Тренды</span>
+                <small className="muted">{counts.trends}</small>
+              </Link>
               <Link className="mobile-drawer-link" href="/templates" onClick={closeAll}>
                 <span>Все образы</span>
                 <small className="muted">{counts.all}</small>

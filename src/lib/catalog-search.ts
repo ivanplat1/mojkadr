@@ -15,6 +15,7 @@ export function catalogCardText(template: Template): string {
     audienceLabel[template.audience],
     formatTokens(tokenCost(template.kind)),
     badge,
+    template.trend ? "Тренд" : "",
   ].join(" ");
 }
 

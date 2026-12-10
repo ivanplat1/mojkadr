@@ -9,12 +9,13 @@ export const metadata: Metadata = {
   description: "Готовые образы для одиночных ИИ-фото и фотосессий из 6 кадров: для себя, парные и семейные.",
 };
 
-type Props = { searchParams: Promise<{ kind?: string; audience?: string }> };
+type Props = { searchParams: Promise<{ kind?: string; audience?: string; trend?: string }> };
 
-function linkFor(kind: string | undefined, audience: string | undefined): string {
+function linkFor(kind: string | undefined, audience: string | undefined, trend = false): string {
   const params = new URLSearchParams();
   if (kind) params.set("kind", kind);
   if (audience) params.set("audience", audience);
+  if (trend) params.set("trend", "1");
   const query = params.toString();
   return query ? `/templates?${query}` : "/templates";
 }
@@ -26,7 +27,8 @@ export default async function TemplatesPage({ searchParams }: Props) {
     filters.audience === "self" || filters.audience === "couple" || filters.audience === "family"
       ? filters.audience
       : undefined;
-  const list = filterTemplates({ kind, audience });
+  const trend = filters.trend === "1";
+  const list = filterTemplates({ kind, audience, trend });
 
   const kinds = [
     { id: undefined, label: "Все форматы" },
@@ -63,7 +65,7 @@ export default async function TemplatesPage({ searchParams }: Props) {
             <Link
               key={item.label}
               className={`tab-pill${kind === item.id ? " is-active" : ""}`}
-              href={linkFor(item.id, audience)}
+              href={linkFor(item.id, audience, trend)}
             >
               {item.label}
             </Link>
@@ -71,11 +73,18 @@ export default async function TemplatesPage({ searchParams }: Props) {
         </div>
 
         <div className="filter-group" role="group" aria-label="Фильтр по сценарию">
+          <Link
+            className={`tab-pill${trend ? " is-active" : ""}`}
+            href={linkFor(kind, audience, !trend)}
+            aria-pressed={trend}
+          >
+            Тренды
+          </Link>
           {audiences.map((item) => (
             <Link
               key={item.label}
               className={`tab-pill${audience === item.id ? " is-active" : ""}`}
-              href={linkFor(kind, item.id)}
+              href={linkFor(kind, item.id, trend)}
             >
               {item.label}
             </Link>

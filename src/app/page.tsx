@@ -10,7 +10,7 @@ import { ArtCanvas } from "@/components/template-artwork";
 import { TOKENS } from "@/lib/policy";
 import { PACKS, formatRub, rubForTokens } from "@/lib/pricing";
 import { getTemplateArt } from "@/lib/template-art";
-import { audienceLabel, getTemplate, templates } from "@/lib/templates";
+import { audienceLabel, templates } from "@/lib/templates";
 import { readViewer } from "@/lib/viewer";
 import { formatTokens } from "@/lib/words";
 
@@ -78,9 +78,7 @@ export default async function HomePage() {
   const viewer = await readViewer();
   const singleTemplates = templates.filter((item) => item.kind === "photo");
   const photoshootTemplates = templates.filter((item) => item.kind === "photoshoot");
-  const trendTemplates = [...new Set(COLLECTIONS.flatMap((col) => col.photos.map((photo) => photo.slug)))]
-    .map((slug) => getTemplate(slug))
-    .filter((item) => item !== undefined);
+  const trendTemplates = templates.filter((item) => item.trend);
   const marqueeTemplates = [...trendTemplates, ...trendTemplates];
 
   const startPack = PACKS[0];
@@ -117,7 +115,9 @@ export default async function HomePage() {
           </div>
         </div>
 
-        <h2 className="hero-marquee-label">Главные тренды</h2>
+        <h2 className="hero-marquee-label">
+          <span className="hero-marquee-label-lead">Главные</span> тренды
+        </h2>
         <div className="hero-marquee" aria-label="Главные тренды">
           <div className="hero-marquee-track">
             {marqueeTemplates.map((template, index) => {
@@ -147,6 +147,11 @@ export default async function HomePage() {
               );
             })}
           </div>
+        </div>
+        <div className="hero-marquee-more">
+          <Link className="btn btn-outline btn-lg" href="/templates?trend=1">
+            Показать все тренды
+          </Link>
         </div>
       </section>
 

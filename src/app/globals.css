@@ -549,6 +549,17 @@ input {
   color: var(--rose-600);
 }
 
+.hero-marquee-label-lead {
+  color: #000000;
+}
+
+.hero-marquee-more {
+  display: flex;
+  justify-content: center;
+  width: min(var(--container), calc(100% - 32px));
+  margin: 10px auto 0;
+}
+
 .hero-marquee {
   position: relative;
   width: 100%;

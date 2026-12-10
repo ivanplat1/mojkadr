@@ -12,6 +12,7 @@ export async function SiteHeader() {
     self: templates.filter((item) => item.audience === "self").length,
     couple: templates.filter((item) => item.audience === "couple").length,
     family: templates.filter((item) => item.audience === "family").length,
+    trends: templates.filter((item) => item.trend).length,
   };
 
   return (

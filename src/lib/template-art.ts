@@ -20,6 +20,54 @@ export type TemplateArt = {
   frames?: string[];
 };
 
+function look(
+  image: string,
+  mood: string,
+  bgFrom: string,
+  bgVia: string,
+  bgTo: string,
+  glow: string,
+  accent: string,
+  motif: ArtPalette["motif"],
+): TemplateArt {
+  const slot = (imagePosition: string): ArtPalette => ({
+    bgFrom,
+    bgVia,
+    bgTo,
+    glow,
+    accent,
+    ink: "#fffaf5",
+    motif,
+    mood,
+    image,
+    imagePosition,
+  });
+  return {
+    main: slot("center 18%"),
+    sideTop: slot("center 8%"),
+    sideBottom: slot("center 32%"),
+  };
+}
+
+function series(
+  frames: string[],
+  moods: string[],
+  bgFrom: string,
+  bgVia: string,
+  bgTo: string,
+  glow: string,
+  accent: string,
+): TemplateArt {
+  const art = look(frames[0], moods[0], bgFrom, bgVia, bgTo, glow, accent, "festive");
+  return {
+    badge: "6 фото · праздник",
+    main: { ...art.main, image: frames[0], mood: moods[0] },
+    sideTop: { ...art.sideTop, image: frames[1], mood: moods[1], imagePosition: "center 16%" },
+    sideBottom: { ...art.sideBottom, image: frames[2], mood: moods[2], imagePosition: "center 16%" },
+    frames,
+  };
+}
+
 const defaultPalette: ArtPalette = {
   bgFrom: "#e8d5c4",
   bgVia: "#c89f85",
@@ -791,6 +839,104 @@ export const TEMPLATE_ART: Record<string, TemplateArt> = {
       imagePosition: "center 16%",
     },
   },
+  "u-kamina": look(
+    "/images/templates/u-kamina.webp",
+    "У камина",
+    "#f3e6d4",
+    "#c47a4a",
+    "#3a241c",
+    "#ffe7c4",
+    "#C2562E",
+    "festive",
+  ),
+  "zimniy-podarok": look(
+    "/images/templates/zimniy-podarok.webp",
+    "С подарком",
+    "#f4f7fb",
+    "#8aa4b8",
+    "#1d3344",
+    "#ffffff",
+    "#b4332a",
+    "walk",
+  ),
+  "krasnyy-sviter": look(
+    "/images/templates/krasnyy-sviter.webp",
+    "У ёлки",
+    "#f6d7c8",
+    "#a33b32",
+    "#3a1614",
+    "#ffe1b0",
+    "#b4332a",
+    "festive",
+  ),
+  "teplyy-vecher": look(
+    "/images/templates/teplyy-vecher.webp",
+    "В свитере",
+    "#f7efe4",
+    "#c9a27a",
+    "#4a3024",
+    "#fff6e8",
+    "#C2562E",
+    "festive",
+  ),
+  "rozhdestvenskaya-yarmarka": look(
+    "/images/templates/rozhdestvenskaya-yarmarka.webp",
+    "С какао",
+    "#f8e8ea",
+    "#b4332a",
+    "#2a2420",
+    "#fff2d4",
+    "#C2562E",
+    "city",
+  ),
+  "semya-v-lesu": look(
+    "/images/templates/semya-v-lesu.webp",
+    "В снегу",
+    "#f4f1ea",
+    "#8aa0a4",
+    "#1c3330",
+    "#fff8ee",
+    "#b4332a",
+    "family",
+  ),
+  "serebryanyy-vecher": look(
+    "/images/templates/serebryanyy-vecher.webp",
+    "В белом",
+    "#f7f5f2",
+    "#c5ccd4",
+    "#3a4048",
+    "#ffffff",
+    "#9aa3ad",
+    "festive",
+  ),
+  "pod-pledom": look(
+    "/images/templates/pod-pledom.webp",
+    "С какао",
+    "#f6efe6",
+    "#8d3d38",
+    "#2a2428",
+    "#ffe7c8",
+    "#C2562E",
+    "family",
+  ),
+  "zolotye-payetki": series(
+    [1, 2, 3, 4, 5, 6].map((n) => `/images/templates/zolotye-payetki-${n}.webp`),
+    ["Улыбка", "У ёлки", "С бокалом", "Смех", "С подарком", "У свечи"],
+    "#f6e7c4",
+    "#c9a15b",
+    "#3a2a18",
+    "#fff4d4",
+    "#d4b06a",
+  ),
+  "serebryanyy-blesk": series(
+    [1, 2, 3, 4, 5, 6].map((n) => `/images/templates/serebryanyy-blesk-${n}.webp`),
+    ["Портрет", "Бенгальский огонь", "У шара", "С подарком", "Через плечо", "Конфетти"],
+    "#f4f6f8",
+    "#b7c0c8",
+    "#2a3038",
+    "#ffffff",
+    "#d7dde3",
+  ),
 };
 
 export function getTemplateArt(slug: string): TemplateArt {

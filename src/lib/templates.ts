@@ -15,6 +15,8 @@ export type Template = {
   summary: string;
   input: { min: number; max: number; hint: string };
   shots: TemplateShot[];
+  /** Shown in the home carousel and the «Тренды» catalog filter. */
+  trend?: boolean;
 };
 
 export const audienceLabel: Record<Audience, string> = {
@@ -43,7 +45,7 @@ const coupleInput = {
 const familyInput = {
   min: 2,
   max: 4,
-  hint: "От двух до четырёх фото людей, которые будут в кадре. Детские образы отдельно не делаем.",
+  hint: "От двух до четырёх фото людей, которые будут в кадре. Для ребёнка нужно согласие родителя.",
 };
 
 function photo(
@@ -53,8 +55,9 @@ function photo(
   summary: string,
   shot: TemplateShot,
   input: Template["input"],
+  trend = false,
 ): Template {
-  return { slug, title, kind: "photo", audience, summary, input, shots: [shot] };
+  return { slug, title, kind: "photo", audience, summary, input, shots: [shot], ...(trend ? { trend: true } : {}) };
 }
 
 function shoot(
@@ -64,8 +67,9 @@ function shoot(
   summary: string,
   shots: TemplateShot[],
   input: Template["input"],
+  trend = false,
 ): Template {
-  return { slug, title, kind: "photoshoot", audience, summary, input, shots };
+  return { slug, title, kind: "photoshoot", audience, summary, input, shots, ...(trend ? { trend: true } : {}) };
 }
 
 export const templates: Template[] = [
@@ -281,6 +285,110 @@ export const templates: Template[] = [
     ],
     familyInput,
   ),
+  photo(
+    "u-kamina",
+    "У камина",
+    "self",
+    "Новогодний портрет у огня: свитер с узором, свечи и ёлка за спиной.",
+    { id: "hearth", title: "У камина", note: "Свитер с орнаментом, подбородок на руке, тёплый свет камина." },
+    selfInput,
+    true,
+  ),
+  photo(
+    "zimniy-podarok",
+    "Зимний подарок",
+    "self",
+    "Снежный кадр в шапке и шарфе, с коробкой в руках.",
+    { id: "gift", title: "С подарком", note: "Красная шапка, шарф и подарок, снег и лес за спиной." },
+    selfInput,
+    true,
+  ),
+  photo(
+    "krasnyy-sviter",
+    "Красный свитер",
+    "self",
+    "Праздничный портрет у ёлки в красном свитере со спущенным плечом.",
+    { id: "red", title: "У ёлки", note: "Красный свитер, золотая звезда и свеча, огни гирлянды." },
+    selfInput,
+    true,
+  ),
+  photo(
+    "teplyy-vecher",
+    "Тёплый вечер",
+    "self",
+    "Светлый свитер, подарки и камин — спокойный домашний кадр к празднику.",
+    { id: "cream", title: "В свитере", note: "Кремовый свитер, ёлка и камин, мягкий тёплый свет." },
+    selfInput,
+    true,
+  ),
+  photo(
+    "rozhdestvenskaya-yarmarka",
+    "Рождественская ярмарка",
+    "self",
+    "Уличный кадр на ярмарке: красное пальто, шарф и горячий напиток.",
+    { id: "market", title: "С какао", note: "Снег, гирлянды ярмарки, пальто и стакан с какао." },
+    selfInput,
+    true,
+  ),
+  photo(
+    "semya-v-lesu",
+    "Семья в лесу",
+    "family",
+    "Общий зимний портрет в снежном лесу: шарфы, шапки и фонарь.",
+    { id: "woods", title: "В снегу", note: "Семья в зимней одежде, ели, фонарь и подарок." },
+    familyInput,
+    true,
+  ),
+  photo(
+    "serebryanyy-vecher",
+    "Серебряный вечер",
+    "self",
+    "Светлый свитер и серебряные украшения на фоне белой ёлки.",
+    { id: "silver", title: "В белом", note: "Белый свитер, серебряные шары и снежинки, спокойный портрет." },
+    selfInput,
+    true,
+  ),
+  photo(
+    "pod-pledom",
+    "Под пледом",
+    "family",
+    "Семейный кадр под пледом с кружками какао и снегом за окном.",
+    { id: "cocoa", title: "С какао", note: "Свитеры с орнаментом, плед и две кружки, вечерние огни." },
+    familyInput,
+    true,
+  ),
+  shoot(
+    "zolotye-payetki",
+    "Золотые пайетки",
+    "self",
+    "Шесть праздничных кадров в золотом платье: ёлка, бокал, подарок и свеча.",
+    [
+      { id: "smile", title: "Улыбка", note: "Крупный портрет, тёплый свет гирлянды." },
+      { id: "tree", title: "У ёлки", note: "Сидит, подбородок на руке, огни за спиной." },
+      { id: "glass", title: "С бокалом", note: "Поворот через плечо, бокал и золотое платье." },
+      { id: "laugh", title: "Смех", note: "Руки за головой, тот же образ и свет." },
+      { id: "gift", title: "С подарком", note: "Коробка с золотым бантом, свечи рядом." },
+      { id: "candle", title: "У свечи", note: "Крупный план, свеча и золотой шар." },
+    ],
+    selfInput,
+    true,
+  ),
+  shoot(
+    "serebryanyy-blesk",
+    "Серебряный блеск",
+    "self",
+    "Шесть кадров в серебряном платье: бенгальский огонь, диско-шар и конфетти.",
+    [
+      { id: "portrait", title: "Портрет", note: "Крупно, длинные серьги, мягкий свет." },
+      { id: "sparkler", title: "Бенгальский огонь", note: "Улыбка и искра в вытянутой руке." },
+      { id: "disco", title: "У шара", note: "Зеркальный шар, рука у лица." },
+      { id: "gift", title: "С подарком", note: "Серебряная коробка, смеётся." },
+      { id: "shoulder", title: "Через плечо", note: "Спина платья и взгляд назад." },
+      { id: "confetti", title: "Конфетти", note: "Дует конфетти с ладоней." },
+    ],
+    selfInput,
+    true,
+  ),
 ];
 
 export function getTemplate(slug: string): Template | undefined {
@@ -290,6 +398,7 @@ export function getTemplate(slug: string): Template | undefined {
 export function filterTemplates(filters: {
   kind?: string;
   audience?: string;
+  trend?: boolean;
 }): Template[] {
   return templates.filter((template) => {
     if (filters.kind === "photo" || filters.kind === "photoshoot") {
@@ -298,6 +407,7 @@ export function filterTemplates(filters: {
     if (filters.audience === "self" || filters.audience === "couple" || filters.audience === "family") {
       if (template.audience !== filters.audience) return false;
     }
+    if (filters.trend && !template.trend) return false;
     return true;
   });
 }
