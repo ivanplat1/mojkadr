@@ -10,7 +10,7 @@ import { ArtCanvas } from "@/components/template-artwork";
 import { TOKENS } from "@/lib/policy";
 import { PACKS, formatRub } from "@/lib/pricing";
 import { getTemplateArt } from "@/lib/template-art";
-import { audienceLabel, templates } from "@/lib/templates";
+import { audienceLabel, getTemplate, templates } from "@/lib/templates";
 import { formatTokens } from "@/lib/words";
 
 const COLLECTIONS = [
@@ -76,7 +76,10 @@ const FAQ_ITEMS = [
 export default function HomePage() {
   const singleTemplates = templates.filter((item) => item.kind === "photo");
   const photoshootTemplates = templates.filter((item) => item.kind === "photoshoot");
-  const marqueeTemplates = [...templates.slice(0, 8), ...templates.slice(0, 8)];
+  const trendTemplates = [...new Set(COLLECTIONS.flatMap((col) => col.photos.map((photo) => photo.slug)))]
+    .map((slug) => getTemplate(slug))
+    .filter((item) => item !== undefined);
+  const marqueeTemplates = [...trendTemplates, ...trendTemplates];
 
   const startPack = PACKS[0];
   const startPhotos = Math.floor(startPack.tokens / TOKENS.photo);
@@ -112,7 +115,8 @@ export default function HomePage() {
           </div>
         </div>
 
-        <div className="hero-marquee" aria-label="Примеры готовых образов">
+        <p className="hero-marquee-label">Тренды</p>
+        <div className="hero-marquee" aria-label="Тренды">
           <div className="hero-marquee-track">
             {marqueeTemplates.map((template, index) => {
               const art = getTemplateArt(template.slug);
