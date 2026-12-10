@@ -1071,6 +1071,10 @@ input {
   color: var(--ink);
 }
 
+#tariffs {
+  scroll-margin-top: 84px;
+}
+
 .studio-compare-actions {
   display: flex;
   flex-wrap: wrap;

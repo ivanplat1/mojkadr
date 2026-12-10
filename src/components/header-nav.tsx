@@ -125,7 +125,7 @@ export function HeaderNav({ user, counts }: HeaderNavProps) {
             <Link className="site-nav-link" href="/#how-it-works" onClick={closeAll}>
               Как работает
             </Link>
-            <Link className="site-nav-link" href="/pricing" onClick={closeAll}>
+            <Link className="site-nav-link" href="/#tariffs" onClick={closeAll}>
               Тарифы
             </Link>
             <Link className="site-nav-link" href="/gallery" onClick={closeAll}>
@@ -258,7 +258,7 @@ export function HeaderNav({ user, counts }: HeaderNavProps) {
               <Link className="mobile-drawer-link" href="/gallery" onClick={closeAll}>
                 <span>Галерея</span>
               </Link>
-              <Link className="mobile-drawer-link" href="/pricing" onClick={closeAll}>
+              <Link className="mobile-drawer-link" href="/#tariffs" onClick={closeAll}>
                 <span>Тарифы и токены</span>
               </Link>
               <Link className="mobile-drawer-link" href="/privacy" onClick={closeAll}>

@@ -8,9 +8,10 @@ import {
 } from "@/components/step-illustrations";
 import { ArtCanvas } from "@/components/template-artwork";
 import { TOKENS } from "@/lib/policy";
-import { PACKS, formatRub } from "@/lib/pricing";
+import { PACKS, formatRub, rubForTokens } from "@/lib/pricing";
 import { getTemplateArt } from "@/lib/template-art";
 import { audienceLabel, getTemplate, templates } from "@/lib/templates";
+import { readViewer } from "@/lib/viewer";
 import { formatTokens } from "@/lib/words";
 
 const COLLECTIONS = [
@@ -73,7 +74,8 @@ const FAQ_ITEMS = [
   },
 ];
 
-export default function HomePage() {
+export default async function HomePage() {
+  const viewer = await readViewer();
   const singleTemplates = templates.filter((item) => item.kind === "photo");
   const photoshootTemplates = templates.filter((item) => item.kind === "photoshoot");
   const trendTemplates = [...new Set(COLLECTIONS.flatMap((col) => col.photos.map((photo) => photo.slug)))]
@@ -430,11 +432,55 @@ export default function HomePage() {
                 <Link className="btn btn-rose btn-lg" href="/templates">
                   Попробовать первое фото бесплатно
                 </Link>
-                <Link className="btn btn-outline" href="/pricing">
-                  Смотреть тарифы
-                </Link>
               </div>
             </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="tariffs" className="section-block">
+        <div className="container">
+          <div className="section-header">
+            <h2>Тарифы и токены</h2>
+            <p>
+              Одно фото стоит {formatTokens(TOKENS.photo)}, фотосессия из шести кадров — {formatTokens(TOKENS.photoshoot)}.
+              Пакет «Старт» за 499 ₽ даёт 20 фото (24,95 ₽ за кадр), пакет «Максимум» за 990 ₽ — 50 фото (19,80 ₽ за кадр).
+              При регистрации начисляется {TOKENS.welcome} бесплатных токенов.
+            </p>
+          </div>
+
+          <div className="pricing-grid">
+            {PACKS.map((pack) => {
+              const isBest = pack.id === "max";
+              return (
+                <article key={pack.id} className={`price-card${isBest ? " price-card--featured" : ""}`}>
+                  {isBest ? <span className="price-badge">Выгоднее всего</span> : null}
+                  <h2>{pack.title}</h2>
+                  <div className="price-amount">{formatRub(pack.priceRub)}</div>
+                  <span className="price-tokens">{formatTokens(pack.tokens)}</span>
+
+                  <div className="price-breakdown">
+                    <div>
+                      <span>Одно фото (10 т.)</span>
+                      <strong>{formatRub(rubForTokens(pack.priceRub, pack.tokens, TOKENS.photo))}</strong>
+                    </div>
+                    <div>
+                      <span>Набор 6 фото (60 т.)</span>
+                      <strong>{formatRub(rubForTokens(pack.priceRub, pack.tokens, TOKENS.photoshoot))}</strong>
+                    </div>
+                  </div>
+
+                  <p className="price-note">{pack.note}</p>
+
+                  <Link
+                    className={isBest ? "btn btn-rose btn-lg" : "btn btn-dark btn-lg"}
+                    href={viewer.user ? "/templates" : "/login?next=/pricing"}
+                  >
+                    {viewer.user ? "Выбрать образ" : `Выбрать «${pack.title}»`}
+                  </Link>
+                </article>
+              );
+            })}
           </div>
         </div>
       </section>
