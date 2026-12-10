@@ -545,7 +545,7 @@ input {
   font-size: clamp(2rem, 4.4vw, 3.35rem);
   letter-spacing: -0.03em;
   line-height: 1.06;
-  text-align: center;
+  text-align: left;
   color: var(--rose-600);
 }
 
