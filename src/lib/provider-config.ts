@@ -59,6 +59,42 @@ export function usdRubRate(env: NodeJS.ProcessEnv = process.env): number {
   return Number.isFinite(raw) && raw > 0 ? raw : DEFAULT_USD_RUB;
 }
 
+const QUEUE_HOST = "queue.fal.run";
+
+function safeEndpoint(endpoint: string): boolean {
+  return /^fal-ai\/[a-z0-9-]{1,80}(?:\/[a-z0-9-]{1,80})?$/.test(endpoint);
+}
+
+function safeRequestId(requestId: string): boolean {
+  return /^[A-Za-z0-9_-]{8,128}$/.test(requestId);
+}
+
+/** Queue status and result URLs stay on fal's queue host and this model's path. */
+export function allowedQueueUrl(value: string, endpoint: string): boolean {
+  if (!safeEndpoint(endpoint)) return false;
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "https:" || url.hostname !== QUEUE_HOST || url.username || url.password || url.port) return false;
+    if (url.search || url.hash) return false;
+    const path = url.pathname.replace(/\/$/, "");
+    const prefix = `/${endpoint}/requests/`;
+    if (!path.startsWith(prefix)) return false;
+    const rest = path.slice(prefix.length).split("/");
+    if (rest.length === 1) return safeRequestId(rest[0] ?? "");
+    if (rest.length === 2) return safeRequestId(rest[0] ?? "") && rest[1] === "status";
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+/** Build the queue URLs ourselves so a missing or unexpected address cannot redirect the fetch. */
+export function queueUrlsFor(endpoint: string, requestId: string): { statusUrl: string; responseUrl: string } | null {
+  if (!safeEndpoint(endpoint) || !safeRequestId(requestId)) return null;
+  const base = `https://${QUEUE_HOST}/${endpoint}/requests/${requestId}`;
+  return { statusUrl: `${base}/status`, responseUrl: base };
+}
+
 /** Result files may only be downloaded from fal's own CDN. */
 export function allowedResultUrl(value: string): boolean {
   try {

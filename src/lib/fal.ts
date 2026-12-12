@@ -1,6 +1,6 @@
 import "server-only";
 
-import { FAL_MODELS, allowedResultUrl, type FalModelId } from "./provider-config";
+import { FAL_MODELS, allowedQueueUrl, allowedResultUrl, queueUrlsFor, type FalModelId } from "./provider-config";
 
 const MAX_RESULT_BYTES = 12 * 1024 * 1024;
 const SHOT_BUDGET_MS = 110_000;
@@ -128,6 +128,7 @@ async function runQueue(endpoint: string, body: Record<string, unknown>): Promis
   );
   if (!queued.ok) throw new FalRequestError(await readError(queued));
   const accepted = (await queued.json()) as {
+    request_id?: string;
     status_url?: string;
     response_url?: string;
     images?: FalImage[];
@@ -135,7 +136,11 @@ async function runQueue(endpoint: string, body: Record<string, unknown>): Promis
   };
   const immediate = imageFromPayload(accepted);
   if (immediate?.url) return bytesFromImage(immediate);
-  if (!accepted.status_url || !accepted.response_url || !allowedFalHost(accepted.status_url) || !allowedFalHost(accepted.response_url)) {
+  const built = typeof accepted.request_id === "string" ? queueUrlsFor(endpoint, accepted.request_id) : null;
+  const statusUrl = accepted.status_url && allowedQueueUrl(accepted.status_url, endpoint) ? accepted.status_url : built?.statusUrl;
+  const responseUrl =
+    accepted.response_url && allowedQueueUrl(accepted.response_url, endpoint) ? accepted.response_url : built?.responseUrl;
+  if (!statusUrl || !responseUrl) {
     throw new FalRequestError("Сервис генерации не принял задачу.");
   }
 
@@ -144,7 +149,7 @@ async function runQueue(endpoint: string, body: Record<string, unknown>): Promis
   while (Date.now() < deadline) {
     await new Promise((resolve) => setTimeout(resolve, 2000));
     const probe = await falFetch(
-      accepted.status_url,
+      statusUrl,
       { method: "GET", headers: { Authorization: `Key ${key()}` } },
       20_000,
     );
@@ -157,7 +162,7 @@ async function runQueue(endpoint: string, body: Record<string, unknown>): Promis
   if (status !== "COMPLETED") throw new FalRequestError("Сборка кадра заняла слишком много времени.");
 
   const done = await falFetch(
-    accepted.response_url,
+    responseUrl,
     { method: "GET", headers: { Authorization: `Key ${key()}` } },
     30_000,
   );

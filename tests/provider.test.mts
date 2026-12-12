@@ -3,7 +3,9 @@ import { test } from "node:test";
 
 import { shotPrompt } from "../src/lib/prompts.ts";
 import {
+  allowedQueueUrl,
   allowedResultUrl,
+  queueUrlsFor,
   readProviderConfig,
   rubFromUsd,
 } from "../src/lib/provider-config.ts";
@@ -40,6 +42,21 @@ test("стартовые модели fal принимаются, Pro нет", (
 
   const pro = readProviderConfig({ IMAGE_PROVIDER: "fal", FAL_MODEL: "nano-banana-pro" });
   assert.equal(pro.provider, "invalid");
+});
+
+test("адрес очереди принимается только на queue.fal.run для этой модели", () => {
+  const endpoint = "fal-ai/nano-banana/edit";
+  const id = "76e98bc8-48d2-4c0b-87e6-8b6d0e0e0e0e";
+  const built = queueUrlsFor(endpoint, id);
+  assert.ok(built);
+  assert.equal(allowedQueueUrl(built.statusUrl, endpoint), true);
+  assert.equal(allowedQueueUrl(built.responseUrl, endpoint), true);
+  assert.equal(allowedQueueUrl(`https://queue.fal.run/${endpoint}/requests/${id}/status`, endpoint), true);
+  assert.equal(allowedQueueUrl(`https://fal.ai/${endpoint}/requests/${id}/status`, endpoint), false);
+  assert.equal(allowedQueueUrl(`https://queue.fal.run/fal-ai/other/requests/${id}/status`, endpoint), false);
+  assert.equal(allowedQueueUrl("https://queue.fal.run.evil.com/fal-ai/nano-banana/edit/requests/abcdefgh/status", endpoint), false);
+  assert.equal(allowedQueueUrl(`http://queue.fal.run/${endpoint}/requests/${id}/status`, endpoint), false);
+  assert.equal(queueUrlsFor(endpoint, "../admin"), null);
 });
 
 test("себестоимость считается по курсу, а чужой адрес кадра отбрасывается", () => {
