@@ -55,9 +55,10 @@ function maleLook(
   bgFrom: string,
   bgVia: string,
   bgTo: string,
+  image = "/images/templates/muzhskoy-portret.webp",
 ): TemplateArt {
   const art = look(
-    "/images/templates/muzhskoy-portret.webp",
+    image,
     mood,
     bgFrom,
     bgVia,
@@ -262,7 +263,14 @@ export const TEMPLATE_ART: Record<string, TemplateArt> = {
       imagePosition: "center 10%",
     },
   },
-  "delovoy-portret": maleLook("Деловой свет", "center 14%", "#d5d0c8", "#6e655c", "#2c2824"),
+  "delovoy-portret": maleLook(
+    "Деловой свет",
+    "center 18%",
+    "#d5d0c8",
+    "#6e655c",
+    "#2c2824",
+    "/images/templates/delovoy-portret.webp",
+  ),
   "muzhskoy-u-okna": maleLook("Дневной свет", "center 18%", "#e4d3c0", "#a88462", "#4a3428"),
   "muzhskoy-palto": maleLook("Городской вечер", "center 22%", "#c9c3bb", "#5c564e", "#1e1c1a"),
   "chernyy-sviter": maleLook("Домашний свет", "center 12%", "#ddd4cb", "#7a6a5e", "#2a2420"),
