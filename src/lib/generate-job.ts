@@ -1,9 +1,10 @@
 import "server-only";
 
 import { FalRequestError, generateFalShot } from "./fal";
-import { deleteShotResult, readShotResult, readSources, writeShotResult } from "./job-files";
+import { deleteShotResult, readShotResult, readSources, writeShotResult, writeSources } from "./job-files";
 import { shotPrompt } from "./prompts";
-import { rubFromUsd, usdRubRate, type FalModelId } from "./provider-config";
+import { allowedResultUrl, rubFromUsd, usdRubRate, type FalModelId } from "./provider-config";
+import { fetchAllowedFalImage } from "./remote-image";
 import { updateStore, type Job } from "./store";
 import { getTemplate } from "./templates";
 
@@ -34,7 +35,9 @@ export async function advanceJob(jobId: string): Promise<AdvanceResult | null> {
     }
 
     for (const shot of job.shots) {
-      if (!shot.ready && readShotResult(job.id, shot.id)) shot.ready = true;
+      if (shot.ready) continue;
+      const remote = Boolean(shot.resultUrl && allowedResultUrl(shot.resultUrl));
+      if (remote || readShotResult(job.id, shot.id)) shot.ready = true;
     }
 
     const shot = job.shots.find((item) => !item.ready && (item.attempts ?? 0) < MAX_ATTEMPTS);
@@ -73,7 +76,7 @@ export async function advanceJob(jobId: string): Promise<AdvanceResult | null> {
     const job = (await snapshotJob(jobId)) ?? null;
     const template = job ? getTemplate(job.templateSlug) : undefined;
     const shot = template?.shots.find((item) => item.id === claimed.templateShotId);
-    const sources = readSources(jobId);
+    const sources = job ? await sourcesForJob(job) : [];
     if (!template || !shot || sources.length === 0) {
       throw new FalRequestError("Исходное фото уже удалено. Соберите кадр заново.");
     }
@@ -83,7 +86,18 @@ export async function advanceJob(jobId: string): Promise<AdvanceResult | null> {
       seed: claimed.seed,
       sources,
     });
-    writeShotResult(jobId, claimed.shotId, generated.bytes, generated.mime.startsWith("image/") ? generated.mime : "image/jpeg");
+    const mime = generated.mime.startsWith("image/") ? generated.mime : "image/jpeg";
+    let stored = false;
+    try {
+      writeShotResult(jobId, claimed.shotId, generated.bytes, mime);
+      stored = true;
+    } catch (error) {
+      console.error(error instanceof Error ? error.message : "shot write failed");
+    }
+    const resultUrl = generated.url && allowedResultUrl(generated.url) ? generated.url : undefined;
+    if (!stored && !resultUrl) {
+      throw new FalRequestError("Не удалось сохранить кадр.");
+    }
     const costRub = rubFromUsd(generated.usd, usdRubRate());
     await updateStore((draft) => {
       const current = draft.jobs.find((item) => item.id === jobId);
@@ -91,6 +105,7 @@ export async function advanceJob(jobId: string): Promise<AdvanceResult | null> {
       if (!current || !currentShot) return;
       currentShot.ready = true;
       currentShot.error = undefined;
+      if (resultUrl) currentShot.resultUrl = resultUrl;
       currentShot.costRub = costRub;
       current.providerCostRub = Math.round(((current.providerCostRub ?? 0) + costRub) * 100) / 100;
       if (current.lockedShotId === claimed.shotId) {
@@ -129,6 +144,7 @@ async function failShot(jobId: string, shotId: string, message: string): Promise
     const shot = job?.shots.find((item) => item.id === shotId);
     if (!job || !shot) return;
     shot.error = message;
+    shot.resultUrl = undefined;
     if (job.lockedShotId === shotId) {
       job.lockUntil = undefined;
       job.lockedShotId = undefined;
@@ -163,6 +179,27 @@ function finishJob(draft: { users: { id: string; tokens: number }[] }, job: Job)
   }
   job.lockUntil = undefined;
   job.lockedShotId = undefined;
+}
+
+async function sourcesForJob(job: Job): Promise<{ bytes: Buffer; mime: string; url?: string }[]> {
+  const urls = (job.sourceUrls ?? []).filter((url) => allowedResultUrl(url));
+  const local = readSources(job.id);
+  if (local.length > 0) {
+    return local.map((file, index) => ({ ...file, url: urls[index] }));
+  }
+  const remote: { bytes: Buffer; mime: string; url: string }[] = [];
+  for (const url of urls) {
+    const image = await fetchAllowedFalImage(url);
+    if (image) remote.push({ ...image, url });
+  }
+  if (remote.length > 0) {
+    try {
+      writeSources(job.id, remote);
+    } catch (error) {
+      console.error(error instanceof Error ? error.message : "source cache failed");
+    }
+  }
+  return remote;
 }
 
 export function falModelOrNull(value: string | undefined): FalModelId | null {

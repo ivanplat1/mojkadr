@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
 
 import { readShotResult } from "@/lib/job-files";
+import { loadJobForViewer } from "@/lib/load-job";
 import { buildMarkedSvg, pendingShotSvg } from "@/lib/marked-image";
-import { canAccessJob } from "@/lib/ownership";
 import { buildPreviewSvg } from "@/lib/preview";
+import { fetchAllowedFalImage } from "@/lib/remote-image";
 import { checkRateLimit, clientKey } from "@/lib/security";
-import { readStore } from "@/lib/store";
 import { readViewer } from "@/lib/viewer";
 
 export const runtime = "nodejs";
@@ -25,8 +25,8 @@ export async function GET(request: Request, context: Context) {
     return NextResponse.json({ message: "Превышен лимит запросов. Попробуйте чуть позже." }, { status: 429 });
   }
 
-  const job = readStore().jobs.find((item) => item.id === id);
-  if (!job || !canAccessJob(job, { sid: viewer.sid, userId: viewer.user?.id ?? null })) {
+  const job = await loadJobForViewer(id);
+  if (!job) {
     return NextResponse.json({ message: "Результат не найден." }, { status: 404 });
   }
 
@@ -44,7 +44,7 @@ export async function GET(request: Request, context: Context) {
   }
 
   if (job.provider === "fal") {
-    const result = readShotResult(job.id, shot.id);
+    const result = readShotResult(job.id, shot.id) ?? (shot.resultUrl ? await fetchAllowedFalImage(shot.resultUrl) : null);
     if (!result) {
       const pending = pendingShotSvg(shot.title);
       return new NextResponse(pending, {

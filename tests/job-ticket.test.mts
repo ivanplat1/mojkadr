@@ -1,0 +1,73 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import { resolveJob, signJobTicket, type TicketJob } from "../src/lib/job-ticket.ts";
+
+const KEY = "test-fal-key";
+
+function sampleJob(): TicketJob {
+  return {
+    id: "11111111-1111-4111-8111-111111111111",
+    sessionId: "a".repeat(64),
+    userId: null,
+    templateSlug: "svet-u-okna",
+    templateTitle: "Свет у окна",
+    mode: "trial_photo",
+    status: "queued",
+    tokensCharged: 0,
+    watermark: true,
+    editsUsed: 0,
+    shots: [
+      {
+        id: "22222222-2222-4222-8222-222222222222",
+        templateShotId: "window",
+        title: "У окна",
+        seed: 42,
+        resultUrl: "https://v3.fal.media/files/shot.jpg",
+      },
+    ],
+    sourceFiles: [{ name: "face.jpg", type: "image/jpeg", size: 128 }],
+    sourceUrls: ["https://v3.fal.media/files/source.jpg"],
+    createdAt: "2026-12-12T11:00:00.000Z",
+    provider: "fal",
+    falModel: "nano-banana",
+  };
+}
+
+test("задание без локальной копии читается из подписанного билета, подделка отклоняется", () => {
+  const job = sampleJob();
+  const bytes = "IMAGEBYTES".repeat(40);
+  const token = signJobTicket([{ ...job, bytes } as TicketJob], KEY);
+  const viewer = { sid: job.sessionId, userId: null };
+  const resolved = resolveJob({
+    localJobs: [],
+    token,
+    falKey: KEY,
+    viewer,
+    jobId: job.id,
+  });
+
+  assert.ok(resolved);
+  assert.equal(resolved.persist, true);
+  assert.equal(resolved.job.id, job.id);
+  assert.equal(resolved.job.sessionId, job.sessionId);
+  assert.equal(resolved.job.sourceUrls?.[0], "https://v3.fal.media/files/source.jpg");
+  assert.equal(resolved.job.shots[0]?.resultUrl, "https://v3.fal.media/files/shot.jpg");
+  assert.equal(token.includes(KEY), false);
+  assert.equal(token.includes(bytes), false);
+
+  const tampered = `${token.slice(0, -1)}${token.endsWith("a") ? "b" : "a"}`;
+  assert.equal(
+    resolveJob({ localJobs: [], token: tampered, falKey: KEY, viewer, jobId: job.id }),
+    null,
+  );
+
+  const otherSession = resolveJob({
+    localJobs: [],
+    token,
+    falKey: KEY,
+    viewer: { sid: "b".repeat(64), userId: null },
+    jobId: job.id,
+  });
+  assert.equal(otherSession, null);
+});

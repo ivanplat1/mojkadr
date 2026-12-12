@@ -2,8 +2,10 @@ import { randomBytes, randomInt, randomUUID } from "node:crypto";
 
 import { NextResponse } from "next/server";
 
+import { uploadFalSource } from "@/lib/fal";
 import { deleteJobFiles, writeSources } from "@/lib/job-files";
 import { MAX_FILE_BYTES, validateUpload, type IncomingFile } from "@/lib/input";
+import { rememberJob } from "@/lib/load-job";
 import { startErrorMessage } from "@/lib/messages";
 import { hashSessionId } from "@/lib/password";
 import { TRIAL_REUSE_CHECK_DISABLED, decideStart } from "@/lib/policy";
@@ -16,8 +18,8 @@ import {
   readFormDataWithLimit,
 } from "@/lib/security";
 import { SESSION_COOKIE, sessionCookieOptions } from "@/lib/session-cookie";
-import { STORE_LIMITS, updateStore, type Session, type Shot } from "@/lib/store";
-import { readProviderConfig } from "@/lib/provider-config";
+import { STORE_LIMITS, updateStore, type Job, type Session, type Shot } from "@/lib/store";
+import { allowedResultUrl, readProviderConfig } from "@/lib/provider-config";
 import { getTemplate } from "@/lib/templates";
 import { readViewer } from "@/lib/viewer";
 
@@ -151,18 +153,45 @@ export async function POST(request: Request) {
 
   const jobId = randomUUID();
   const useFal = provider.provider === "fal";
+  const sourceUrls: string[] = [];
   if (useFal) {
+    let stored: { mime: string; bytes: Buffer }[];
     try {
-      const stored = await Promise.all(
+      stored = await Promise.all(
         uploads.map(async (file) => ({
           mime: mimeOf(file),
           bytes: Buffer.from(await file.arrayBuffer()),
         })),
       );
+    } catch (error) {
+      console.error(error instanceof Error ? error.message : "source read failed");
+      return NextResponse.json({ message: "Не удалось сохранить исходное фото." }, { status: 500 });
+    }
+
+    try {
       writeSources(jobId, stored);
     } catch (error) {
-      deleteJobFiles(jobId);
-      console.error(error);
+      console.error(error instanceof Error ? error.message : "source write failed");
+      try {
+        deleteJobFiles(jobId);
+      } catch {
+        // The shared copy is the fal URL. A local miss must not hide that failure mode.
+      }
+    }
+
+    try {
+      for (const file of stored) {
+        const url = await uploadFalSource(file.bytes, file.mime);
+        if (!allowedResultUrl(url)) throw new Error("unexpected source url");
+        sourceUrls.push(url);
+      }
+    } catch (error) {
+      console.error(error instanceof Error ? error.message : "source upload failed");
+      try {
+        deleteJobFiles(jobId);
+      } catch {
+        // Local cleanup is best-effort once the upload has already failed.
+      }
       return NextResponse.json({ message: "Не удалось сохранить исходное фото." }, { status: 500 });
     }
   }
@@ -174,7 +203,27 @@ export async function POST(request: Request) {
     seed: randomInt(1, 1_000_000_000),
   }));
 
+  const job: Job = {
+    id: jobId,
+    sessionId: sidHash,
+    userId: viewer.user?.id ?? null,
+    templateSlug: template.slug,
+    templateTitle: template.title,
+    mode: decision.mode,
+    status: useFal ? "queued" : "ready",
+    tokensCharged: decision.tokensToCharge,
+    watermark: decision.watermark,
+    editsUsed: 0,
+    shots,
+    sourceFiles: files.map((file) => ({ name: file.name, type: file.type, size: file.size })),
+    ...(sourceUrls.length > 0 ? { sourceUrls } : {}),
+    createdAt: new Date().toISOString(),
+    provider: useFal ? "fal" : "mock",
+    ...(useFal ? { falModel: provider.model, transferConsentAt: new Date().toISOString() } : {}),
+  };
+
   let trialError: "TRIAL_USED" | "TRIAL_BUDGET" | null = null;
+  let storedJob = false;
   try {
     await updateStore((draft) => {
       const session = ensureSession(draft.sessions, sidHash);
@@ -220,23 +269,8 @@ export async function POST(request: Request) {
         user.tokens -= decision.tokensToCharge;
       }
 
-      draft.jobs.push({
-        id: jobId,
-        sessionId: sidHash,
-        userId: viewer.user?.id ?? null,
-        templateSlug: template.slug,
-        templateTitle: template.title,
-        mode: decision.mode,
-        status: useFal ? "queued" : "ready",
-        tokensCharged: decision.tokensToCharge,
-        watermark: decision.watermark,
-        editsUsed: 0,
-        shots,
-        sourceFiles: files.map((file) => ({ name: file.name, type: file.type, size: file.size })),
-        createdAt: new Date().toISOString(),
-        provider: useFal ? "fal" : "mock",
-        ...(useFal ? { falModel: provider.model, transferConsentAt: new Date().toISOString() } : {}),
-      });
+      draft.jobs.push(job);
+      storedJob = true;
     });
     if (trialError) {
       if (useFal) deleteJobFiles(jobId);
@@ -272,6 +306,7 @@ export async function POST(request: Request) {
     const jar = await cookies();
     jar.set(SESSION_COOKIE, createdRawSid, sessionCookieOptions());
   }
+  if (storedJob) await rememberJob(job);
 
   return NextResponse.json({ id: jobId });
 }

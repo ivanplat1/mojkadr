@@ -3,9 +3,9 @@ import "server-only";
 import os from "node:os";
 import path from "node:path";
 
-import { directoryIsWritable, isInside, selectWritableDataDir } from "./data-dir-select";
+import { directoryIsWritable, isInside, preferSharedDataDirs, selectWritableDataDir } from "./data-dir-select";
 
-export { preparePrivateDir } from "./data-dir-select";
+export { preparePrivateDir, writePrivateFile } from "./data-dir-select";
 
 function safeHomeDir(): string | null {
   try {
@@ -29,19 +29,24 @@ function runtimeDataDir(): string | null {
   return runtime ? path.join(runtime, "mojkadr") : null;
 }
 
-/** Candidates in preference order. Later ones are locations a host keeps for the process. */
+/**
+ * Shared locations first. Runtime and process temp dirs are a last resort:
+ * each instance of a published host has its own copy of those.
+ */
 function dataDirCandidates(): string[] {
-  const fromEnv = process.env.MOJKADR_DATA_DIR?.trim() || null;
-  return [fromEnv, safeHomeDir(), runtimeDataDir(), safeTmpDir(), "/tmp/mojkadr", "/var/tmp/mojkadr", "/dev/shm/mojkadr"].filter(
-    (value): value is string => Boolean(value),
-  );
+  return preferSharedDataDirs({
+    envDir: process.env.MOJKADR_DATA_DIR,
+    sharedDirs: [safeHomeDir(), "/var/tmp/mojkadr", "/tmp/mojkadr"],
+    privateDirs: [runtimeDataDir(), safeTmpDir(), "/dev/shm/mojkadr"],
+  });
 }
 
 let cached: string | undefined;
 
 /**
  * Runtime data lives outside the app tree so the host cannot serve it as a static file.
- * The first preference this process can write is the one that is used.
+ * Every call in this process uses the same directory: `MOJKADR_DATA_DIR` when it is set,
+ * otherwise the first shared directory this process can write.
  */
 export function appDataDir(): string {
   if (cached) return cached;

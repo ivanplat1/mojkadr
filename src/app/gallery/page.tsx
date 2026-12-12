@@ -5,17 +5,12 @@ import { ExampleGallery } from "@/components/example-gallery";
 import { GalleryJobs } from "@/components/gallery-jobs";
 import { formatWhen } from "@/lib/format";
 import { galleryExamples } from "@/lib/gallery-examples";
-import { canAccessJob } from "@/lib/ownership";
-import { readStore } from "@/lib/store";
-import { readViewer } from "@/lib/viewer";
+import { loadJobsForViewer } from "@/lib/load-job";
 
 export const metadata: Metadata = { title: "Галерея" };
 
 export default async function GalleryPage() {
-  const viewer = await readViewer();
-  const jobs = readStore()
-    .jobs.filter((job) => canAccessJob(job, { sid: viewer.sid, userId: viewer.user?.id ?? null }))
-    .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+  const jobs = (await loadJobsForViewer()).sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
 
   return (
     <div className="container">

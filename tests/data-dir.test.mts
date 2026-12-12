@@ -7,8 +7,10 @@ import test from "node:test";
 
 import {
   directoryIsWritable,
+  preferSharedDataDirs,
   preparePrivateDir,
   selectWritableDataDir,
+  writePrivateFile,
 } from "../src/lib/data-dir-select.ts";
 
 test("данные аккаунта остаются вне каталога приложения и пропускают каталог без записи", () => {
@@ -29,6 +31,37 @@ test("данные аккаунта остаются вне каталога п�
     fs.chmodSync(blocked, 0o700);
     fs.rmSync(root, { recursive: true, force: true });
     fs.rmSync(outside, { recursive: true, force: true });
+  }
+});
+
+test("два выбора берут один общий каталог, а не частный временный", () => {
+  const ordered = preferSharedDataDirs({
+    envDir: undefined,
+    sharedDirs: ["/var/tmp/mojkadr", "/tmp/mojkadr"],
+    privateDirs: ["/run/user/1000/mojkadr", "/tmp/pid-9/mojkadr"],
+  });
+  const shared = path.resolve("/var/tmp/mojkadr");
+  const canWrite = (dir: string) => dir === shared || dir.includes(`${path.sep}pid-9`);
+  const first = selectWritableDataDir(ordered, "/app", canWrite);
+  const second = selectWritableDataDir(ordered, "/app", canWrite);
+  assert.equal(first, second);
+  assert.equal(first, shared);
+});
+
+test("файл сохраняется, даже если хост запрещает chmod", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "mojkadr-file-"));
+  const file = path.join(root, "source.jpg");
+  mock.method(fs, "chmodSync", () => {
+    const error = new Error("EPERM") as NodeJS.ErrnoException;
+    error.code = "EPERM";
+    throw error;
+  });
+  try {
+    writePrivateFile(file, Buffer.from("jpeg-bytes"));
+    assert.equal(fs.readFileSync(file).toString(), "jpeg-bytes");
+  } finally {
+    mock.restoreAll();
+    fs.rmSync(root, { recursive: true, force: true });
   }
 });
 

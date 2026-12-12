@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { advanceJob } from "@/lib/generate-job";
-import { canAccessJob } from "@/lib/ownership";
+import { loadJobForViewer, rememberJob } from "@/lib/load-job";
 import { assertSameOrigin, checkRateLimit, clientKey } from "@/lib/security";
 import { readStore } from "@/lib/store";
 import { readViewer } from "@/lib/viewer";
@@ -23,8 +23,8 @@ export async function POST(request: Request, context: Context) {
     return NextResponse.json({ message: "Превышен лимит запросов. Попробуйте чуть позже." }, { status: 429 });
   }
 
-  const job = readStore().jobs.find((item) => item.id === id);
-  if (!job || !canAccessJob(job, { sid: viewer.sid, userId: viewer.user?.id ?? null })) {
+  const job = await loadJobForViewer(id);
+  if (!job) {
     return NextResponse.json({ message: "Результат не найден." }, { status: 404 });
   }
   if (job.provider !== "fal") {
@@ -33,5 +33,7 @@ export async function POST(request: Request, context: Context) {
 
   const result = await advanceJob(id);
   if (!result) return NextResponse.json({ message: "Результат не найден." }, { status: 404 });
+  const updated = readStore().jobs.find((item) => item.id === id);
+  if (updated) await rememberJob(updated);
   return NextResponse.json(result);
 }

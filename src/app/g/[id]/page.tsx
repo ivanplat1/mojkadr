@@ -6,9 +6,8 @@ import { JobActions } from "@/components/job-actions";
 import { JobProgress } from "@/components/job-progress";
 import { ShotPhotos } from "@/components/shot-photos";
 import { formatWhen } from "@/lib/format";
-import { canAccessJob } from "@/lib/ownership";
+import { loadJobForViewer } from "@/lib/load-job";
 import { TOKENS } from "@/lib/policy";
-import { readStore } from "@/lib/store";
 import { readViewer } from "@/lib/viewer";
 import { formatTokens } from "@/lib/words";
 
@@ -19,8 +18,8 @@ export const metadata: Metadata = { title: "Результат" };
 export default async function ResultPage({ params }: Props) {
   const { id } = await params;
   const viewer = await readViewer();
-  const job = readStore().jobs.find((item) => item.id === id);
-  if (!job || !canAccessJob(job, { sid: viewer.sid, userId: viewer.user?.id ?? null })) notFound();
+  const job = await loadJobForViewer(id);
+  if (!job) notFound();
 
   const editsLeft = TOKENS.freeEdits - job.editsUsed;
   const pending = job.status === "queued";

@@ -3,7 +3,7 @@ import "server-only";
 import fs from "node:fs";
 import path from "node:path";
 
-import { appDataDir, preparePrivateDir } from "./data-dir";
+import { appDataDir, preparePrivateDir, writePrivateFile } from "./data-dir";
 
 type BucketEntry = {
   count: number;
@@ -59,7 +59,7 @@ function writeRateFile(map: Map<string, BucketEntry>) {
   for (const [key, entry] of map) payload[key] = entry;
   const file = rateFile();
   const tmpFile = `${file}.tmp`;
-  fs.writeFileSync(tmpFile, JSON.stringify(payload), { mode: 0o600 });
+  writePrivateFile(tmpFile, JSON.stringify(payload));
   fs.renameSync(tmpFile, file);
 }
 

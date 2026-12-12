@@ -83,7 +83,7 @@ function imageFromPayload(payload: { images?: FalImage[]; image?: FalImage }): F
   return payload.images?.[0] ?? payload.image ?? null;
 }
 
-async function bytesFromImage(image: FalImage): Promise<{ bytes: Buffer; mime: string }> {
+async function bytesFromImage(image: FalImage): Promise<{ bytes: Buffer; mime: string; url?: string }> {
   const url = image.url ?? "";
   if (url.startsWith("data:")) {
     const match = /^data:([^;,]+);base64,([a-z0-9+/=\s]+)$/i.exec(url);
@@ -92,7 +92,15 @@ async function bytesFromImage(image: FalImage): Promise<{ bytes: Buffer; mime: s
     if (bytes.length === 0 || bytes.length > MAX_RESULT_BYTES) {
       throw new FalRequestError("Сервис генерации вернул неподходящий размер кадра.");
     }
-    return { bytes, mime: match[1] || "image/jpeg" };
+    const mime = match[1] || "image/jpeg";
+    let stored: string | undefined;
+    try {
+      const uploaded = await uploadSource(bytes, mime);
+      if (allowedResultUrl(uploaded)) stored = uploaded;
+    } catch {
+      stored = undefined;
+    }
+    return { bytes, mime, url: stored };
   }
   if (!allowedResultUrl(url)) throw new FalRequestError("Сервис генерации вернул неожиданный адрес кадра.");
   const response = await falFetch(url, { method: "GET" }, 20_000);
@@ -101,10 +109,11 @@ async function bytesFromImage(image: FalImage): Promise<{ bytes: Buffer; mime: s
   if (bytes.length === 0 || bytes.length > MAX_RESULT_BYTES) {
     throw new FalRequestError("Сервис генерации вернул неподходящий размер кадра.");
   }
-  return { bytes, mime: image.content_type || response.headers.get("content-type") || "image/jpeg" };
+  const mime = image.content_type || response.headers.get("content-type") || "image/jpeg";
+  return { bytes, mime: mime.split(";")[0] || "image/jpeg", url };
 }
 
-async function runQueue(endpoint: string, body: Record<string, unknown>): Promise<{ bytes: Buffer; mime: string }> {
+async function runQueue(endpoint: string, body: Record<string, unknown>): Promise<{ bytes: Buffer; mime: string; url?: string }> {
   const queued = await falFetch(
     `https://queue.fal.run/${endpoint}`,
     {
@@ -159,15 +168,23 @@ async function runQueue(endpoint: string, body: Record<string, unknown>): Promis
   return bytesFromImage(image);
 }
 
+export async function uploadFalSource(bytes: Buffer, mime: string): Promise<string> {
+  return uploadSource(bytes, mime);
+}
+
 export async function generateFalShot(input: {
   model: FalModelId;
   prompt: string;
   seed: number;
-  sources: { bytes: Buffer; mime: string }[];
-}): Promise<{ bytes: Buffer; mime: string; usd: number }> {
+  sources: { bytes: Buffer; mime: string; url?: string }[];
+}): Promise<{ bytes: Buffer; mime: string; usd: number; url?: string }> {
   const model = FAL_MODELS[input.model];
   const imageUrls: string[] = [];
   for (const source of input.sources) {
+    if (source.url && allowedResultUrl(source.url)) {
+      imageUrls.push(source.url);
+      continue;
+    }
     imageUrls.push(await uploadSource(source.bytes, source.mime));
   }
 

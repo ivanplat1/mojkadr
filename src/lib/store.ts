@@ -3,7 +3,7 @@ import "server-only";
 import fs from "node:fs";
 import path from "node:path";
 
-import { appDataDir, preparePrivateDir } from "./data-dir";
+import { appDataDir, preparePrivateDir, writePrivateFile } from "./data-dir";
 import { deleteJobFiles } from "./job-files";
 import type { JobMode } from "./policy";
 import type { FalModelId } from "./provider-config";
@@ -66,6 +66,8 @@ export type Shot = {
   attempts?: number;
   error?: string;
   costRub?: number;
+  /** Адрес готового кадра на fal.media, если файла нет на этом экземпляре. */
+  resultUrl?: string;
 };
 
 export type Job = {
@@ -81,6 +83,8 @@ export type Job = {
   editsUsed: number;
   shots: Shot[];
   sourceFiles: StoredFile[];
+  /** Адреса исходников на fal.media. По ним кадр читается, когда локального файла нет. */
+  sourceUrls?: string[];
   createdAt: string;
   provider?: "mock" | "fal";
   falModel?: FalModelId;
@@ -217,7 +221,7 @@ export function updateStore<T>(mutate: (draft: StoreData) => T): Promise<T> {
     const file = storeFile();
     preparePrivateDir(path.dirname(file));
     const tmpFile = `${file}.tmp`;
-    fs.writeFileSync(tmpFile, JSON.stringify(draft, null, 2), { mode: 0o600 });
+    writePrivateFile(tmpFile, JSON.stringify(draft, null, 2));
     fs.renameSync(tmpFile, file);
     return result;
   });

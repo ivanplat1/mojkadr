@@ -1,0 +1,417 @@
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+
+import { canAccessJob } from "./ownership";
+import type { JobMode } from "./policy";
+import { allowedResultUrl, type FalModelId } from "./provider-config";
+
+export const JOB_TICKET_COOKIE = "mj_job";
+
+const TICKET_TTL_MS = 24 * 60 * 60 * 1000;
+const MAX_FUTURE_MS = 40 * 24 * 60 * 60 * 1000;
+const MAX_TICKET_CHARS = 3500;
+const MAX_TOKEN_CHARS = 4096;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const SID_RE = /^[0-9a-f]{32,128}$/i;
+const SLUG_RE = /^[a-z0-9-]{1,80}$/;
+const SHOT_KEY_RE = /^[a-z0-9-]{1,64}$/;
+
+export type TicketShot = {
+  id: string;
+  templateShotId: string;
+  title: string;
+  seed: number;
+  ready?: boolean;
+  attempts?: number;
+  error?: string;
+  costRub?: number;
+  resultUrl?: string;
+};
+
+export type TicketJob = {
+  id: string;
+  sessionId: string;
+  userId: string | null;
+  templateSlug: string;
+  templateTitle: string;
+  mode: JobMode;
+  status: "ready" | "queued" | "failed";
+  tokensCharged: number;
+  watermark: boolean;
+  editsUsed: number;
+  shots: TicketShot[];
+  sourceFiles: { name: string; type: string; size: number }[];
+  sourceUrls?: string[];
+  createdAt: string;
+  provider?: "mock" | "fal";
+  falModel?: FalModelId;
+  providerCostRub?: number;
+  error?: string;
+  lockUntil?: string;
+  lockedShotId?: string;
+  transferConsentAt?: string;
+};
+
+export type JobViewer = { sid: string | null; userId: string | null };
+
+export function jobTicketCookieOptions() {
+  return {
+    httpOnly: true,
+    sameSite: "lax" as const,
+    path: "/",
+    maxAge: 60 * 60 * 24,
+    secure: process.env.NODE_ENV === "production",
+  };
+}
+
+function ticketKey(falKey: string): Buffer {
+  return createHash("sha256").update(falKey).digest();
+}
+
+function signPayload(payload: string, falKey: string): string {
+  return createHmac("sha256", ticketKey(falKey)).update(payload).digest("base64url");
+}
+
+function signaturesMatch(actual: string, expected: string): boolean {
+  const left = Buffer.from(actual);
+  const right = Buffer.from(expected);
+  if (left.length !== right.length) return false;
+  return timingSafeEqual(left, right);
+}
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  return value as Record<string, unknown>;
+}
+
+function text(value: unknown, max: number, min = 1): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  if (trimmed.length < min || trimmed.length > max || trimmed.includes("\0")) return null;
+  return trimmed;
+}
+
+function intIn(value: unknown, min: number, max: number): number | null {
+  if (typeof value !== "number" || !Number.isInteger(value) || value < min || value > max) return null;
+  return value;
+}
+
+function finite(value: unknown, min: number, max: number): number | null {
+  if (typeof value !== "number" || !Number.isFinite(value) || value < min || value > max) return null;
+  return value;
+}
+
+function optionalText(value: unknown, max: number): string | undefined | null {
+  if (value === undefined || value === null) return undefined;
+  return text(value, max);
+}
+
+function modeOf(value: unknown): JobMode | null {
+  if (value === "trial_photo" || value === "paid_photo" || value === "paid_photoshoot") return value;
+  return null;
+}
+
+function statusOf(value: unknown): TicketJob["status"] | null {
+  if (value === "ready" || value === "queued" || value === "failed") return value;
+  return null;
+}
+
+function providerOf(value: unknown): TicketJob["provider"] | null {
+  if (value === undefined || value === null) return undefined;
+  if (value === "mock" || value === "fal") return value;
+  return null;
+}
+
+function modelOf(value: unknown): FalModelId | undefined | null {
+  if (value === undefined || value === null) return undefined;
+  if (value === "nano-banana" || value === "nano-banana-2") return value;
+  return null;
+}
+
+function userIdOf(value: unknown): string | null | undefined {
+  if (value === null) return null;
+  if (typeof value === "string" && UUID_RE.test(value)) return value;
+  return undefined;
+}
+
+function urlsOf(value: unknown): string[] | undefined | null {
+  if (value === undefined || value === null) return undefined;
+  if (!Array.isArray(value) || value.length > 8) return null;
+  const urls: string[] = [];
+  for (const item of value) {
+    const url = text(item, 500);
+    if (!url || !allowedResultUrl(url)) return null;
+    urls.push(url);
+  }
+  return urls;
+}
+
+function shotsOf(value: unknown): TicketShot[] | null {
+  if (!Array.isArray(value) || value.length < 1 || value.length > 12) return null;
+  const shots: TicketShot[] = [];
+  for (const item of value) {
+    const record = asRecord(item);
+    if (!record) return null;
+    const id = text(record.id, 36);
+    const templateShotId = text(record.templateShotId, 64);
+    const title = text(record.title, 200);
+    const seed = intIn(record.seed, 0, 1_000_000_000);
+    if (!id || !UUID_RE.test(id) || !templateShotId || !SHOT_KEY_RE.test(templateShotId) || !title || seed === null) {
+      return null;
+    }
+    const shot: TicketShot = { id, templateShotId, title, seed };
+    if (record.ready !== undefined && record.ready !== null) {
+      if (typeof record.ready !== "boolean") return null;
+      shot.ready = record.ready;
+    }
+    if (record.attempts !== undefined && record.attempts !== null) {
+      const attempts = intIn(record.attempts, 0, 20);
+      if (attempts === null) return null;
+      shot.attempts = attempts;
+    }
+    const error = optionalText(record.error, 500);
+    if (error === null) return null;
+    if (error) shot.error = error;
+    if (record.costRub !== undefined && record.costRub !== null) {
+      const costRub = finite(record.costRub, 0, 1_000_000);
+      if (costRub === null) return null;
+      shot.costRub = costRub;
+    }
+    if (record.resultUrl !== undefined && record.resultUrl !== null) {
+      const resultUrl = text(record.resultUrl, 500);
+      if (!resultUrl || !allowedResultUrl(resultUrl)) return null;
+      shot.resultUrl = resultUrl;
+    }
+    shots.push(shot);
+  }
+  return shots;
+}
+
+function filesOf(value: unknown): TicketJob["sourceFiles"] | null {
+  if (!Array.isArray(value) || value.length > 8) return null;
+  const files: TicketJob["sourceFiles"] = [];
+  for (const item of value) {
+    const record = asRecord(item);
+    if (!record) return null;
+    const name = text(record.name, 120);
+    const type = typeof record.type === "string" && record.type.length <= 80 && !record.type.includes("\0") ? record.type : null;
+    const size = intIn(record.size, 0, 20_000_000);
+    if (!name || type === null || size === null) return null;
+    files.push({ name, type, size });
+  }
+  return files;
+}
+
+/** Copies only job fields. Image bytes and unknown properties are dropped. */
+export function sanitizeJob(value: unknown): TicketJob | null {
+  const record = asRecord(value);
+  if (!record) return null;
+  const id = text(record.id, 36);
+  const sessionId = text(record.sessionId, 128);
+  const templateSlug = text(record.templateSlug, 80);
+  const templateTitle = text(record.templateTitle, 200);
+  const mode = modeOf(record.mode);
+  const status = statusOf(record.status);
+  const tokensCharged = intIn(record.tokensCharged, 0, 100_000);
+  const editsUsed = intIn(record.editsUsed, 0, 100);
+  const createdAt = text(record.createdAt, 40, 16);
+  const shots = shotsOf(record.shots);
+  const sourceFiles = filesOf(record.sourceFiles);
+  const sourceUrls = urlsOf(record.sourceUrls);
+  const provider = providerOf(record.provider);
+  const falModel = modelOf(record.falModel);
+  const error = optionalText(record.error, 500);
+  const lockUntil = optionalText(record.lockUntil, 40);
+  const transferConsentAt = optionalText(record.transferConsentAt, 40);
+  const userId = userIdOf(record.userId);
+  if (
+    !id ||
+    !UUID_RE.test(id) ||
+    !sessionId ||
+    !SID_RE.test(sessionId) ||
+    userId === undefined ||
+    !templateSlug ||
+    !SLUG_RE.test(templateSlug) ||
+    !templateTitle ||
+    !mode ||
+    !status ||
+    tokensCharged === null ||
+    typeof record.watermark !== "boolean" ||
+    editsUsed === null ||
+    !createdAt ||
+    !shots ||
+    !sourceFiles ||
+    sourceUrls === null ||
+    provider === null ||
+    falModel === null ||
+    error === null ||
+    lockUntil === null ||
+    transferConsentAt === null
+  ) {
+    return null;
+  }
+
+  let lockedShotId: string | undefined;
+  if (record.lockedShotId !== undefined && record.lockedShotId !== null) {
+    const locked = text(record.lockedShotId, 36);
+    if (!locked || !UUID_RE.test(locked)) return null;
+    lockedShotId = locked;
+  }
+
+  let providerCostRub: number | undefined;
+  if (record.providerCostRub !== undefined && record.providerCostRub !== null) {
+    const cost = finite(record.providerCostRub, 0, 1_000_000);
+    if (cost === null) return null;
+    providerCostRub = cost;
+  }
+
+  const job: TicketJob = {
+    id,
+    sessionId,
+    userId,
+    templateSlug,
+    templateTitle,
+    mode,
+    status,
+    tokensCharged,
+    watermark: record.watermark,
+    editsUsed,
+    shots,
+    sourceFiles,
+    createdAt,
+    ...(sourceUrls && sourceUrls.length > 0 ? { sourceUrls } : {}),
+    ...(provider ? { provider } : {}),
+    ...(falModel ? { falModel } : {}),
+    ...(providerCostRub !== undefined ? { providerCostRub } : {}),
+    ...(error ? { error } : {}),
+    ...(lockUntil ? { lockUntil } : {}),
+    ...(lockedShotId ? { lockedShotId } : {}),
+    ...(transferConsentAt ? { transferConsentAt } : {}),
+  };
+  return job;
+}
+
+function encode(jobs: TicketJob[], falKey: string, now: number): string {
+  const payload = Buffer.from(JSON.stringify({ v: 1, exp: now + TICKET_TTL_MS, jobs }), "utf8").toString("base64url");
+  return `${payload}.${signPayload(payload, falKey)}`;
+}
+
+export function signJobTicket(jobs: readonly TicketJob[], falKey: string, now = Date.now()): string {
+  const safe: TicketJob[] = [];
+  for (const job of jobs) {
+    const clean = sanitizeJob(job);
+    if (clean) safe.push(clean);
+    if (safe.length >= 8) break;
+  }
+  let kept = safe;
+  let token = encode(kept, falKey, now);
+  while (token.length > MAX_TICKET_CHARS && kept.length > 1) {
+    kept = kept.slice(0, -1);
+    token = encode(kept, falKey, now);
+  }
+  return token;
+}
+
+export function readTicketJobs(token: string, falKey: string, now = Date.now()): TicketJob[] | null {
+  if (!falKey || token.length === 0 || token.length > MAX_TOKEN_CHARS) return null;
+  const dot = token.indexOf(".");
+  if (dot <= 0 || dot !== token.lastIndexOf(".")) return null;
+  const payload = token.slice(0, dot);
+  const signature = token.slice(dot + 1);
+  if (!signaturesMatch(signature, signPayload(payload, falKey))) return null;
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
+  } catch {
+    return null;
+  }
+  const record = asRecord(parsed);
+  if (!record || record.v !== 1 || typeof record.exp !== "number") return null;
+  if (!Number.isFinite(record.exp) || record.exp < now || record.exp > now + MAX_FUTURE_MS) return null;
+  if (!Array.isArray(record.jobs)) return null;
+
+  const jobs: TicketJob[] = [];
+  for (const item of record.jobs.slice(0, 8)) {
+    const job = sanitizeJob(item);
+    if (job) jobs.push(job);
+  }
+  return jobs;
+}
+
+export function upsertJobTicket(existing: string | null, job: TicketJob, falKey: string, now = Date.now()): string {
+  const current = existing ? (readTicketJobs(existing, falKey, now) ?? []) : [];
+  return signJobTicket([job, ...current.filter((item) => item.id !== job.id)], falKey, now);
+}
+
+/** Empty string clears the cookie. Null leaves it unchanged. */
+export function removeJobTicket(existing: string | null, jobId: string, falKey: string, now = Date.now()): string | null {
+  if (!existing) return null;
+  const current = readTicketJobs(existing, falKey, now);
+  if (!current) return null;
+  const next = current.filter((item) => item.id !== jobId);
+  if (next.length === 0) return "";
+  return signJobTicket(next, falKey, now);
+}
+
+function progress(job: TicketJob): number {
+  let score = job.editsUsed * 50;
+  if (job.status === "ready") score += 2;
+  if (job.status === "failed") score += 1;
+  if (job.sourceUrls && job.sourceUrls.length > 0) score += 1;
+  for (const shot of job.shots) {
+    if (shot.resultUrl) score += 8;
+    if (shot.ready) score += 4;
+    score += shot.attempts ?? 0;
+  }
+  return score;
+}
+
+function keepSources(primary: TicketJob, extra: TicketJob): TicketJob {
+  if ((primary.sourceUrls?.length ?? 0) > 0 || !(extra.sourceUrls?.length ?? 0)) return primary;
+  return { ...primary, sourceUrls: extra.sourceUrls };
+}
+
+/** Keep the further-along copy. A queued ticket must not wipe a result already stored here. */
+export function fresherJob(current: TicketJob, incoming: TicketJob): TicketJob {
+  if (progress(incoming) > progress(current)) return keepSources(incoming, current);
+  if ((current.sourceUrls?.length ?? 0) === 0 && (incoming.sourceUrls?.length ?? 0) > 0) {
+    return { ...current, sourceUrls: incoming.sourceUrls };
+  }
+  return current;
+}
+
+function sessionMatches(job: TicketJob, viewer: JobViewer): boolean {
+  return Boolean(viewer.sid && job.sessionId === viewer.sid);
+}
+
+/**
+ * A job that is missing from this process's store can still be read from a signed ticket.
+ * The ticket's session must be the viewer's session. A bad signature yields nothing.
+ */
+export function resolveJob(input: {
+  localJobs: readonly TicketJob[];
+  token: string | null;
+  falKey: string | null;
+  viewer: JobViewer;
+  jobId: string;
+  now?: number;
+}): { job: TicketJob; persist: boolean } | null {
+  const now = input.now ?? Date.now();
+  const local = input.localJobs.find((item) => item.id === input.jobId);
+  const fromTicket =
+    input.token && input.falKey ? (readTicketJobs(input.token, input.falKey, now)?.find((item) => item.id === input.jobId) ?? null) : null;
+  const ticketOk = Boolean(fromTicket && sessionMatches(fromTicket, input.viewer));
+
+  if (local) {
+    const allowed = canAccessJob(local, input.viewer) || (ticketOk && local.sessionId === input.viewer.sid);
+    if (!allowed || !fromTicket || !ticketOk) {
+      if (!allowed) return null;
+      return { job: local, persist: false };
+    }
+    const next = fresherJob(local, fromTicket);
+    return { job: next, persist: next !== local };
+  }
+
+  if (!fromTicket || !ticketOk) return null;
+  return { job: fromTicket, persist: true };
+}

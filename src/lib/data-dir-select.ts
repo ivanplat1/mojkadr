@@ -36,14 +36,40 @@ export function selectWritableDataDir(
   return null;
 }
 
-/** Matches the store write: create the directory, write a private file, then rename it. */
+/**
+ * `MOJKADR_DATA_DIR`, then directories processes on one machine can share,
+ * then per-process temp dirs. A private temp dir is not chosen while a shared one is writable.
+ */
+export function preferSharedDataDirs(input: {
+  envDir?: string | null;
+  sharedDirs: readonly (string | null | undefined)[];
+  privateDirs: readonly (string | null | undefined)[];
+}): string[] {
+  const ordered: string[] = [];
+  const push = (value: string | null | undefined) => {
+    if (!value?.trim()) return;
+    ordered.push(value);
+  };
+  push(input.envDir);
+  for (const dir of input.sharedDirs) push(dir);
+  for (const dir of input.privateDirs) push(dir);
+  return ordered;
+}
+
+/** Matches the store write: create the directory, write a file, then rename it. chmod is optional. */
 export function directoryIsWritable(dir: string): boolean {
   const probe = path.join(dir, `.write-probe-${process.pid}-${Math.random().toString(16).slice(2)}`);
   const renamed = `${probe}.moved`;
   try {
-    fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-    fs.writeFileSync(probe, "1", { mode: 0o600 });
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(probe, "1");
     fs.renameSync(probe, renamed);
+    try {
+      fs.chmodSync(dir, 0o700);
+      fs.chmodSync(renamed, 0o600);
+    } catch {
+      // A failed chmod must not hide a directory that accepted the write.
+    }
     return true;
   } catch {
     return false;
@@ -54,6 +80,22 @@ export function directoryIsWritable(dir: string): boolean {
     } catch {
       // Cleanup must not hide the writability result.
     }
+  }
+}
+
+/** Write a file. A host that rejects chmod can still keep the bytes. */
+export function writePrivateFile(file: string, data: string | Buffer): void {
+  try {
+    fs.writeFileSync(file, data, { mode: 0o600 });
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code !== "EPERM" && code !== "EACCES") throw error;
+    fs.writeFileSync(file, data);
+  }
+  try {
+    fs.chmodSync(file, 0o600);
+  } catch {
+    // A failed chmod must not abort the save.
   }
 }
 

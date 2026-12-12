@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { deleteJobFiles } from "@/lib/job-files";
+import { forgetJob, loadJobForViewer } from "@/lib/load-job";
 import { canAccessJob } from "@/lib/ownership";
 import { assertSameOrigin } from "@/lib/security";
 import { updateStore } from "@/lib/store";
@@ -17,6 +18,10 @@ export async function DELETE(request: Request, context: Context) {
 
   const { id } = await context.params;
   const viewer = await readViewer();
+  const loaded = await loadJobForViewer(id);
+  if (!loaded) {
+    return NextResponse.json({ message: "Результат не найден." }, { status: 404 });
+  }
   const removed = await updateStore((draft) => {
     const job = draft.jobs.find((item) => item.id === id);
     if (!job || !canAccessJob(job, { sid: viewer.sid, userId: viewer.user?.id ?? null })) {
@@ -30,5 +35,6 @@ export async function DELETE(request: Request, context: Context) {
     return NextResponse.json({ message: "Результат не найден." }, { status: 404 });
   }
   deleteJobFiles(id);
+  await forgetJob(id);
   return NextResponse.json({ ok: true });
 }

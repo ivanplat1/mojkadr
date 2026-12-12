@@ -3,7 +3,7 @@ import "server-only";
 import fs from "node:fs";
 import path from "node:path";
 
-import { appDataDir, preparePrivateDir } from "./data-dir";
+import { appDataDir, preparePrivateDir, writePrivateFile } from "./data-dir";
 
 const ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -33,12 +33,11 @@ export function writeSources(jobId: string, files: StoredSource[]): void {
   preparePrivateDir(dir);
   files.forEach((file, index) => {
     const target = path.join(dir, `${index}.${extForMime(file.mime)}`);
-    fs.writeFileSync(target, file.bytes, { mode: 0o600 });
+    writePrivateFile(target, file.bytes);
   });
-  fs.writeFileSync(
+  writePrivateFile(
     path.join(dir, "meta.json"),
     JSON.stringify(files.map((file) => ({ mime: file.mime }))),
-    { mode: 0o600 },
   );
 }
 
@@ -57,8 +56,9 @@ export function readSources(jobId: string): StoredSource[] {
 export function writeShotResult(jobId: string, shotId: string, bytes: Buffer, mime: string): void {
   const dir = path.join(jobDir(jobId), "shots");
   preparePrivateDir(dir);
-  fs.writeFileSync(path.join(dir, `${assertId(shotId)}.${extForMime(mime)}`), bytes, { mode: 0o600 });
-  fs.writeFileSync(path.join(dir, `${assertId(shotId)}.mime`), mime, { mode: 0o600 });
+  const id = assertId(shotId);
+  writePrivateFile(path.join(dir, `${id}.${extForMime(mime)}`), bytes);
+  writePrivateFile(path.join(dir, `${id}.mime`), mime);
 }
 
 export function readShotResult(jobId: string, shotId: string): { bytes: Buffer; mime: string } | null {
