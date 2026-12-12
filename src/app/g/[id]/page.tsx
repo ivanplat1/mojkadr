@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { JobActions } from "@/components/job-actions";
+import { JobProgress } from "@/components/job-progress";
 import { ShotPhotos } from "@/components/shot-photos";
 import { formatWhen } from "@/lib/format";
 import { canAccessJob } from "@/lib/ownership";
@@ -22,6 +23,9 @@ export default async function ResultPage({ params }: Props) {
   if (!job || !canAccessJob(job, { sid: viewer.sid, userId: viewer.user?.id ?? null })) notFound();
 
   const editsLeft = TOKENS.freeEdits - job.editsUsed;
+  const pending = job.status === "queued";
+  const failed = job.status === "failed";
+  const readyShots = job.shots.filter((shot) => job.provider !== "fal" || shot.ready);
 
   return (
     <div className="container" style={{ paddingBottom: 56 }}>
@@ -36,11 +40,15 @@ export default async function ResultPage({ params }: Props) {
         <p className="page-eyebrow">{formatWhen(job.createdAt)}</p>
         <h1 className="page-title">{job.templateTitle}</h1>
         <p className="page-lede">
-          {job.mode === "paid_photoshoot"
-            ? `Фотосессия готова. Списано ${formatTokens(job.tokensCharged)}.`
-            : job.mode === "paid_photo"
-              ? `Кадр готов. Списано ${formatTokens(job.tokensCharged)}.`
-              : "Пробный кадр готов. Вы можете пересобрать вариант или войти, чтобы скачать фото без водяного знака."}
+          {pending
+            ? "Кадр собирается. Страницу можно не закрывать."
+            : failed
+              ? (job.error ?? "Кадр не собрался.")
+              : job.mode === "paid_photoshoot"
+                ? `Фотосессия готова. Списано ${formatTokens(job.tokensCharged)}.`
+                : job.mode === "paid_photo"
+                  ? `Кадр готов. Списано ${formatTokens(job.tokensCharged)}.`
+                  : "Пробный кадр готов. Вы можете пересобрать вариант или войти, чтобы скачать фото без водяного знака."}
         </p>
       </header>
 
@@ -65,13 +73,27 @@ export default async function ResultPage({ params }: Props) {
         </div>
       ) : null}
 
-      <ShotPhotos
-        shots={job.shots.map((shot) => ({
-          src: `/api/jobs/${job.id}/shots/${shot.id}`,
-          title: shot.title,
-          clean: !job.watermark,
-        }))}
-      />
+      {pending ? <JobProgress jobId={job.id} total={job.shots.length} /> : null}
+      {failed ? (
+        <div className="alert alert-error">
+          <p>{job.error ?? "Кадр не собрался."}</p>
+        </div>
+      ) : null}
+      {!failed && job.error ? (
+        <div className="alert alert-warn">
+          <p>{job.error}</p>
+        </div>
+      ) : null}
+
+      {readyShots.length > 0 ? (
+        <ShotPhotos
+          shots={readyShots.map((shot) => ({
+            src: `/api/jobs/${job.id}/shots/${shot.id}`,
+            title: shot.title,
+            clean: !job.watermark,
+          }))}
+        />
+      ) : null}
 
       <JobActions
         jobId={job.id}

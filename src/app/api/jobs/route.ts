@@ -2,6 +2,7 @@ import { randomBytes, randomInt, randomUUID } from "node:crypto";
 
 import { NextResponse } from "next/server";
 
+import { deleteJobFiles, writeSources } from "@/lib/job-files";
 import { MAX_FILE_BYTES, validateUpload, type IncomingFile } from "@/lib/input";
 import { startErrorMessage } from "@/lib/messages";
 import { hashSessionId } from "@/lib/password";
@@ -15,6 +16,7 @@ import {
 } from "@/lib/security";
 import { SESSION_COOKIE, sessionCookieOptions } from "@/lib/session-cookie";
 import { STORE_LIMITS, updateStore, type Session, type Shot } from "@/lib/store";
+import { readProviderConfig } from "@/lib/provider-config";
 import { getTemplate } from "@/lib/templates";
 import { readViewer } from "@/lib/viewer";
 
@@ -22,6 +24,19 @@ export const runtime = "nodejs";
 
 const MAX_REQUEST_BYTES = MAX_FILE_BYTES * 4 + 2 * 1024 * 1024;
 const MAX_FILENAME_LEN = 120;
+
+function isHeic(file: IncomingFile): boolean {
+  const name = file.name.toLowerCase();
+  return file.type === "image/heic" || file.type === "image/heif" || name.endsWith(".heic") || name.endsWith(".heif");
+}
+
+function mimeOf(file: File): string {
+  if (file.type === "image/png" || file.type === "image/webp" || file.type === "image/jpeg") return file.type;
+  const name = file.name.toLowerCase();
+  if (name.endsWith(".png")) return "image/png";
+  if (name.endsWith(".webp")) return "image/webp";
+  return "image/jpeg";
+}
 
 function ensureSession(sessions: Session[], sidHash: string): Session {
   const existing = sessions.find((session) => session.id === sidHash);
@@ -36,9 +51,15 @@ export async function POST(request: Request) {
     return NextResponse.json({ message: "Запрос отклонён политикой безопасности." }, { status: 403 });
   }
 
-  const provider = process.env.IMAGE_PROVIDER ?? "mock";
-  if (provider !== "mock") {
-    return NextResponse.json({ message: `Провайдер «${provider}» не настроен.` }, { status: 501 });
+  const provider = readProviderConfig();
+  if (provider.provider === "invalid") {
+    return NextResponse.json({ message: provider.message }, { status: 501 });
+  }
+  if (provider.provider === "fal" && !provider.hasKey) {
+    return NextResponse.json(
+      { message: "Ключ fal.ai ещё не подключён. Сборка кадра начнётся, когда ключ будет в настройках сервиса." },
+      { status: 503 },
+    );
   }
 
   const viewer = await readViewer();
@@ -74,20 +95,38 @@ export async function POST(request: Request) {
   const requestedMode = String(form.get("mode") ?? "");
   const intent = template.kind === "photoshoot" && requestedMode !== "trial" ? "photoshoot" : "single";
   const consent = form.get("consent") === "on";
-  const files = form
-    .getAll("photos")
-    .filter((item): item is File => item instanceof File && item.size > 0)
-    .map(
-      (file): IncomingFile => ({
-        name: file.name.slice(0, MAX_FILENAME_LEN),
-        type: file.type,
-        size: file.size,
-      }),
-    );
+  const offerAccepted = form.get("offer") === "on";
+  const transferAccepted = form.get("transfer") === "on";
+  const uploads = form.getAll("photos").filter((item): item is File => item instanceof File && item.size > 0);
+  const files = uploads.map(
+    (file): IncomingFile => ({
+      name: file.name.slice(0, MAX_FILENAME_LEN),
+      type: file.type,
+      size: file.size,
+    }),
+  );
 
   const uploadError = validateUpload(files, template.input, consent);
   if (uploadError) {
     return NextResponse.json({ message: uploadError }, { status: 400 });
+  }
+  if (provider.provider === "fal" && template.audience === "family") {
+    return NextResponse.json(
+      { message: "Семейные образы с детьми пока не отправляются в модель. Нужно отдельное согласие родителя." },
+      { status: 400 },
+    );
+  }
+  if (provider.provider === "fal" && !offerAccepted) {
+    return NextResponse.json({ message: "Нужно принять оферту." }, { status: 400 });
+  }
+  if (provider.provider === "fal" && !transferAccepted) {
+    return NextResponse.json({ message: "Нужно согласие на передачу фото за рубеж." }, { status: 400 });
+  }
+  if (provider.provider === "fal" && files.some((file) => isHeic(file))) {
+    return NextResponse.json(
+      { message: "Для сборки моделью пока нужен JPG, PNG или WEBP. HEIC с iPhone сохраните как JPG." },
+      { status: 400 },
+    );
   }
 
   const createdRawSid = viewer.sid ? null : randomBytes(32).toString("hex");
@@ -109,6 +148,23 @@ export async function POST(request: Request) {
   }
 
   const jobId = randomUUID();
+  const useFal = provider.provider === "fal";
+  if (useFal) {
+    try {
+      const stored = await Promise.all(
+        uploads.map(async (file) => ({
+          mime: mimeOf(file),
+          bytes: Buffer.from(await file.arrayBuffer()),
+        })),
+      );
+      writeSources(jobId, stored);
+    } catch (error) {
+      deleteJobFiles(jobId);
+      console.error(error);
+      return NextResponse.json({ message: "Не удалось сохранить исходное фото." }, { status: 500 });
+    }
+  }
+
   const shots: Shot[] = shotsSource.map((shot) => ({
     id: randomUUID(),
     templateShotId: shot.id,
@@ -153,16 +209,19 @@ export async function POST(request: Request) {
         templateSlug: template.slug,
         templateTitle: template.title,
         mode: decision.mode,
-        status: "ready",
+        status: useFal ? "queued" : "ready",
         tokensCharged: decision.tokensToCharge,
         watermark: decision.watermark,
         editsUsed: 0,
         shots,
         sourceFiles: files.map((file) => ({ name: file.name, type: file.type, size: file.size })),
         createdAt: new Date().toISOString(),
+        provider: useFal ? "fal" : "mock",
+        ...(useFal ? { falModel: provider.model, transferConsentAt: new Date().toISOString() } : {}),
       });
     });
   } catch (error) {
+    if (useFal) deleteJobFiles(jobId);
     if (error instanceof Error && error.message === "TRIAL_RACE") {
       return NextResponse.json(
         { message: "Бесплатное фото в этой сессии уже собрано." },

@@ -38,7 +38,7 @@ export default async function GalleryPage() {
             href: `/g/${job.id}`,
             meta: [
               formatWhen(job.createdAt),
-              job.watermark ? "· водяной знак" : "· без знака",
+              job.status === "queued" ? "· собирается" : job.status === "failed" ? "· не собралось" : job.watermark ? "· водяной знак" : "· без знака",
               job.mode === "paid_photoshoot" ? "· 6 фото" : "",
             ].filter(Boolean),
             photos: job.shots.map((shot) => ({

@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { CreateForm } from "@/components/create-form";
 import { ArtCanvas } from "@/components/template-artwork";
 import { TOKENS } from "@/lib/policy";
+import { readProviderConfig } from "@/lib/provider-config";
 import { tokenCost } from "@/lib/pricing";
 import { getTemplateArt } from "@/lib/template-art";
 import { audienceLabel, getTemplate, kindLabel } from "@/lib/templates";
@@ -59,6 +60,11 @@ export default async function CreatePage({ params, searchParams }: Props) {
     }
   }
 
+  const provider = readProviderConfig();
+  const crossBorder = provider.provider === "fal";
+  if (crossBorder && template.audience === "family" && !block) {
+    block = "Семейные образы с детьми пока не отправляются в модель. Для них нужно отдельное согласие родителя.";
+  }
   const showTrial = intent === "trial" || (intent === "photo" && !viewer.user && trialAvailable);
   const loginHref = `/login?next=${encodeURIComponent(intent === "set" ? `/create/${template.slug}?mode=set` : `/create/${template.slug}`)}`;
 
@@ -97,6 +103,7 @@ export default async function CreatePage({ params, searchParams }: Props) {
           {block ? (
             <div className="alert alert-warn">
               <p>{block}</p>
+              {!(crossBorder && template.audience === "family") ? (
               <div className="action-bar" style={{ marginBottom: 0 }}>
                 {!viewer.user ? (
                   <Link className="btn btn-rose" href={loginHref}>
@@ -113,6 +120,7 @@ export default async function CreatePage({ params, searchParams }: Props) {
                   </Link>
                 ) : null}
               </div>
+              ) : null}
             </div>
           ) : (
             <CreateForm
@@ -121,6 +129,7 @@ export default async function CreatePage({ params, searchParams }: Props) {
               min={template.input.min}
               max={template.input.max}
               submitLabel={submitLabel}
+              crossBorder={crossBorder}
             />
           )}
         </div>
@@ -148,7 +157,11 @@ export default async function CreatePage({ params, searchParams }: Props) {
             </li>
             <li>
               <span className="check-icon" aria-hidden="true">3</span>
-              <span>Снимки используются только для создания выбранного образа и доступны только вам.</span>
+              <span>
+                {crossBorder
+                  ? "Снимок уходит в fal.ai в США, чтобы собрать кадр, и не используется для обучения модели МойКадра."
+                  : "Пока включён макет, снимок на модель не отправляется."}
+              </span>
             </li>
           </ul>
         </aside>

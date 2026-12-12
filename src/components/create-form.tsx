@@ -12,6 +12,7 @@ export function CreateForm(props: {
   min: number;
   max: number;
   submitLabel: string;
+  crossBorder?: boolean;
 }) {
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -114,8 +115,30 @@ export function CreateForm(props: {
         <span>
           Подтверждаю, что люди на фото согласны на обработку снимка для создания образа.{" "}
           <a href="/privacy">Как обращаемся с фото</a>
+          {" · "}
+          <a href="/offer">Оферта</a>
         </span>
       </label>
+
+      {props.crossBorder ? (
+        <>
+          <label className="consent-row">
+            <input name="offer" type="checkbox" required />
+            <span>
+              Принимаю <a href="/offer">оферту</a> и{" "}
+              <a href="/legal/consent">согласие на обработку персональных данных</a>.
+            </span>
+          </label>
+          <label className="consent-row">
+            <input name="transfer" type="checkbox" required />
+            <span>
+              Соглашаюсь на трансграничную передачу фото в США: fal.ai (Features &amp; Labels, Inc.) и Google LLC,
+              только чтобы собрать выбранный кадр.{" "}
+              <a href="/legal/cross-border">Текст согласия</a>
+            </span>
+          </label>
+        </>
+      ) : null}
 
       {error ? (
         <div className="alert alert-error">

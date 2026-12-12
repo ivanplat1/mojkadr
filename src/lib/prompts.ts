@@ -1,0 +1,17 @@
+import type { Template, TemplateShot } from "./templates";
+
+/** Scene text stays in the catalog's own words. The identity lock is fixed. */
+export function shotPrompt(template: Template, shot: TemplateShot): string {
+  const identity =
+    template.audience === "couple"
+      ? "Сохрани лица обоих людей с исходных фото, их возраст и узнаваемость. Не подменяй их другими людьми."
+      : "Сохрани лицо, возраст и узнаваемость человека с исходного фото. Не подменяй его другим человеком.";
+
+  return [
+    "Собери один фотореалистичный кадр по загруженному фото.",
+    identity,
+    "Не добавляй текст, логотипы, водяные знаки и лишних людей.",
+    `Образ: ${template.title}. ${template.summary}`,
+    `Кадр: ${shot.title}. ${shot.note}`,
+  ].join(" ");
+}

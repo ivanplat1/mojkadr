@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { deleteJobFiles } from "@/lib/job-files";
 import { canAccessJob } from "@/lib/ownership";
 import { assertSameOrigin } from "@/lib/security";
 import { updateStore } from "@/lib/store";
@@ -28,5 +29,6 @@ export async function DELETE(request: Request, context: Context) {
   if (!removed) {
     return NextResponse.json({ message: "Результат не найден." }, { status: 404 });
   }
+  deleteJobFiles(id);
   return NextResponse.json({ ok: true });
 }

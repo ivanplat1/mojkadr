@@ -1,0 +1,37 @@
+import { NextResponse } from "next/server";
+
+import { advanceJob } from "@/lib/generate-job";
+import { canAccessJob } from "@/lib/ownership";
+import { assertSameOrigin, checkRateLimit, clientKey } from "@/lib/security";
+import { readStore } from "@/lib/store";
+import { readViewer } from "@/lib/viewer";
+
+export const runtime = "nodejs";
+export const maxDuration = 120;
+
+type Context = { params: Promise<{ id: string }> };
+
+export async function POST(request: Request, context: Context) {
+  if (!assertSameOrigin(request)) {
+    return NextResponse.json({ message: "Запрос отклонён политикой безопасности." }, { status: 403 });
+  }
+
+  const { id } = await context.params;
+  const viewer = await readViewer();
+  const rateKey = viewer.user ? `user:${viewer.user.id}` : clientKey(request, viewer.sid);
+  if (!checkRateLimit("generate", rateKey, 40, 10 * 60 * 1000, 200)) {
+    return NextResponse.json({ message: "Превышен лимит запросов. Попробуйте чуть позже." }, { status: 429 });
+  }
+
+  const job = readStore().jobs.find((item) => item.id === id);
+  if (!job || !canAccessJob(job, { sid: viewer.sid, userId: viewer.user?.id ?? null })) {
+    return NextResponse.json({ message: "Результат не найден." }, { status: 404 });
+  }
+  if (job.provider !== "fal") {
+    return NextResponse.json({ status: "ready", done: job.shots.length, total: job.shots.length });
+  }
+
+  const result = await advanceJob(id);
+  if (!result) return NextResponse.json({ message: "Результат не найден." }, { status: 404 });
+  return NextResponse.json(result);
+}

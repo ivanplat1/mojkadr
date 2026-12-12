@@ -2491,6 +2491,20 @@ input {
   margin-bottom: 0;
 }
 
+.prose-card a {
+  color: var(--rose-600);
+}
+
+.prose-card ul {
+  margin: 0 0 12px;
+  padding-left: 1.2rem;
+  color: var(--muted);
+}
+
+.prose-card li + li {
+  margin-top: 6px;
+}
+
 .muted {
   color: var(--muted);
 }

@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 
+import { readShotResult } from "@/lib/job-files";
+import { buildMarkedSvg, pendingShotSvg } from "@/lib/marked-image";
 import { canAccessJob } from "@/lib/ownership";
 import { buildPreviewSvg } from "@/lib/preview";
 import { checkRateLimit, clientKey } from "@/lib/security";
@@ -39,6 +41,40 @@ export async function GET(request: Request, context: Context) {
       { message: "Без водяного знака этот кадр откроется после входа." },
       { status: 403 },
     );
+  }
+
+  if (job.provider === "fal") {
+    const result = readShotResult(job.id, shot.id);
+    if (!result) {
+      const pending = pendingShotSvg(shot.title);
+      return new NextResponse(pending, {
+        headers: {
+          "Content-Type": "image/svg+xml; charset=utf-8",
+          "Cache-Control": "no-store",
+          "X-Content-Type-Options": "nosniff",
+        },
+      });
+    }
+    if (!wantClean && job.watermark) {
+      const sparse = job.mode === "trial_photo" && job.editsUsed === 0;
+      const svg = buildMarkedSvg(result.bytes, result.mime, sparse);
+      return new NextResponse(svg, {
+        headers: {
+          "Content-Type": "image/svg+xml; charset=utf-8",
+          "Cache-Control": "private, no-store",
+          "X-Content-Type-Options": "nosniff",
+        },
+      });
+    }
+    const filename = `${safeSlugPart(job.templateSlug)}-${safeSlugPart(shot.templateShotId)}.jpg`;
+    return new NextResponse(new Uint8Array(result.bytes), {
+      headers: {
+        "Content-Type": result.mime.startsWith("image/") ? result.mime : "image/jpeg",
+        "Cache-Control": "private, no-store",
+        "X-Content-Type-Options": "nosniff",
+        "Content-Disposition": wantClean ? `attachment; filename="${filename}"` : "inline",
+      },
+    });
   }
 
   const svg = buildPreviewSvg({

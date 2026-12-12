@@ -1,0 +1,171 @@
+import "server-only";
+
+import { FalRequestError, generateFalShot } from "./fal";
+import { deleteShotResult, readShotResult, readSources, writeShotResult } from "./job-files";
+import { shotPrompt } from "./prompts";
+import { rubFromUsd, usdRubRate, type FalModelId } from "./provider-config";
+import { updateStore, type Job } from "./store";
+import { getTemplate } from "./templates";
+
+const MAX_ATTEMPTS = 2;
+const LOCK_MS = 150_000;
+
+export type AdvanceResult = {
+  status: Job["status"];
+  done: number;
+  total: number;
+  message?: string;
+};
+
+function countReady(job: Job): number {
+  return job.shots.filter((shot) => shot.ready).length;
+}
+
+export async function advanceJob(jobId: string): Promise<AdvanceResult | null> {
+  const claimed = await updateStore((draft) => {
+    const job = draft.jobs.find((item) => item.id === jobId);
+    if (!job || job.provider !== "fal") return null;
+    const total = job.shots.length;
+    if (job.status === "ready" || job.status === "failed") {
+      return { kind: "done" as const, status: job.status, done: countReady(job), total, message: job.error };
+    }
+    if (job.lockUntil && Date.parse(job.lockUntil) > Date.now()) {
+      return { kind: "busy" as const, status: job.status, done: countReady(job), total };
+    }
+
+    for (const shot of job.shots) {
+      if (!shot.ready && readShotResult(job.id, shot.id)) shot.ready = true;
+    }
+
+    const shot = job.shots.find((item) => !item.ready && (item.attempts ?? 0) < MAX_ATTEMPTS);
+    if (!shot) {
+      finishJob(draft, job);
+      return { kind: "done" as const, status: job.status, done: countReady(job), total, message: job.error };
+    }
+
+    shot.attempts = (shot.attempts ?? 0) + 1;
+    job.lockUntil = new Date(Date.now() + LOCK_MS).toISOString();
+    job.lockedShotId = shot.id;
+    return {
+      kind: "run" as const,
+      shotId: shot.id,
+      templateShotId: shot.templateShotId,
+      seed: shot.seed,
+      model: job.falModel,
+      status: job.status,
+      done: countReady(job),
+      total,
+    };
+  });
+
+  if (!claimed) return null;
+  if (claimed.kind !== "run") {
+    return { status: claimed.status, done: claimed.done, total: claimed.total, message: claimed.message };
+  }
+
+  const model = claimed.model;
+  if (model !== "nano-banana" && model !== "nano-banana-2") {
+    await failShot(jobId, claimed.shotId, "Модель для этого кадра не включена.");
+    return advanceSnapshot(jobId);
+  }
+
+  try {
+    const job = (await snapshotJob(jobId)) ?? null;
+    const template = job ? getTemplate(job.templateSlug) : undefined;
+    const shot = template?.shots.find((item) => item.id === claimed.templateShotId);
+    const sources = readSources(jobId);
+    if (!template || !shot || sources.length === 0) {
+      throw new FalRequestError("Исходное фото уже удалено. Соберите кадр заново.");
+    }
+    const generated = await generateFalShot({
+      model,
+      prompt: shotPrompt(template, shot),
+      seed: claimed.seed,
+      sources,
+    });
+    writeShotResult(jobId, claimed.shotId, generated.bytes, generated.mime.startsWith("image/") ? generated.mime : "image/jpeg");
+    const costRub = rubFromUsd(generated.usd, usdRubRate());
+    await updateStore((draft) => {
+      const current = draft.jobs.find((item) => item.id === jobId);
+      const currentShot = current?.shots.find((item) => item.id === claimed.shotId);
+      if (!current || !currentShot) return;
+      currentShot.ready = true;
+      currentShot.error = undefined;
+      currentShot.costRub = costRub;
+      current.providerCostRub = Math.round(((current.providerCostRub ?? 0) + costRub) * 100) / 100;
+      if (current.lockedShotId === claimed.shotId) {
+        current.lockUntil = undefined;
+        current.lockedShotId = undefined;
+      }
+      if (current.shots.every((item) => item.ready)) finishJob(draft, current);
+    });
+  } catch (error) {
+    const message = error instanceof FalRequestError ? error.message : "Не получилось собрать кадр.";
+    await failShot(jobId, claimed.shotId, message);
+  }
+
+  return advanceSnapshot(jobId);
+}
+
+async function snapshotJob(jobId: string): Promise<Job | undefined> {
+  return updateStore((draft) => draft.jobs.find((item) => item.id === jobId));
+}
+
+async function advanceSnapshot(jobId: string): Promise<AdvanceResult | null> {
+  return updateStore((draft) => {
+    const job = draft.jobs.find((item) => item.id === jobId);
+    if (!job) return null;
+    if (job.shots.every((shot) => shot.ready || (shot.attempts ?? 0) >= MAX_ATTEMPTS) && job.status === "queued") {
+      finishJob(draft, job);
+    }
+    return { status: job.status, done: countReady(job), total: job.shots.length, message: job.error };
+  });
+}
+
+async function failShot(jobId: string, shotId: string, message: string): Promise<void> {
+  deleteShotResult(jobId, shotId);
+  await updateStore((draft) => {
+    const job = draft.jobs.find((item) => item.id === jobId);
+    const shot = job?.shots.find((item) => item.id === shotId);
+    if (!job || !shot) return;
+    shot.error = message;
+    if (job.lockedShotId === shotId) {
+      job.lockUntil = undefined;
+      job.lockedShotId = undefined;
+    }
+    const exhausted = job.shots.every((item) => item.ready || (item.attempts ?? 0) >= MAX_ATTEMPTS);
+    if (exhausted) finishJob(draft, job);
+  });
+}
+
+function finishJob(draft: { users: { id: string; tokens: number }[] }, job: Job): void {
+  const anyReady = job.shots.some((shot) => shot.ready);
+  if (!anyReady) {
+    const charged = job.tokensCharged;
+    if (charged > 0 && job.userId) {
+      const user = draft.users.find((item) => item.id === job.userId);
+      if (user) user.tokens += charged;
+      job.tokensCharged = 0;
+    }
+    job.status = "failed";
+    job.error = job.shots.find((shot) => shot.error)?.error ?? "Кадр не собрался.";
+    if (charged > 0) {
+      job.error = `${job.error} Списанные токены вернулись на баланс.`;
+    }
+    job.lockUntil = undefined;
+    job.lockedShotId = undefined;
+    return;
+  }
+
+  job.status = "ready";
+  if (job.shots.some((shot) => !shot.ready)) {
+    job.error = "Часть кадров не собралась. Готовые можно скачать, остальные в этот набор не вошли.";
+  }
+  job.lockUntil = undefined;
+  job.lockedShotId = undefined;
+}
+
+export function falModelOrNull(value: string | undefined): FalModelId | null {
+  if (value === "nano-banana" || value === "nano-banana-2") return value;
+  return null;
+}

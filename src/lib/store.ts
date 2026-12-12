@@ -4,7 +4,9 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { appDataDir } from "./data-dir";
+import { deleteJobFiles } from "./job-files";
 import type { JobMode } from "./policy";
+import type { FalModelId } from "./provider-config";
 
 export const STORE_LIMITS = {
   maxUsers: 1_000,
@@ -39,6 +41,10 @@ export type Shot = {
   templateShotId: string;
   title: string;
   seed: number;
+  ready?: boolean;
+  attempts?: number;
+  error?: string;
+  costRub?: number;
 };
 
 export type Job = {
@@ -48,13 +54,20 @@ export type Job = {
   templateSlug: string;
   templateTitle: string;
   mode: JobMode;
-  status: "ready";
+  status: "ready" | "queued" | "failed";
   tokensCharged: number;
   watermark: boolean;
   editsUsed: number;
   shots: Shot[];
   sourceFiles: StoredFile[];
   createdAt: string;
+  provider?: "mock" | "fal";
+  falModel?: FalModelId;
+  providerCostRub?: number;
+  error?: string;
+  lockUntil?: string;
+  lockedShotId?: string;
+  transferConsentAt?: string;
 };
 
 export type StoreData = {
@@ -92,6 +105,7 @@ export function readStore(): StoreData {
 }
 
 function pruneStore(draft: StoreData) {
+  const before = new Set(draft.jobs.map((job) => job.id));
   const cutoffIso = new Date(Date.now() - STORE_LIMITS.guestJobTtlMs).toISOString();
 
   // Drop expired guest jobs first so anonymous traffic cannot exhaust storage.
@@ -146,6 +160,10 @@ function pruneStore(draft: StoreData) {
       draft.users = keepUsers;
       draft.sessions = draft.sessions.filter((s) => s.userId === null || keepIds.has(s.userId));
     }
+  }
+
+  for (const id of before) {
+    if (!draft.jobs.some((job) => job.id === id)) deleteJobFiles(id);
   }
 }
 

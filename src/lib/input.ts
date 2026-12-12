@@ -56,6 +56,8 @@ const ALLOWED_NEXT_PREFIXES = [
   "/create/",
   "/g/",
   "/privacy",
+  "/offer",
+  "/legal",
 ];
 
 export function safeNextPath(value: string | null | undefined): string {

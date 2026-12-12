@@ -67,6 +67,15 @@ export function SiteFooter() {
             <h3>Информация</h3>
             <ul className="footer-links">
               <li>
+                <Link href="/offer">Оферта</Link>
+              </li>
+              <li>
+                <Link href="/legal/consent">Согласие на обработку</Link>
+              </li>
+              <li>
+                <Link href="/legal/cross-border">Передача фото за рубеж</Link>
+              </li>
+              <li>
                 <Link href="/privacy">Как обращаемся с фото</Link>
               </li>
               <li>
