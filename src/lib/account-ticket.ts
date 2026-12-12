@@ -5,20 +5,21 @@ export const ACCOUNT_COOKIE = "mj_acct";
 export type AccountUser = {
   id: string;
   email: string;
-  passwordHash: string;
   tokens: number;
   createdAt: string;
   stubPacks?: string[];
   emailVerifiedAt?: string;
   welcomeGranted?: boolean;
   accountRev?: number;
+  /** Keyed MAC of the password. The password hash itself never goes in this cookie. */
+  loginProof?: string;
 };
 
 const TTL_MS = 365 * 24 * 60 * 60 * 1000;
 const MAX_TOKEN_CHARS = 4096;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SID_RE = /^[0-9a-f]{64}$/i;
-const HASH_RE = /^scrypt:[0-9a-f]{32}:[0-9a-f]{128}$/i;
+const PROOF_RE = /^[A-Za-z0-9_-]{43}$/;
 
 export type AccountTicket = {
   sidHash: string;
@@ -38,6 +39,33 @@ export function accountCookieOptions() {
 
 function ticketKey(secret: string): Buffer {
   return createHash("sha256").update(`mojkadr-account:${secret}`).digest();
+}
+
+function loginProofKey(secret: string): Buffer {
+  return createHash("sha256").update(`mojkadr-login-proof:${secret}`).digest();
+}
+
+/** A MAC the server can check. It is not a password hash and cannot be cracked from the cookie alone. */
+export function makeLoginProof(userId: string, password: string, secret: string): string | null {
+  if (!secret || !UUID_RE.test(userId) || password.length < 8 || password.length > 128) return null;
+  return createHmac("sha256", loginProofKey(secret)).update(`${userId}\0${password}`).digest("base64url");
+}
+
+export function loginProofMatches(userId: string, password: string, proof: string, secret: string): boolean {
+  const expected = makeLoginProof(userId, password, secret);
+  if (!expected || !PROOF_RE.test(proof)) return false;
+  return signaturesMatch(proof, expected);
+}
+
+export function cookieCarriesPasswordHash(token: string): boolean {
+  const dot = token.indexOf(".");
+  if (dot <= 0) return false;
+  try {
+    const json = Buffer.from(token.slice(0, dot), "base64url").toString("utf8");
+    return json.includes("\"passwordHash\"") || json.includes("\"scrypt:");
+  } catch {
+    return false;
+  }
 }
 
 function sign(payload: string, secret: string): string {
@@ -61,7 +89,6 @@ function userOf(value: unknown): AccountUser | null {
   if (!record) return null;
   if (typeof record.id !== "string" || !UUID_RE.test(record.id)) return null;
   if (typeof record.email !== "string" || !record.email.includes("@") || record.email.length > 254) return null;
-  if (typeof record.passwordHash !== "string" || !HASH_RE.test(record.passwordHash)) return null;
   if (typeof record.tokens !== "number" || !Number.isInteger(record.tokens) || record.tokens < 0 || record.tokens > 1_000_000) {
     return null;
   }
@@ -69,10 +96,13 @@ function userOf(value: unknown): AccountUser | null {
   const user: AccountUser = {
     id: record.id,
     email: record.email,
-    passwordHash: record.passwordHash,
     tokens: record.tokens,
     createdAt: record.createdAt,
   };
+  if (record.loginProof !== undefined && record.loginProof !== null) {
+    if (typeof record.loginProof !== "string" || !PROOF_RE.test(record.loginProof)) return null;
+    user.loginProof = record.loginProof;
+  }
   if (record.emailVerifiedAt !== undefined && record.emailVerifiedAt !== null) {
     if (typeof record.emailVerifiedAt !== "string" || record.emailVerifiedAt.length > 40) return null;
     user.emailVerifiedAt = record.emailVerifiedAt;

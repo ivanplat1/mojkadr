@@ -16,7 +16,7 @@ import {
   hashSessionId,
   verifyPassword,
 } from "@/lib/password";
-import { readAccountTicket, rememberAccount } from "@/lib/account-session";
+import { checkLoginProof, issueLoginProof, readAccountTicket, rememberAccount } from "@/lib/account-session";
 import { attachSessionJobs } from "@/lib/policy";
 import {
   PayloadTooLargeError,
@@ -103,10 +103,19 @@ export async function POST(request: Request) {
         !existingUser &&
         carried &&
         carried.user.email.toLowerCase() === email &&
-        verifyPassword(password, carried.user.passwordHash)
+        checkLoginProof(carried.user.id, password, carried.user.loginProof)
       ) {
-        draft.users.push(carried.user);
-        existingUser = carried.user;
+        const restored: User = { ...carried.user, passwordHash: hashPassword(password) };
+        draft.users.push(restored);
+        existingUser = restored;
+      } else if (
+        existingUser &&
+        !verifyPassword(password, existingUser.passwordHash) &&
+        carried &&
+        carried.user.id === existingUser.id &&
+        checkLoginProof(existingUser.id, password, carried.user.loginProof ?? existingUser.loginProof)
+      ) {
+        existingUser.passwordHash = hashPassword(password);
       }
       let user: User | undefined = existingUser;
       let created = false;
@@ -151,6 +160,9 @@ export async function POST(request: Request) {
       if (!user) {
         return { ok: false as const, status: 401 as const, message: AUTH_FAILED_MESSAGE };
       }
+
+      const proof = issueLoginProof(user.id, password);
+      if (proof) user.loginProof = proof;
 
       if (previousSidHash) {
         const previousSession = draft.sessions.find((item) => item.id === previousSidHash) ?? null;

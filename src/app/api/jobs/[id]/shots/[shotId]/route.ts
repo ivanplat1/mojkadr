@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { readShotResult } from "@/lib/job-files";
 import { loadJobForViewer } from "@/lib/load-job";
 import { buildMarkedSvg, pendingShotSvg } from "@/lib/marked-image";
+import { canAccessJob } from "@/lib/ownership";
 import { buildPreviewSvg } from "@/lib/preview";
 import { fetchAllowedFalImage } from "@/lib/remote-image";
 import { checkRateLimit, clientKey } from "@/lib/security";
@@ -26,7 +27,14 @@ export async function GET(request: Request, context: Context) {
   }
 
   const job = await loadJobForViewer(id);
-  if (!job) {
+  const viewerAccess = { sid: viewer.sid, userId: viewer.user?.id ?? null };
+  if (!job || !canAccessJob(job, viewerAccess)) {
+    return NextResponse.json({ message: "Результат не найден." }, { status: 404 });
+  }
+  if (job.userId !== null && viewerAccess.userId !== job.userId) {
+    return NextResponse.json({ message: "Результат не найден." }, { status: 404 });
+  }
+  if (job.userId === null && (!viewerAccess.sid || job.sessionId !== viewerAccess.sid)) {
     return NextResponse.json({ message: "Результат не найден." }, { status: 404 });
   }
 

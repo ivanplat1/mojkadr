@@ -30,6 +30,8 @@ export type User = {
   welcomeGranted?: boolean;
   /** Метка переноса аккаунта между копиями сервера. Больше — новее. */
   accountRev?: number;
+  /** MAC пароля для входа на другой копии. Сам хеш пароля здесь не дублируется в браузер. */
+  loginProof?: string;
 };
 
 export type PendingSignup = {

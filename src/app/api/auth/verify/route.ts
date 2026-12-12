@@ -3,7 +3,7 @@ import { randomBytes, randomInt, randomUUID } from "node:crypto";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 
-import { rememberAccount } from "@/lib/account-session";
+import { issueLoginProof, rememberAccount } from "@/lib/account-session";
 import { normalizeEmail, safeNextPath, validEmail, validPassword } from "@/lib/input";
 import { hashSessionId, verifyPassword } from "@/lib/password";
 import { attachSessionJobs } from "@/lib/policy";
@@ -119,14 +119,17 @@ export async function POST(request: Request) {
     }
 
     const grant = welcomeGrant(draft.users.filter((item) => item.welcomeGranted).length);
+    const userId = randomUUID();
+    const proof = issueLoginProof(userId, password);
     const user = {
-      id: randomUUID(),
+      id: userId,
       email,
       passwordHash: pending.passwordHash,
       tokens: grant,
       createdAt: new Date().toISOString(),
       emailVerifiedAt: new Date().toISOString(),
       ...(grant > 0 ? { welcomeGranted: true } : {}),
+      ...(proof ? { loginProof: proof } : {}),
     };
     draft.users.push(user);
     draft.pendingSignups = (draft.pendingSignups ?? []).filter((item) => item.email !== email);

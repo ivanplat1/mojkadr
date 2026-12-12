@@ -5,6 +5,8 @@ import { cookies } from "next/headers";
 import {
   ACCOUNT_COOKIE,
   accountCookieOptions,
+  makeLoginProof,
+  loginProofMatches,
   openAccountTicket,
   restoredAccount,
   sealAccountTicket,
@@ -27,6 +29,18 @@ export async function readAccountTicket(): Promise<AccountTicket | null> {
   return openAccountTicket(token, key);
 }
 
+export function issueLoginProof(userId: string, password: string): string | null {
+  const key = falKey();
+  if (!key) return null;
+  return makeLoginProof(userId, password, key);
+}
+
+export function checkLoginProof(userId: string, password: string, proof: string | undefined): boolean {
+  const key = falKey();
+  if (!key || !proof) return false;
+  return loginProofMatches(userId, password, proof, key);
+}
+
 /** Keep the signed account with this browser so the next server copy still sees the login. */
 export async function rememberAccount(userId: string, sidHash: string): Promise<void> {
   const key = falKey();
@@ -35,7 +49,7 @@ export async function rememberAccount(userId: string, sidHash: string): Promise<
   let stamped: AccountUser | null = null;
   await updateStore((draft) => {
     const user = draft.users.find((item) => item.id === userId);
-    if (!user?.passwordHash) return;
+    if (!user) return;
     user.accountRev = rev;
     const session = draft.sessions.find((item) => item.id === sidHash);
     if (!session) {
@@ -46,12 +60,12 @@ export async function rememberAccount(userId: string, sidHash: string): Promise<
     stamped = {
       id: user.id,
       email: user.email,
-      passwordHash: user.passwordHash,
       tokens: user.tokens,
       createdAt: user.createdAt,
       ...(user.stubPacks ? { stubPacks: user.stubPacks } : {}),
       ...(user.emailVerifiedAt ? { emailVerifiedAt: user.emailVerifiedAt } : {}),
       ...(user.welcomeGranted ? { welcomeGranted: true } : {}),
+      ...(user.loginProof ? { loginProof: user.loginProof } : {}),
       accountRev: rev,
     };
   });
@@ -77,8 +91,12 @@ export async function adoptAccount(sidHash: string, local: User | null): Promise
     await updateStore((draft) => {
       const incoming = { ...ticket.user };
       const index = draft.users.findIndex((item) => item.id === incoming.id);
-      if (index === -1) draft.users.push(incoming);
-      else draft.users[index] = { ...draft.users[index], ...incoming, passwordHash: incoming.passwordHash };
+      if (index === -1) {
+        draft.users.push(incoming);
+      } else {
+        const current = draft.users[index];
+        draft.users[index] = { ...current, ...incoming, passwordHash: current.passwordHash };
+      }
       const session = draft.sessions.find((item) => item.id === sidHash);
       if (!session) {
         draft.sessions.push({ id: sidHash, userId: incoming.id, createdAt: new Date().toISOString() });
