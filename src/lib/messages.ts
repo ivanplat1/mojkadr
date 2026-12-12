@@ -1,5 +1,22 @@
-import type { StartDecision } from "./policy";
+import type { JobMode, StartDecision } from "./policy";
 import { formatTokens } from "./words";
+
+export function resultLede(input: {
+  status: "ready" | "queued" | "failed";
+  error?: string;
+  mode: JobMode;
+  tokensCharged: number;
+  loggedIn: boolean;
+  watermark: boolean;
+}): string {
+  if (input.status === "queued") return "Кадр собирается. Страницу можно не закрывать.";
+  if (input.status === "failed") return input.error ?? "Кадр не собрался.";
+  if (input.mode === "paid_photoshoot") return `Фотосессия готова. Списано ${formatTokens(input.tokensCharged)}.`;
+  if (input.mode === "paid_photo") return `Кадр готов. Списано ${formatTokens(input.tokensCharged)}.`;
+  if (input.loggedIn && !input.watermark) return "Пробный кадр готов. Водяной знак снят, фото можно скачать.";
+  if (input.loggedIn) return "Пробный кадр готов.";
+  return "Пробный кадр готов. Вы можете пересобрать вариант или войти, чтобы скачать фото без водяного знака.";
+}
 
 export function startErrorMessage(decision: Extract<StartDecision, { ok: false }>): string {
   switch (decision.reason) {

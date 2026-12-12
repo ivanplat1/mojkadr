@@ -8,6 +8,7 @@ import { ShotPhotos } from "@/components/shot-photos";
 import { formatWhen } from "@/lib/format";
 import { readShotResult } from "@/lib/job-files";
 import { loadJobForViewer } from "@/lib/load-job";
+import { resultLede } from "@/lib/messages";
 import { TOKENS } from "@/lib/policy";
 import { readViewer } from "@/lib/viewer";
 import { formatTokens } from "@/lib/words";
@@ -49,15 +50,14 @@ export default async function ResultPage({ params }: Props) {
         <p className="page-eyebrow">{formatWhen(job.createdAt)}</p>
         <h1 className="page-title">{job.templateTitle}</h1>
         <p className="page-lede">
-          {pending
-            ? "Кадр собирается. Страницу можно не закрывать."
-            : failed
-              ? (job.error ?? "Кадр не собрался.")
-              : job.mode === "paid_photoshoot"
-                ? `Фотосессия готова. Списано ${formatTokens(job.tokensCharged)}.`
-                : job.mode === "paid_photo"
-                  ? `Кадр готов. Списано ${formatTokens(job.tokensCharged)}.`
-                  : "Пробный кадр готов. Вы можете пересобрать вариант или войти, чтобы скачать фото без водяного знака."}
+          {resultLede({
+            status: job.status,
+            error: job.error,
+            mode: job.mode,
+            tokensCharged: job.tokensCharged,
+            loggedIn: Boolean(viewer.user),
+            watermark: job.watermark,
+          })}
         </p>
       </header>
 
