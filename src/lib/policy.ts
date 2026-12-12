@@ -1,9 +1,9 @@
 /**
- * Temporary test switch. Must be turned OFF before a real launch.
- * While true, a repeat free/trial photo is not refused for the same session,
- * cookie, connection, or account, and the site-wide guest trial budget is not enforced.
+ * Stays off on the live site. A guest gets one trial photo, and the site-wide
+ * guest budget still applies. Turning this on lets every visitor run paid
+ * generations without a limit.
  */
-export const TRIAL_REUSE_CHECK_DISABLED: boolean = true;
+export const TRIAL_REUSE_CHECK_DISABLED: boolean = false;
 
 export const TOKENS = {
   photo: 10,
