@@ -5,12 +5,13 @@ import { NextResponse } from "next/server";
 import { advanceJob } from "@/lib/generate-job";
 import { readSources } from "@/lib/job-files";
 import { loadJobForViewer, rememberJob } from "@/lib/load-job";
-import { editErrorMessage } from "@/lib/messages";
+import { editErrorMessage, familyModelHold } from "@/lib/messages";
 import { canAccessJob } from "@/lib/ownership";
 import { decideEdit } from "@/lib/policy";
 import { allowedResultUrl } from "@/lib/provider-config";
 import { assertSameOrigin, checkRateLimit, clientKey } from "@/lib/security";
 import { readStore, updateStore, type Job } from "@/lib/store";
+import { getTemplate } from "@/lib/templates";
 import { readViewer } from "@/lib/viewer";
 
 export const runtime = "nodejs";
@@ -41,6 +42,10 @@ export async function POST(request: Request, context: Context) {
       const job = draft.jobs.find((item) => item.id === id);
       if (!job || !canAccessJob(job, { sid: viewer.sid, userId: viewer.user?.id ?? null })) {
         return { status: 404 as const, message: "Результат не найден.", job: null as Job | null };
+      }
+      const familyHold = job.provider === "fal" ? familyModelHold(getTemplate(job.templateSlug)?.audience ?? "self") : null;
+      if (familyHold) {
+        return { status: 400 as const, message: familyHold, job: null as Job | null };
       }
       const decision = decideEdit(job);
       if (!decision.ok) {

@@ -7,7 +7,7 @@ import { rememberAccount } from "@/lib/account-session";
 import { deleteJobFiles, writeSources } from "@/lib/job-files";
 import { MAX_FILE_BYTES, validateUpload, type IncomingFile } from "@/lib/input";
 import { rememberJob } from "@/lib/load-job";
-import { startErrorMessage } from "@/lib/messages";
+import { familyModelHold, startErrorMessage } from "@/lib/messages";
 import { hashSessionId } from "@/lib/password";
 import { TRIAL_REUSE_CHECK_DISABLED, decideStart } from "@/lib/policy";
 import { trialAttemptSpent, trialBlock, trialClientId } from "@/lib/spend-guards";
@@ -115,11 +115,9 @@ export async function POST(request: Request) {
   if (uploadError) {
     return NextResponse.json({ message: uploadError }, { status: 400 });
   }
-  if (provider.provider === "fal" && template.audience === "family") {
-    return NextResponse.json(
-      { message: "Семейные образы с детьми пока не отправляются в модель. Нужно отдельное согласие родителя." },
-      { status: 400 },
-    );
+  const familyHold = provider.provider === "fal" ? familyModelHold(template.audience) : null;
+  if (familyHold) {
+    return NextResponse.json({ message: familyHold }, { status: 400 });
   }
   if (provider.provider === "fal" && !offerAccepted) {
     return NextResponse.json({ message: "Нужно принять оферту." }, { status: 400 });

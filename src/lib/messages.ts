@@ -29,6 +29,12 @@ export function startErrorMessage(decision: Extract<StartDecision, { ok: false }
   }
 }
 
+/** Family looks can include a child. They stay off the live model until a parent consent exists. */
+export function familyModelHold(audience: "self" | "couple" | "family"): string | null {
+  if (audience !== "family") return null;
+  return "Семейные образы с детьми пока не отправляются в модель. Для них нужно отдельное согласие родителя.";
+}
+
 export function editErrorMessage(reason: "edit_closed" | "edit_limit"): string {
   if (reason === "edit_limit") {
     return "Два бесплатных варианта уже использованы. После входа новый кадр стоит 10 токенов.";

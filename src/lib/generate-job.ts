@@ -2,6 +2,7 @@ import "server-only";
 
 import { FalRequestError, checkFalShot, submitFalShot } from "./fal";
 import { deleteShotResult, readShotResult, readSources, writeShotResult, writeSources } from "./job-files";
+import { familyModelHold } from "./messages";
 import { shotPrompt } from "./prompts";
 import { allowedResultUrl, rubFromUsd, usdRubRate, type FalModelId } from "./provider-config";
 import { fetchAllowedFalImage } from "./remote-image";
@@ -82,9 +83,15 @@ export async function advanceJob(jobId: string): Promise<AdvanceResult | null> {
   }
 
   try {
+    const job = (await snapshotJob(jobId)) ?? null;
+    const template = job ? getTemplate(job.templateSlug) : undefined;
+    const familyHold = template ? familyModelHold(template.audience) : null;
+    if (familyHold) {
+      await failShot(jobId, claimed.shotId, familyHold);
+      return advanceSnapshot(jobId);
+    }
+
     if (claimed.kind === "submit") {
-      const job = (await snapshotJob(jobId)) ?? null;
-      const template = job ? getTemplate(job.templateSlug) : undefined;
       const shot = template?.shots.find((item) => item.id === claimed.templateShotId);
       const sources = job ? await sourcesForJob(job) : [];
       if (!template || !shot || sources.length === 0) {
