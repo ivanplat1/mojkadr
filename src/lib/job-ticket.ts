@@ -400,6 +400,39 @@ function keepSources(primary: TicketJob, extra: TicketJob): TicketJob {
   return { ...primary, sourceUrls: extra.sourceUrls };
 }
 
+function shotScore(shot: TicketShot): number {
+  let score = shot.attempts ?? 0;
+  if (shot.resultUrl) score += 8;
+  if (shot.ready) score += 4;
+  if (shot.falRequestId) score += 3;
+  return score;
+}
+
+function richerShot(current: TicketShot, incoming: TicketShot): TicketShot {
+  const chosen = shotScore(incoming) > shotScore(current) ? { ...current, ...incoming } : { ...incoming, ...current };
+  if (!chosen.resultUrl) chosen.resultUrl = current.resultUrl || incoming.resultUrl;
+  if (!chosen.falRequestId) {
+    chosen.falRequestId = current.falRequestId || incoming.falRequestId;
+    if (!chosen.falSubmittedAt) chosen.falSubmittedAt = current.falSubmittedAt || incoming.falSubmittedAt;
+  }
+  if (current.ready || incoming.ready) chosen.ready = true;
+  return chosen;
+}
+
+function mergeShotLists(primary: TicketShot[], extra: TicketShot[]): TicketShot[] {
+  const extras = new Map(extra.map((shot) => [shot.id, shot]));
+  const seen = new Set<string>();
+  const merged = primary.map((shot) => {
+    seen.add(shot.id);
+    const other = extras.get(shot.id);
+    return other ? richerShot(shot, other) : shot;
+  });
+  for (const shot of extra) {
+    if (!seen.has(shot.id)) merged.push(shot);
+  }
+  return merged;
+}
+
 function keepRequestIds(primary: TicketJob, extra: TicketJob): TicketJob {
   const extras = new Map(extra.shots.map((shot) => [shot.id, shot]));
   let changed = false;
@@ -424,7 +457,8 @@ export function fresherJob(current: TicketJob, incoming: TicketJob): TicketJob {
       : (current.sourceUrls?.length ?? 0) === 0 && (incoming.sourceUrls?.length ?? 0) > 0
         ? { ...current, sourceUrls: incoming.sourceUrls }
         : current;
-  const merged = keepRequestIds(keepRequestIds(chosen, current), incoming);
+  const otherShots = chosen.shots === current.shots ? incoming.shots : current.shots;
+  const merged = { ...keepRequestIds(keepRequestIds(chosen, current), incoming), shots: mergeShotLists(chosen.shots, otherShots) };
   if (merged.watermark && (!current.watermark || !incoming.watermark)) {
     return { ...merged, watermark: false };
   }

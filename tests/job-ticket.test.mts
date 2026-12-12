@@ -151,3 +151,42 @@ test("номер запроса fal сохраняется и не стирае�
   const kept = fresherJob(older, job);
   assert.equal(kept.shots[0]?.falRequestId, requestId);
 });
+
+test("варианты одного кадра не вытесняют друг друга", () => {
+  const first = sampleJob();
+  first.shots[0].ready = true;
+  first.shots[0].resultUrl = "https://v3.fal.media/files/one.jpg";
+  const later = sampleJob();
+  later.editsUsed = 2;
+  later.shots = [
+    { ...first.shots[0] },
+    {
+      id: "44444444-4444-4444-8444-444444444444",
+      templateShotId: "window",
+      title: "Вариант 2",
+      seed: 2,
+      ready: true,
+      resultUrl: "https://v3.fal.media/files/two.jpg",
+    },
+    {
+      id: "55555555-5555-4555-8555-555555555555",
+      templateShotId: "window",
+      title: "Вариант 3",
+      seed: 3,
+      ready: true,
+      resultUrl: "https://v3.fal.media/files/three.jpg",
+    },
+  ];
+  const merged = fresherJob(first, later);
+  assert.equal(merged.shots.length, 3);
+  assert.deepEqual(
+    merged.shots.map((shot) => shot.resultUrl),
+    [
+      "https://v3.fal.media/files/one.jpg",
+      "https://v3.fal.media/files/two.jpg",
+      "https://v3.fal.media/files/three.jpg",
+    ],
+  );
+  const token = signJobTicket([merged], KEY);
+  assert.equal(readTicketJobs(token, KEY)?.[0]?.shots.length, 3);
+});

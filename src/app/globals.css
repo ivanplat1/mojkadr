@@ -2304,6 +2304,11 @@ input {
   box-shadow: var(--shadow-md);
 }
 
+.gallery-card-photos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+}
+
 .gallery-card-img {
   width: 100%;
   aspect-ratio: 3 / 4;

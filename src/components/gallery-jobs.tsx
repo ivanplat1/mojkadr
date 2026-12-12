@@ -21,15 +21,24 @@ export function GalleryJobs({ jobs }: { jobs: GalleryJobCard[] }) {
     <>
       <div className="gallery-grid">
         {jobs.map((job, jobIndex) => {
-          const cover = job.photos[0];
           return (
             <article className="gallery-card" key={job.id}>
-              {cover ? (
-                <button className="example-photo" type="button" onClick={() => setOpen({ job: jobIndex, index: 0 })}>
-                  <span className="example-photo-frame">
-                    <img className="gallery-card-img" src={cover.src} alt={job.title} />
-                  </span>
-                </button>
+              {job.photos.length > 0 ? (
+                <div className={job.photos.length > 1 ? "gallery-card-photos" : undefined}>
+                  {job.photos.map((photo, index) => (
+                    <button
+                      className="example-photo"
+                      type="button"
+                      key={`${photo.src}-${index}`}
+                      onClick={() => setOpen({ job: jobIndex, index })}
+                      aria-label={`Открыть фото «${photo.alt}»`}
+                    >
+                      <span className="example-photo-frame">
+                        <img className="gallery-card-img" src={photo.src} alt={photo.alt} />
+                      </span>
+                    </button>
+                  ))}
+                </div>
               ) : null}
               <div className="gallery-card-body">
                 <h3>
