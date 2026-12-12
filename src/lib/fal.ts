@@ -1,6 +1,6 @@
 import "server-only";
 
-import { FAL_MODELS, allowedQueueUrl, allowedResultUrl, queueUrlsFor, type FalModelId } from "./provider-config";
+import { FAL_MODELS, allowedResultUrl, queueUrlsFor, type FalModelId } from "./provider-config";
 
 const MAX_RESULT_BYTES = 12 * 1024 * 1024;
 const SHOT_BUDGET_MS = 110_000;
@@ -113,97 +113,135 @@ async function bytesFromImage(image: FalImage): Promise<{ bytes: Buffer; mime: s
   return { bytes, mime: mime.split(";")[0] || "image/jpeg", url };
 }
 
-async function runQueue(endpoint: string, body: Record<string, unknown>): Promise<{ bytes: Buffer; mime: string; url?: string }> {
-  const queued = await falFetch(
-    `https://queue.fal.run/${endpoint}`,
-    {
-      method: "POST",
-      headers: {
-        Authorization: `Key ${key()}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(body),
-    },
-    30_000,
-  );
-  if (!queued.ok) throw new FalRequestError(await readError(queued));
-  const accepted = (await queued.json()) as {
-    request_id?: string;
-    status_url?: string;
-    response_url?: string;
-    images?: FalImage[];
-    image?: FalImage;
-  };
-  const immediate = imageFromPayload(accepted);
-  if (immediate?.url) return bytesFromImage(immediate);
-  const built = typeof accepted.request_id === "string" ? queueUrlsFor(endpoint, accepted.request_id) : null;
-  const statusUrl = accepted.status_url && allowedQueueUrl(accepted.status_url, endpoint) ? accepted.status_url : built?.statusUrl;
-  const responseUrl =
-    accepted.response_url && allowedQueueUrl(accepted.response_url, endpoint) ? accepted.response_url : built?.responseUrl;
-  if (!statusUrl || !responseUrl) {
-    throw new FalRequestError("Сервис генерации не принял задачу.");
-  }
+const RETRYABLE_STATUS = new Set([408, 429, 500, 502, 503, 504]);
 
-  const deadline = Date.now() + SHOT_BUDGET_MS;
-  let status = "";
-  while (Date.now() < deadline) {
-    await new Promise((resolve) => setTimeout(resolve, 2000));
-    const probe = await falFetch(
-      statusUrl,
-      { method: "GET", headers: { Authorization: `Key ${key()}` } },
+type FalCheck =
+  | { state: "pending" }
+  | { state: "failed"; message: string }
+  | { state: "ready"; bytes: Buffer; mime: string; url?: string };
+
+async function falGet(url: string): Promise<{ status: number; body: unknown }> {
+  let lastStatus = 0;
+  let lastBody: unknown = null;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const response = await falFetch(
+      url,
+      { method: "GET", headers: { Authorization: `Key ${key()}`, Accept: "application/json" } },
       20_000,
     );
-    if (!probe.ok) throw new FalRequestError(await readError(probe));
-    const payload = (await probe.json()) as { status?: string };
-    status = payload.status ?? "";
-    if (status === "COMPLETED") break;
-    if (status === "FAILED") throw new FalRequestError("Модель не собрала этот кадр.");
+    lastStatus = response.status;
+    const text = await response.text();
+    try {
+      lastBody = text ? JSON.parse(text) : null;
+    } catch {
+      lastBody = null;
+    }
+    if (response.ok || !RETRYABLE_STATUS.has(response.status) || attempt === 2) {
+      return { status: lastStatus, body: lastBody };
+    }
+    await new Promise((resolve) => setTimeout(resolve, 400 * (attempt + 1)));
   }
-  if (status !== "COMPLETED") throw new FalRequestError("Сборка кадра заняла слишком много времени.");
-
-  const done = await falFetch(
-    responseUrl,
-    { method: "GET", headers: { Authorization: `Key ${key()}` } },
-    30_000,
-  );
-  if (!done.ok) throw new FalRequestError(await readError(done));
-  const result = (await done.json()) as { images?: FalImage[]; image?: FalImage };
-  const image = imageFromPayload(result);
-  if (!image?.url) throw new FalRequestError("Модель не вернула кадр.");
-  return bytesFromImage(image);
+  return { status: lastStatus, body: lastBody };
 }
 
-export async function uploadFalSource(bytes: Buffer, mime: string): Promise<string> {
-  return uploadSource(bytes, mime);
+function queueBody(model: FalModelId, prompt: string, seed: number, imageUrls: string[]): Record<string, unknown> {
+  const body: Record<string, unknown> = {
+    prompt,
+    image_urls: imageUrls,
+    num_images: 1,
+    seed,
+    aspect_ratio: "3:4",
+    output_format: "jpeg",
+    limit_generations: true,
+  };
+  if (model === "nano-banana-2") body.resolution = "1K";
+  return body;
 }
 
-export async function generateFalShot(input: {
-  model: FalModelId;
-  prompt: string;
-  seed: number;
-  sources: { bytes: Buffer; mime: string; url?: string }[];
-}): Promise<{ bytes: Buffer; mime: string; usd: number; url?: string }> {
-  const model = FAL_MODELS[input.model];
+async function imageUrlsFor(sources: { bytes: Buffer; mime: string; url?: string }[]): Promise<string[]> {
   const imageUrls: string[] = [];
-  for (const source of input.sources) {
+  for (const source of sources) {
     if (source.url && allowedResultUrl(source.url)) {
       imageUrls.push(source.url);
       continue;
     }
     imageUrls.push(await uploadSource(source.bytes, source.mime));
   }
+  return imageUrls;
+}
 
-  const body: Record<string, unknown> = {
-    prompt: input.prompt,
-    image_urls: imageUrls,
-    num_images: 1,
-    seed: input.seed,
-    aspect_ratio: "3:4",
-    output_format: "jpeg",
-    limit_generations: true,
-  };
-  if (input.model === "nano-banana-2") body.resolution = "1K";
+export async function uploadFalSource(bytes: Buffer, mime: string): Promise<string> {
+  return uploadSource(bytes, mime);
+}
 
-  const image = await runQueue(model.endpoint, body);
-  return { ...image, usd: model.usdPerImage };
+/** Send one queue job and return its id. The caller must not send another for the same shot. */
+export async function submitFalShot(input: {
+  model: FalModelId;
+  prompt: string;
+  seed: number;
+  sources: { bytes: Buffer; mime: string; url?: string }[];
+}): Promise<{ requestId: string }> {
+  const model = FAL_MODELS[input.model];
+  const imageUrls = await imageUrlsFor(input.sources);
+  const queued = await falFetch(
+    `https://queue.fal.run/${model.endpoint}`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Key ${key()}`,
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify(queueBody(input.model, input.prompt, input.seed, imageUrls)),
+    },
+    30_000,
+  );
+  if (!queued.ok) throw new FalRequestError(await readError(queued));
+  const accepted = (await queued.json()) as { request_id?: string; images?: FalImage[]; image?: FalImage };
+  const requestId = accepted.request_id;
+  const built = typeof requestId === "string" ? queueUrlsFor(model.endpoint, requestId) : null;
+  if (!built) throw new FalRequestError("Сервис генерации не принял задачу.");
+  return { requestId: requestId as string };
+}
+
+/** One status check. A hiccup stays pending so the same fal request is not sent again. */
+export async function checkFalShot(input: {
+  model: FalModelId;
+  requestId: string;
+  submittedAt?: string;
+}): Promise<FalCheck & { usd?: number }> {
+  const model = FAL_MODELS[input.model];
+  const urls = queueUrlsFor(model.endpoint, input.requestId);
+  if (!urls) return { state: "failed", message: "Сервис генерации не принял задачу." };
+  const ageMs = input.submittedAt ? Date.now() - Date.parse(input.submittedAt) : 0;
+  if (Number.isFinite(ageMs) && ageMs > SHOT_BUDGET_MS) {
+    return { state: "failed", message: "Сборка кадра заняла слишком много времени." };
+  }
+
+  const probe = await falGet(`${urls.statusUrl}?logs=0`);
+  const payload = (probe.body ?? {}) as { status?: string; detail?: unknown };
+  if (!probe.status || probe.status >= 400) {
+    if (probe.status === 401 || probe.status === 403) return { state: "failed", message: "Ключ fal.ai не принят." };
+    if (ageMs >= 0 && ageMs < 20_000) return { state: "pending" };
+    if (RETRYABLE_STATUS.has(probe.status)) return { state: "pending" };
+    console.error(`fal status ${probe.status}`);
+    return { state: "failed", message: "Сервис генерации не ответил. Попробуйте ещё раз." };
+  }
+
+  const status = payload.status ?? "";
+  if (status === "FAILED") return { state: "failed", message: "Модель не собрала этот кадр." };
+  if (status !== "COMPLETED") return { state: "pending" };
+
+  const done = await falGet(urls.responseUrl);
+  if (done.status === 409 || done.status === 202) return { state: "pending" };
+  if (!done.status || done.status >= 400) {
+    if (RETRYABLE_STATUS.has(done.status) || (ageMs >= 0 && ageMs < 20_000)) return { state: "pending" };
+    console.error(`fal result ${done.status}`);
+    return { state: "failed", message: "Сервис генерации не ответил. Попробуйте ещё раз." };
+  }
+  const result = (done.body ?? {}) as { images?: FalImage[]; image?: FalImage };
+  const image = imageFromPayload(result);
+  if (!image?.url) return { state: "failed", message: "Модель не вернула кадр." };
+  const bytes = await bytesFromImage(image);
+  return { state: "ready", ...bytes, usd: model.usdPerImage };
 }

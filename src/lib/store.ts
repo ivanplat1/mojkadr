@@ -72,6 +72,9 @@ export type Shot = {
   costRub?: number;
   /** Адрес готового кадра на fal.media, если файла нет на этом экземпляре. */
   resultUrl?: string;
+  /** Уже отправленный запрос fal. Повторно задачу не создаём. */
+  falRequestId?: string;
+  falSubmittedAt?: string;
 };
 
 export type Job = {

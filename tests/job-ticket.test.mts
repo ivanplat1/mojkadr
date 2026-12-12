@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { resolveJob, signJobTicket, type TicketJob } from "../src/lib/job-ticket.ts";
+import { fresherJob, resolveJob, signJobTicket, type TicketJob } from "../src/lib/job-ticket.ts";
 
 const KEY = "test-fal-key";
 
@@ -70,4 +70,25 @@ test("задание без локальной копии читается из 
     jobId: job.id,
   });
   assert.equal(otherSession, null);
+});
+
+test("номер запроса fal сохраняется и не стирается более старой копией", () => {
+  const requestId = "764cabcf-b745-4b3e-ae38-1200304cf45b";
+  const job = sampleJob();
+  job.shots[0].falRequestId = requestId;
+  job.shots[0].falSubmittedAt = "2026-12-12T12:00:00.000Z";
+  const token = signJobTicket([job], KEY);
+  const resolved = resolveJob({
+    localJobs: [],
+    token,
+    falKey: KEY,
+    viewer: { sid: job.sessionId, userId: null },
+    jobId: job.id,
+  });
+  assert.equal(resolved?.job.shots[0]?.falRequestId, requestId);
+
+  const older = sampleJob();
+  older.shots[0].attempts = 1;
+  const kept = fresherJob(older, job);
+  assert.equal(kept.shots[0]?.falRequestId, requestId);
 });

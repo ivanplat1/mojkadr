@@ -25,6 +25,8 @@ export type TicketShot = {
   error?: string;
   costRub?: number;
   resultUrl?: string;
+  falRequestId?: string;
+  falSubmittedAt?: string;
 };
 
 export type TicketJob = {
@@ -181,6 +183,14 @@ function shotsOf(value: unknown): TicketShot[] | null {
       if (!resultUrl || !allowedResultUrl(resultUrl)) return null;
       shot.resultUrl = resultUrl;
     }
+    if (record.falRequestId !== undefined && record.falRequestId !== null) {
+      const falRequestId = text(record.falRequestId, 128);
+      if (!falRequestId || !/^[A-Za-z0-9_-]{8,128}$/.test(falRequestId)) return null;
+      shot.falRequestId = falRequestId;
+    }
+    const falSubmittedAt = optionalText(record.falSubmittedAt, 40);
+    if (falSubmittedAt === null) return null;
+    if (falSubmittedAt) shot.falSubmittedAt = falSubmittedAt;
     shots.push(shot);
   }
   return shots;
@@ -361,6 +371,7 @@ function progress(job: TicketJob): number {
   for (const shot of job.shots) {
     if (shot.resultUrl) score += 8;
     if (shot.ready) score += 4;
+    if (shot.falRequestId) score += 3;
     score += shot.attempts ?? 0;
   }
   return score;
@@ -371,13 +382,31 @@ function keepSources(primary: TicketJob, extra: TicketJob): TicketJob {
   return { ...primary, sourceUrls: extra.sourceUrls };
 }
 
-/** Keep the further-along copy. A queued ticket must not wipe a result already stored here. */
+function keepRequestIds(primary: TicketJob, extra: TicketJob): TicketJob {
+  const extras = new Map(extra.shots.map((shot) => [shot.id, shot]));
+  let changed = false;
+  const shots = primary.shots.map((shot) => {
+    const other = extras.get(shot.id);
+    if (!other?.falRequestId || shot.falRequestId) return shot;
+    changed = true;
+    return {
+      ...shot,
+      falRequestId: other.falRequestId,
+      ...(shot.falSubmittedAt || !other.falSubmittedAt ? {} : { falSubmittedAt: other.falSubmittedAt }),
+    };
+  });
+  return changed ? { ...primary, shots } : primary;
+}
+
+/** Keep the further-along copy. A queued ticket must not wipe a result or an already sent fal request. */
 export function fresherJob(current: TicketJob, incoming: TicketJob): TicketJob {
-  if (progress(incoming) > progress(current)) return keepSources(incoming, current);
-  if ((current.sourceUrls?.length ?? 0) === 0 && (incoming.sourceUrls?.length ?? 0) > 0) {
-    return { ...current, sourceUrls: incoming.sourceUrls };
-  }
-  return current;
+  const chosen =
+    progress(incoming) > progress(current)
+      ? keepSources(incoming, current)
+      : (current.sourceUrls?.length ?? 0) === 0 && (incoming.sourceUrls?.length ?? 0) > 0
+        ? { ...current, sourceUrls: incoming.sourceUrls }
+        : current;
+  return keepRequestIds(keepRequestIds(chosen, current), incoming);
 }
 
 function sessionMatches(job: TicketJob, viewer: JobViewer): boolean {

@@ -62,6 +62,11 @@ test("адрес очереди принимается только на queue.f
 test("себестоимость считается по курсу, а чужой адрес кадра отбрасывается", () => {
   assert.equal(rubFromUsd(0.08, 82.7937), 6.62);
   assert.equal(allowedResultUrl("https://v3.fal.media/files/a/shot.jpg"), true);
+  assert.equal(
+    allowedResultUrl("https://storage.googleapis.com/falserverless/example_outputs/nano-banana-multi-edit-output.png"),
+    true,
+  );
+  assert.equal(allowedResultUrl("https://storage.googleapis.com/other-bucket/shot.jpg"), false);
   assert.equal(allowedResultUrl("https://example.com/shot.jpg"), false);
   assert.equal(allowedResultUrl("http://v3.fal.media/files/a/shot.jpg"), false);
 });

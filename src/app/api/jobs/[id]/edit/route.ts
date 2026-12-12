@@ -57,6 +57,8 @@ export async function POST(request: Request, context: Context) {
         shot.attempts = 0;
         shot.error = undefined;
         shot.resultUrl = undefined;
+        shot.falRequestId = undefined;
+        shot.falSubmittedAt = undefined;
         job.status = "queued";
         job.error = undefined;
         job.lockUntil = undefined;

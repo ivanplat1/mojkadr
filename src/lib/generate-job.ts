@@ -1,6 +1,6 @@
 import "server-only";
 
-import { FalRequestError, generateFalShot } from "./fal";
+import { FalRequestError, checkFalShot, submitFalShot } from "./fal";
 import { deleteShotResult, readShotResult, readSources, writeShotResult, writeSources } from "./job-files";
 import { shotPrompt } from "./prompts";
 import { allowedResultUrl, rubFromUsd, usdRubRate, type FalModelId } from "./provider-config";
@@ -8,8 +8,8 @@ import { fetchAllowedFalImage } from "./remote-image";
 import { updateStore, type Job } from "./store";
 import { getTemplate } from "./templates";
 
-const MAX_ATTEMPTS = 2;
-const LOCK_MS = 150_000;
+const MAX_ATTEMPTS = 1;
+const LOCK_MS = 25_000;
 
 export type AdvanceResult = {
   status: Job["status"];
@@ -40,21 +40,25 @@ export async function advanceJob(jobId: string): Promise<AdvanceResult | null> {
       if (remote || readShotResult(job.id, shot.id)) shot.ready = true;
     }
 
-    const shot = job.shots.find((item) => !item.ready && (item.attempts ?? 0) < MAX_ATTEMPTS);
+    const polling = job.shots.find((item) => !item.ready && item.falRequestId);
+    const shot =
+      polling ?? job.shots.find((item) => !item.ready && !item.falRequestId && (item.attempts ?? 0) < MAX_ATTEMPTS);
     if (!shot) {
       finishJob(draft, job);
       return { kind: "done" as const, status: job.status, done: countReady(job), total, message: job.error };
     }
 
-    shot.attempts = (shot.attempts ?? 0) + 1;
+    if (!shot.falRequestId) shot.attempts = (shot.attempts ?? 0) + 1;
     job.lockUntil = new Date(Date.now() + LOCK_MS).toISOString();
     job.lockedShotId = shot.id;
     return {
-      kind: "run" as const,
+      kind: shot.falRequestId ? ("poll" as const) : ("submit" as const),
       shotId: shot.id,
       templateShotId: shot.templateShotId,
       seed: shot.seed,
       model: job.falModel,
+      requestId: shot.falRequestId,
+      submittedAt: shot.falSubmittedAt,
       status: job.status,
       done: countReady(job),
       total,
@@ -62,7 +66,7 @@ export async function advanceJob(jobId: string): Promise<AdvanceResult | null> {
   });
 
   if (!claimed) return null;
-  if (claimed.kind !== "run") {
+  if (claimed.kind !== "submit" && claimed.kind !== "poll") {
     return { status: claimed.status, done: claimed.done, total: claimed.total, message: claimed.message };
   }
 
@@ -73,32 +77,67 @@ export async function advanceJob(jobId: string): Promise<AdvanceResult | null> {
   }
 
   try {
-    const job = (await snapshotJob(jobId)) ?? null;
-    const template = job ? getTemplate(job.templateSlug) : undefined;
-    const shot = template?.shots.find((item) => item.id === claimed.templateShotId);
-    const sources = job ? await sourcesForJob(job) : [];
-    if (!template || !shot || sources.length === 0) {
-      throw new FalRequestError("Исходное фото уже удалено. Соберите кадр заново.");
+    if (claimed.kind === "submit") {
+      const job = (await snapshotJob(jobId)) ?? null;
+      const template = job ? getTemplate(job.templateSlug) : undefined;
+      const shot = template?.shots.find((item) => item.id === claimed.templateShotId);
+      const sources = job ? await sourcesForJob(job) : [];
+      if (!template || !shot || sources.length === 0) {
+        throw new FalRequestError("Исходное фото уже удалено. Соберите кадр заново.");
+      }
+      const submitted = await submitFalShot({
+        model,
+        prompt: shotPrompt(template, shot),
+        seed: claimed.seed,
+        sources,
+      });
+      await updateStore((draft) => {
+        const current = draft.jobs.find((item) => item.id === jobId);
+        const currentShot = current?.shots.find((item) => item.id === claimed.shotId);
+        if (!current || !currentShot) return;
+        currentShot.falRequestId = submitted.requestId;
+        currentShot.falSubmittedAt = new Date().toISOString();
+        currentShot.error = undefined;
+        if (current.lockedShotId === claimed.shotId) {
+          current.lockUntil = undefined;
+          current.lockedShotId = undefined;
+        }
+      });
+      return advanceSnapshot(jobId);
     }
-    const generated = await generateFalShot({
+
+    const checked = await checkFalShot({
       model,
-      prompt: shotPrompt(template, shot),
-      seed: claimed.seed,
-      sources,
+      requestId: claimed.requestId ?? "",
+      submittedAt: claimed.submittedAt,
     });
-    const mime = generated.mime.startsWith("image/") ? generated.mime : "image/jpeg";
+    if (checked.state === "pending") {
+      await updateStore((draft) => {
+        const current = draft.jobs.find((item) => item.id === jobId);
+        if (!current || current.lockedShotId !== claimed.shotId) return;
+        current.lockUntil = undefined;
+        current.lockedShotId = undefined;
+      });
+      return advanceSnapshot(jobId);
+    }
+    if (checked.state === "failed") {
+      await failShot(jobId, claimed.shotId, checked.message);
+      return advanceSnapshot(jobId);
+    }
+
+    const mime = checked.mime.startsWith("image/") ? checked.mime : "image/jpeg";
     let stored = false;
     try {
-      writeShotResult(jobId, claimed.shotId, generated.bytes, mime);
+      writeShotResult(jobId, claimed.shotId, checked.bytes, mime);
       stored = true;
     } catch (error) {
       console.error(error instanceof Error ? error.message : "shot write failed");
     }
-    const resultUrl = generated.url && allowedResultUrl(generated.url) ? generated.url : undefined;
+    const resultUrl = checked.url && allowedResultUrl(checked.url) ? checked.url : undefined;
     if (!stored && !resultUrl) {
       throw new FalRequestError("Не удалось сохранить кадр.");
     }
-    const costRub = rubFromUsd(generated.usd, usdRubRate());
+    const costRub = rubFromUsd(checked.usd ?? 0, usdRubRate());
     await updateStore((draft) => {
       const current = draft.jobs.find((item) => item.id === jobId);
       const currentShot = current?.shots.find((item) => item.id === claimed.shotId);

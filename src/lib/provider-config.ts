@@ -99,8 +99,9 @@ export function queueUrlsFor(endpoint: string, requestId: string): { statusUrl: 
 export function allowedResultUrl(value: string): boolean {
   try {
     const url = new URL(value);
-    if (url.protocol !== "https:") return false;
-    return url.hostname === "fal.media" || url.hostname.endsWith(".fal.media");
+    if (url.protocol !== "https:" || url.username || url.password) return false;
+    if (url.hostname === "fal.media" || url.hostname.endsWith(".fal.media")) return true;
+    return url.hostname === "storage.googleapis.com" && url.pathname.startsWith("/falserverless/");
   } catch {
     return false;
   }
