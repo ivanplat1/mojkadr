@@ -2285,12 +2285,13 @@ input {
 
 .gallery-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
-  gap: 18px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 480px), 1fr));
+  gap: 20px;
   padding-bottom: 56px;
 }
 
 .gallery-card {
+  position: relative;
   background: var(--surface);
   border: 1px solid var(--merino-200);
   border-radius: var(--radius-lg);
@@ -2316,20 +2317,40 @@ input {
 }
 
 .gallery-card-body {
-  padding: 14px 16px;
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 3;
+  padding: 22px 12px 8px;
+  background: linear-gradient(to top, rgb(12 10 9 / 72%) 0%, rgb(12 10 9 / 28%) 62%, transparent 100%);
+  color: #fffaf5;
+  pointer-events: none;
 }
 
 .gallery-card-body h3 {
-  margin: 0 0 6px;
-  font-size: 1.05rem;
+  margin: 0;
+  font-size: 0.86rem;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gallery-card-body a {
+  pointer-events: auto;
 }
 
 .gallery-card-meta {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  font-size: 0.82rem;
-  color: var(--muted);
+  flex-wrap: nowrap;
+  gap: 4px;
+  margin-top: 2px;
+  overflow: hidden;
+  font-size: 0.7rem;
+  line-height: 1.25;
+  color: rgb(255 250 245 / 78%);
+  white-space: nowrap;
 }
 
 .empty-state {
