@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { rememberAccount } from "@/lib/account-session";
 import { advanceJob } from "@/lib/generate-job";
 import { loadJobForViewer, rememberJob } from "@/lib/load-job";
+import { canAccessJob } from "@/lib/ownership";
 import { assertSameOrigin, checkRateLimit, clientKey } from "@/lib/security";
 import { readStore } from "@/lib/store";
 import { readViewer } from "@/lib/viewer";
@@ -25,7 +26,7 @@ export async function POST(request: Request, context: Context) {
   }
 
   const job = await loadJobForViewer(id);
-  if (!job) {
+  if (!job || !canAccessJob(job, { sid: viewer.sid, userId: viewer.user?.id ?? null })) {
     return NextResponse.json({ message: "Результат не найден." }, { status: 404 });
   }
   if (job.provider !== "fal") {

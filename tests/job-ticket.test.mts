@@ -72,6 +72,32 @@ test("задание без локальной копии читается из 
   assert.equal(otherSession, null);
 });
 
+test("старая гостевая сессия не открывает кадр, уже привязанный к аккаунту", () => {
+  const owned = sampleJob();
+  owned.userId = "user-1";
+  const guestCopy = sampleJob();
+  const token = signJobTicket([guestCopy], KEY);
+  const guest = { sid: owned.sessionId, userId: null };
+  assert.equal(
+    resolveJob({ localJobs: [owned], token, falKey: KEY, viewer: guest, jobId: owned.id }),
+    null,
+  );
+  assert.equal(
+    resolveJob({ localJobs: [], token: signJobTicket([owned], KEY), falKey: KEY, viewer: guest, jobId: owned.id }),
+    null,
+  );
+
+  const owner = resolveJob({
+    localJobs: [owned],
+    token,
+    falKey: KEY,
+    viewer: { sid: "c".repeat(64), userId: "user-1" },
+    jobId: owned.id,
+  });
+  assert.equal(owner?.job.userId, "user-1");
+  assert.equal(owner?.job.id, owned.id);
+});
+
 test("номер запроса fal сохраняется и не стирается более старой копией", () => {
   const requestId = "764cabcf-b745-4b3e-ae38-1200304cf45b";
   const job = sampleJob();

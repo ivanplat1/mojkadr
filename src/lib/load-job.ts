@@ -37,13 +37,6 @@ async function persistJobs(jobs: TicketJob[]): Promise<void> {
       const index = draft.jobs.findIndex((item) => item.id === job.id);
       if (index === -1) draft.jobs.push(job);
       else draft.jobs[index] = fresherJob(draft.jobs[index], job);
-      if (!draft.sessions.some((item) => item.id === job.sessionId)) {
-        draft.sessions.push({
-          id: job.sessionId,
-          userId: job.userId,
-          createdAt: job.createdAt,
-        });
-      }
     }
   });
 }
@@ -81,10 +74,10 @@ export async function loadJobsForViewer(): Promise<Job[]> {
   const ticketJobs = token && key ? (readTicketJobs(token, key) ?? []) : [];
   const ids = new Set<string>();
   for (const job of localJobs) {
-    if (canAccessJob(job, shape) || (shape.sid !== null && job.sessionId === shape.sid)) ids.add(job.id);
+    if (canAccessJob(job, shape)) ids.add(job.id);
   }
   for (const job of ticketJobs) {
-    if (shape.sid !== null && job.sessionId === shape.sid) ids.add(job.id);
+    if (canAccessJob(job, shape)) ids.add(job.id);
   }
 
   const visible: Job[] = [];

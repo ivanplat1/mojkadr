@@ -409,13 +409,10 @@ export function fresherJob(current: TicketJob, incoming: TicketJob): TicketJob {
   return keepRequestIds(keepRequestIds(chosen, current), incoming);
 }
 
-function sessionMatches(job: TicketJob, viewer: JobViewer): boolean {
-  return Boolean(viewer.sid && job.sessionId === viewer.sid);
-}
-
 /**
- * A job that is missing from this process's store can still be read from a signed ticket.
- * The ticket's session must be the viewer's session. A bad signature yields nothing.
+ * A job missing from this process can still be read from a signed ticket.
+ * Once a job belongs to an account, the old guest session is not enough.
+ * A bad signature yields nothing.
  */
 export function resolveJob(input: {
   localJobs: readonly TicketJob[];
@@ -429,18 +426,20 @@ export function resolveJob(input: {
   const local = input.localJobs.find((item) => item.id === input.jobId);
   const fromTicket =
     input.token && input.falKey ? (readTicketJobs(input.token, input.falKey, now)?.find((item) => item.id === input.jobId) ?? null) : null;
-  const ticketOk = Boolean(fromTicket && sessionMatches(fromTicket, input.viewer));
+  const ticketVisible = Boolean(fromTicket && canAccessJob(fromTicket, input.viewer));
 
   if (local) {
-    const allowed = canAccessJob(local, input.viewer) || (ticketOk && local.sessionId === input.viewer.sid);
-    if (!allowed || !fromTicket || !ticketOk) {
-      if (!allowed) return null;
+    if (!canAccessJob(local, input.viewer)) return null;
+    if (!fromTicket || !ticketVisible || (local.userId !== null && fromTicket.userId !== local.userId)) {
       return { job: local, persist: false };
     }
     const next = fresherJob(local, fromTicket);
+    if (!canAccessJob(next, input.viewer) || (local.userId !== null && next.userId !== local.userId)) {
+      return { job: local, persist: false };
+    }
     return { job: next, persist: next !== local };
   }
 
-  if (!fromTicket || !ticketOk) return null;
+  if (!fromTicket || !ticketVisible) return null;
   return { job: fromTicket, persist: true };
 }
