@@ -2117,6 +2117,23 @@ input {
   cursor: default;
 }
 
+.lightbox-tools a.lightbox-download {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  height: 30px;
+  margin-right: 8px;
+  padding: 0 14px;
+  border-radius: var(--radius-full);
+  background: rgb(255 250 245 / 92%);
+  color: var(--ink);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-decoration: none;
+}
+
 .lightbox-tools span {
   min-width: 2.4rem;
   text-align: center;

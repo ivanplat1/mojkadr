@@ -253,6 +253,9 @@ export function PhotoViewer({ photos, index, mark, onIndex, onClose }: Props) {
           {many ? <span className="lightbox-caption-count">{index + 1} / {photos.length}</span> : null}
         </p>
         <div className="lightbox-tools">
+          <a className="lightbox-download" href={downloadHref(photo)} download={downloadName(photo.alt, photo.src)}>
+            Скачать
+          </a>
           <button type="button" aria-label="Отдалить" onClick={() => changeZoom(zoom - 0.5)} disabled={zoom <= 1}>
             <Loupe minus />
           </button>
@@ -265,6 +268,18 @@ export function PhotoViewer({ photos, index, mark, onIndex, onClose }: Props) {
     </div>,
     document.body,
   );
+}
+
+function downloadHref(photo: ViewerPhoto): string {
+  if (!photo.src.startsWith("/api/jobs/") || photo.src.includes("download=1")) return photo.src;
+  return `${photo.src}${photo.src.includes("?") ? "&" : "?"}download=1`;
+}
+
+function downloadName(alt: string, src: string): string {
+  const base = alt.replace(/[^\p{L}\p{N} _.-]+/gu, "").replace(/\s+/g, " ").trim().slice(0, 60) || "МойКадр";
+  const ext = src.split("?")[0].split(".").pop()?.toLowerCase();
+  const suffix = ext === "png" || ext === "webp" || ext === "svg" ? ext : "jpg";
+  return `${base}.${suffix}`;
 }
 
 function Loupe({ minus = false }: { minus?: boolean }) {

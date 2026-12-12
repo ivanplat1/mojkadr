@@ -44,6 +44,9 @@ export async function GET(request: Request, context: Context) {
   }
 
   const wantClean = variant === "clean";
+  const wantDownload = new URL(request.url).searchParams.get("download") === "1";
+  const disposition = (filename: string) =>
+    wantClean || wantDownload ? `attachment; filename="${filename}"` : "inline";
   if (wantClean && job.watermark) {
     return NextResponse.json(
       { message: "Без водяного знака этот кадр откроется после входа." },
@@ -60,17 +63,20 @@ export async function GET(request: Request, context: Context) {
           "Content-Type": "image/svg+xml; charset=utf-8",
           "Cache-Control": "no-store",
           "X-Content-Type-Options": "nosniff",
+          "Content-Disposition": disposition("kadr.svg"),
         },
       });
     }
     if (!wantClean && job.watermark) {
       const sparse = job.mode === "trial_photo" && job.editsUsed === 0;
       const svg = buildMarkedSvg(result.bytes, result.mime, sparse);
+      const markedName = `${safeSlugPart(job.templateSlug)}-${safeSlugPart(shot.templateShotId)}.svg`;
       return new NextResponse(svg, {
         headers: {
           "Content-Type": "image/svg+xml; charset=utf-8",
           "Cache-Control": "private, no-store",
           "X-Content-Type-Options": "nosniff",
+          "Content-Disposition": disposition(markedName),
         },
       });
     }
@@ -80,7 +86,7 @@ export async function GET(request: Request, context: Context) {
         "Content-Type": result.mime.startsWith("image/") ? result.mime : "image/jpeg",
         "Cache-Control": "private, no-store",
         "X-Content-Type-Options": "nosniff",
-        "Content-Disposition": wantClean ? `attachment; filename="${filename}"` : "inline",
+        "Content-Disposition": disposition(filename),
       },
     });
   }
@@ -102,7 +108,7 @@ export async function GET(request: Request, context: Context) {
       "Cache-Control": "no-store",
       "X-Content-Type-Options": "nosniff",
       "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox",
-      "Content-Disposition": wantClean ? `attachment; filename="${filename}"` : "inline",
+      "Content-Disposition": disposition(filename),
     },
   });
 }
