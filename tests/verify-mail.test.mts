@@ -7,6 +7,7 @@ import {
   mailConfigured,
   resendApiKey,
   sendVerifyCode,
+  verificationLetter,
   verifyMailErrorMessage,
 } from "../src/lib/verify-mail.ts";
 
@@ -67,8 +68,25 @@ test("ключ и адрес отправителя уходят очищенн�
   };
   assert.deepEqual(await sendVerifyCode("person@example.com", "123456"), { ok: true });
   assert.equal(header, "Bearer test-key");
-  assert.equal(JSON.parse(body).from, "code@example.com");
-  assert.match(body, /123456/);
+  const payload = JSON.parse(body) as { from: string; subject: string; text: string; html: string };
+  assert.equal(payload.from, "code@example.com");
+  assert.match(payload.text, /123456/);
+  assert.match(payload.html, /123456/);
+  assert.match(payload.html, /user-select:all/);
+  assert.equal(payload.html.includes("<script"), false);
+  assert.equal(payload.html.includes("href="), false);
+});
+
+test("письмо с кодом размеченное, а код выделяется целиком", () => {
+  const letter = verificationLetter("654321");
+  assert.match(letter.subject, /МойКадр/);
+  assert.match(letter.text, /654321/);
+  assert.match(letter.html, /654321/);
+  assert.match(letter.html, /Нажмите на код/);
+  assert.equal(letter.html.includes("<script"), false);
+  const hostile = verificationLetter("<img src=x>");
+  assert.equal(hostile.html.includes("<img"), false);
+  assert.match(hostile.html, /&lt;img/);
 });
 
 test("тестовый режим Resend не протекает в текст для человека", async () => {

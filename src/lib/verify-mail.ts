@@ -128,6 +128,53 @@ function logSendFailure(details: { reason: MailFailureReason; status?: number; e
   console.error("[verify-mail] send failed", details);
 }
 
+function escapeHtml(value: string): string {
+  return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+/** HTML letter with a code that selects in one click, plus a plain-text fallback. */
+export function verificationLetter(code: string): { subject: string; text: string; html: string } {
+  const safe = escapeHtml(code);
+  const subject = "Код для входа в МойКадр";
+  const text = [
+    "МойКадр",
+    "",
+    `Код подтверждения: ${code}`,
+    "",
+    "В письме нажмите на код, чтобы выделить его целиком, и скопируйте.",
+    "Он действует 20 минут. Если вы не регистрировались, удалите это письмо.",
+  ].join("\n");
+  const html = `<!DOCTYPE html>
+<html lang="ru">
+<body style="margin:0;padding:0;background:#faf6f4;">
+  <div style="display:none;max-height:0;overflow:hidden;opacity:0;">Код ${safe}. Действует 20 минут.</div>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#faf6f4;">
+    <tr>
+      <td align="center" style="padding:32px 16px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#ffffff;border:1px solid #eadfd9;border-radius:24px;">
+          <tr>
+            <td style="padding:32px 32px 0;font-family:Georgia,'Times New Roman',serif;font-size:26px;line-height:1.2;color:#2b2220;">МойКадр</td>
+          </tr>
+          <tr>
+            <td style="padding:12px 32px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;font-size:16px;line-height:1.5;color:#2b2220;">Код для подтверждения почты. Он действует 20 минут.</td>
+          </tr>
+          <tr>
+            <td align="center" style="padding:24px 32px 8px;">
+              <div style="display:inline-block;background:#faf6f4;border:1px solid #eadfd9;border-radius:16px;padding:18px 28px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:34px;line-height:1;letter-spacing:8px;color:#2b2220;user-select:all;-webkit-user-select:all;-moz-user-select:all;cursor:pointer;">${safe}</div>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:8px 32px 32px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;font-size:14px;line-height:1.5;color:#73645f;">Нажмите на код, чтобы выделить его целиком, и скопируйте. Если вы не регистрировались в МойКадр, просто удалите это письмо.</td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+  return { subject, text, html };
+}
+
 export async function sendVerifyCode(to: string, code: string): Promise<MailSendResult> {
   const key = resendApiKey();
   const from = authFromEmail();
@@ -145,8 +192,7 @@ export async function sendVerifyCode(to: string, code: string): Promise<MailSend
       body: JSON.stringify({
         from,
         to: [to],
-        subject: "Код подтверждения МойКадр",
-        text: `Код подтверждения: ${code}\nОн действует 20 минут. Если вы не регистрировались, ничего делать не нужно.`,
+        ...verificationLetter(code),
       }),
       signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
     });
