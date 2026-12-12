@@ -11,29 +11,29 @@ const frame = {
   version: 0,
 };
 
-test("первый пробный кадр несёт редкую и более прозрачную сетку", () => {
-  const sparse = buildPreviewSvg({ ...frame, watermark: true, sparseWatermark: true });
-  assert.match(sparse, new RegExp(`fill-opacity="${FIRST_TRIAL_WATERMARK.opacity}"`));
-  assert.match(sparse, new RegExp(`width="${FIRST_TRIAL_WATERMARK.tileWidth}"`));
-  assert.match(sparse, new RegExp(`height="${FIRST_TRIAL_WATERMARK.tileHeight}"`));
-  const areaRatio =
-    (FIRST_TRIAL_WATERMARK.tileWidth * FIRST_TRIAL_WATERMARK.tileHeight) /
-    (WATERMARK_STYLE.tileWidth * WATERMARK_STYLE.tileHeight);
-  assert.ok(areaRatio > 2.9 && areaRatio < 3.1);
-  assert.ok(FIRST_TRIAL_WATERMARK.opacity < WATERMARK_STYLE.opacity / 2);
-});
+const DENSE_TILE = { tileWidth: 390, tileHeight: 210 };
 
-test("галерея повторяет знак втрое реже обычной сетки", () => {
-  const areaRatio =
-    (GALLERY_WATERMARK.tileWidth * GALLERY_WATERMARK.tileHeight) /
-    (WATERMARK_STYLE.tileWidth * WATERMARK_STYLE.tileHeight);
-  assert.ok(areaRatio > 2.9 && areaRatio < 3.1);
+test("водяной знак везде один: редкая светлая сетка", () => {
+  assert.equal(FIRST_TRIAL_WATERMARK.opacity, WATERMARK_STYLE.opacity);
+  assert.equal(FIRST_TRIAL_WATERMARK.tileWidth, WATERMARK_STYLE.tileWidth);
+  assert.equal(FIRST_TRIAL_WATERMARK.tileHeight, WATERMARK_STYLE.tileHeight);
   assert.equal(GALLERY_WATERMARK.opacity, WATERMARK_STYLE.opacity);
+  assert.equal(GALLERY_WATERMARK.tileWidth, WATERMARK_STYLE.tileWidth);
+  assert.equal(GALLERY_WATERMARK.tileHeight, WATERMARK_STYLE.tileHeight);
+  assert.equal(WATERMARK_STYLE.opacity, 0.2);
+
+  const areaRatio =
+    (WATERMARK_STYLE.tileWidth * WATERMARK_STYLE.tileHeight) / (DENSE_TILE.tileWidth * DENSE_TILE.tileHeight);
+  assert.ok(areaRatio > 2.9 && areaRatio < 3.1);
+
+  const marked = buildPreviewSvg({ ...frame, watermark: true });
+  assert.match(marked, new RegExp(`fill-opacity="${WATERMARK_STYLE.opacity}"`));
+  assert.match(marked, new RegExp(`width="${WATERMARK_STYLE.tileWidth}"`));
+  assert.match(marked, new RegExp(`height="${WATERMARK_STYLE.tileHeight}"`));
 });
 
-test("повторный пробный кадр и обычный знак остаются плотными", () => {
-  const regular = buildPreviewSvg({ ...frame, watermark: true });
-  assert.match(regular, new RegExp(`fill-opacity="${WATERMARK_STYLE.opacity}"`));
-  assert.match(regular, new RegExp(`width="${WATERMARK_STYLE.tileWidth}"`));
-  assert.doesNotMatch(regular, new RegExp(`width="${FIRST_TRIAL_WATERMARK.tileWidth}"`));
+test("кадр без знака не рисует сетку", () => {
+  const clean = buildPreviewSvg({ ...frame, watermark: false });
+  assert.doesNotMatch(clean, /fill-opacity="0\.2"/);
+  assert.doesNotMatch(clean, /<pattern /);
 });

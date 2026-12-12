@@ -73,8 +73,7 @@ export async function GET(request: Request, context: Context) {
       });
     }
     if (!wantClean && job.watermark) {
-      const sparse = job.mode === "trial_photo" && job.editsUsed === 0;
-      const svg = buildMarkedSvg(result.bytes, result.mime, sparse);
+      const svg = buildMarkedSvg(result.bytes, result.mime);
       const markedName = `${safeSlugPart(job.templateSlug)}-${shotNumber(job.shots, shot.id)}.svg`;
       return new NextResponse(svg, {
         headers: {
@@ -101,7 +100,6 @@ export async function GET(request: Request, context: Context) {
     shotTitle: shot.title,
     seed: shot.seed,
     watermark: wantClean ? false : job.watermark,
-    sparseWatermark: job.mode === "trial_photo" && job.editsUsed === 0 && job.watermark && !wantClean,
     version: job.editsUsed,
   });
 

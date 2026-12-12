@@ -1,29 +1,30 @@
 export const WATERMARK_LABEL = "МойКадр";
 
-/** Diagonal repeat in the style of a stock-photo watermark: white, readable, over the whole frame. */
+/**
+ * One diagonal mark on every watermarked frame: the light grid from the first
+ * free trial, about three times sparser than a stock-photo repeat.
+ */
+const SPARSE_SCALE = Math.sqrt(3);
+const BASE_TILE = { tileWidth: 390, tileHeight: 210 } as const;
+
 export const WATERMARK_STYLE = {
-  opacity: 0.55,
+  opacity: 0.2,
   angle: -30,
   fontSize: 46,
-  tileWidth: 390,
-  tileHeight: 210,
+  tileWidth: Math.round(BASE_TILE.tileWidth * SPARSE_SCALE),
+  tileHeight: Math.round(BASE_TILE.tileHeight * SPARSE_SCALE),
   font: "Arial, Helvetica, sans-serif",
 } as const;
 
-/** First free trial only: about three times fewer repeats, and a lighter white. */
-const SPARSE_SCALE = Math.sqrt(3);
+/** Same mark as WATERMARK_STYLE. Trial variants no longer switch to a denser grid. */
 export const FIRST_TRIAL_WATERMARK = {
-  opacity: 0.2,
-  tileWidth: Math.round(WATERMARK_STYLE.tileWidth * SPARSE_SCALE),
-  tileHeight: Math.round(WATERMARK_STYLE.tileHeight * SPARSE_SCALE),
+  opacity: WATERMARK_STYLE.opacity,
+  tileWidth: WATERMARK_STYLE.tileWidth,
+  tileHeight: WATERMARK_STYLE.tileHeight,
 } as const;
 
-/** Gallery examples: same repeat spacing as the first trial, at the regular white. */
-export const GALLERY_WATERMARK = {
-  opacity: WATERMARK_STYLE.opacity,
-  tileWidth: FIRST_TRIAL_WATERMARK.tileWidth,
-  tileHeight: FIRST_TRIAL_WATERMARK.tileHeight,
-} as const;
+/** Gallery examples use the same rare grid as generated frames. */
+export const GALLERY_WATERMARK = FIRST_TRIAL_WATERMARK;
 
 export function watermarkPatternSvg(
   id: string,
