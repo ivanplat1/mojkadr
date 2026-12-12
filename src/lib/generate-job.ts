@@ -22,6 +22,13 @@ function countReady(job: Job): number {
   return job.shots.filter((shot) => shot.ready).length;
 }
 
+/** A sent fal request is still open. One attempt must not close it before the photo comes back. */
+function shotSettled(shot: Job["shots"][number]): boolean {
+  if (shot.ready) return true;
+  if (shot.falRequestId) return false;
+  return (shot.attempts ?? 0) >= MAX_ATTEMPTS;
+}
+
 export async function advanceJob(jobId: string): Promise<AdvanceResult | null> {
   const claimed = await updateStore((draft) => {
     const job = draft.jobs.find((item) => item.id === jobId);
@@ -40,9 +47,7 @@ export async function advanceJob(jobId: string): Promise<AdvanceResult | null> {
       if (remote || readShotResult(job.id, shot.id)) shot.ready = true;
     }
 
-    const polling = job.shots.find((item) => !item.ready && item.falRequestId);
-    const shot =
-      polling ?? job.shots.find((item) => !item.ready && !item.falRequestId && (item.attempts ?? 0) < MAX_ATTEMPTS);
+    const shot = job.shots.find((item) => !shotSettled(item));
     if (!shot) {
       finishJob(draft, job);
       return { kind: "done" as const, status: job.status, done: countReady(job), total, message: job.error };
@@ -169,7 +174,7 @@ async function advanceSnapshot(jobId: string): Promise<AdvanceResult | null> {
   return updateStore((draft) => {
     const job = draft.jobs.find((item) => item.id === jobId);
     if (!job) return null;
-    if (job.shots.every((shot) => shot.ready || (shot.attempts ?? 0) >= MAX_ATTEMPTS) && job.status === "queued") {
+    if (job.shots.every((shot) => shotSettled(shot)) && job.status === "queued") {
       finishJob(draft, job);
     }
     return { status: job.status, done: countReady(job), total: job.shots.length, message: job.error };
@@ -184,11 +189,13 @@ async function failShot(jobId: string, shotId: string, message: string): Promise
     if (!job || !shot) return;
     shot.error = message;
     shot.resultUrl = undefined;
+    shot.falRequestId = undefined;
+    shot.falSubmittedAt = undefined;
     if (job.lockedShotId === shotId) {
       job.lockUntil = undefined;
       job.lockedShotId = undefined;
     }
-    const exhausted = job.shots.every((item) => item.ready || (item.attempts ?? 0) >= MAX_ATTEMPTS);
+    const exhausted = job.shots.every((item) => shotSettled(item));
     if (exhausted) finishJob(draft, job);
   });
 }
