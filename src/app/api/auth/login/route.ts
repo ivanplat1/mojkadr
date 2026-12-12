@@ -28,7 +28,7 @@ import { SESSION_COOKIE, sessionCookieOptions } from "@/lib/session-cookie";
 import { hashVerifyCode, VERIFY_TTL_MS } from "@/lib/spend-guards";
 import { updateStore, type User } from "@/lib/store";
 import { readViewer } from "@/lib/viewer";
-import { mailConfigured, sendVerifyCode } from "@/lib/verify-mail";
+import { mailConfigured, sendVerifyCode, verifyMailErrorMessage } from "@/lib/verify-mail";
 
 export const runtime = "nodejs";
 
@@ -172,14 +172,13 @@ export async function POST(request: Request) {
     if (outcome.kind === "verify") {
       if (outcome.code) {
         const sent = await sendVerifyCode(email, outcome.code);
-        if (!sent) {
+        if (!sent.ok) {
           await updateStore((draft) => {
             draft.pendingSignups = (draft.pendingSignups ?? []).filter((item) => item.email !== email);
           });
-          return NextResponse.json(
-            { message: "Не удалось отправить письмо с кодом. Аккаунт не создан." },
-            { status: 503 },
-          );
+          const message =
+            sent.reason === "not_configured" ? MAIL_OFF_MESSAGE : verifyMailErrorMessage(sent.reason);
+          return NextResponse.json({ message, mail: sent.reason }, { status: 503 });
         }
       }
       return NextResponse.json({ verify: true });

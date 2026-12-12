@@ -23,7 +23,7 @@ import {
 } from "@/lib/spend-guards";
 import { updateStore } from "@/lib/store";
 import { readViewer } from "@/lib/viewer";
-import { mailConfigured, sendVerifyCode } from "@/lib/verify-mail";
+import { mailConfigured, sendVerifyCode, verifyMailErrorMessage } from "@/lib/verify-mail";
 
 export const runtime = "nodejs";
 
@@ -81,8 +81,12 @@ export async function POST(request: Request) {
       return NextResponse.json({ message: VERIFY_FAILED }, { status: 400 });
     }
     const sent = await sendVerifyCode(email, issued);
-    if (!sent) {
-      return NextResponse.json({ message: "Не удалось отправить письмо ещё раз." }, { status: 503 });
+    if (!sent.ok) {
+      const message =
+        sent.reason === "not_configured"
+          ? "Подтверждение почты ещё не подключено."
+          : verifyMailErrorMessage(sent.reason, true);
+      return NextResponse.json({ message, mail: sent.reason }, { status: 503 });
     }
     return NextResponse.json({ verify: true });
   }
