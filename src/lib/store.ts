@@ -3,7 +3,7 @@ import "server-only";
 import fs from "node:fs";
 import path from "node:path";
 
-import { appDataDir } from "./data-dir";
+import { appDataDir, preparePrivateDir } from "./data-dir";
 import { deleteJobFiles } from "./job-files";
 import type { JobMode } from "./policy";
 import type { FalModelId } from "./provider-config";
@@ -129,13 +129,17 @@ export function readStore(): StoreData {
   }
 }
 
+function asArray<T>(value: T[] | undefined): T[] {
+  return Array.isArray(value) ? value : [];
+}
+
 function pruneStore(draft: StoreData) {
   const before = new Set(draft.jobs.map((job) => job.id));
   const cutoffIso = new Date(Date.now() - STORE_LIMITS.guestJobTtlMs).toISOString();
   const nowIso = new Date().toISOString();
   const trialCutoff = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
-  draft.pendingSignups = (draft.pendingSignups ?? []).filter((item) => item.expiresAt > nowIso);
-  draft.trialClaims = (draft.trialClaims ?? []).filter((item) => item.at >= trialCutoff).slice(-2_000);
+  draft.pendingSignups = asArray(draft.pendingSignups).filter((item) => item.expiresAt > nowIso);
+  draft.trialClaims = asArray(draft.trialClaims).filter((item) => item.at >= trialCutoff).slice(-2_000);
 
   // Drop expired guest jobs first so anonymous traffic cannot exhaust storage.
   draft.jobs = draft.jobs.filter((job) => job.userId !== null || job.createdAt >= cutoffIso);
@@ -192,7 +196,12 @@ function pruneStore(draft: StoreData) {
   }
 
   for (const id of before) {
-    if (!draft.jobs.some((job) => job.id === id)) deleteJobFiles(id);
+    if (draft.jobs.some((job) => job.id === id)) continue;
+    try {
+      deleteJobFiles(id);
+    } catch (error) {
+      console.error(error);
+    }
   }
 }
 
@@ -201,11 +210,12 @@ let chain: Promise<unknown> = Promise.resolve();
 export function updateStore<T>(mutate: (draft: StoreData) => T): Promise<T> {
   const run = chain.then(() => {
     const draft = readStore();
+    draft.pendingSignups = asArray(draft.pendingSignups);
+    draft.trialClaims = asArray(draft.trialClaims);
     const result = mutate(draft);
     pruneStore(draft);
     const file = storeFile();
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.chmodSync(path.dirname(file), 0o700);
+    preparePrivateDir(path.dirname(file));
     const tmpFile = `${file}.tmp`;
     fs.writeFileSync(tmpFile, JSON.stringify(draft, null, 2), { mode: 0o600 });
     fs.renameSync(tmpFile, file);

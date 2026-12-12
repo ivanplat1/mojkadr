@@ -104,7 +104,8 @@ export async function POST(request: Request) {
           return { ok: false as const, status: 503 as const, message: MAIL_OFF_MESSAGE };
         }
         const now = Date.now();
-        draft.pendingSignups = (draft.pendingSignups ?? []).filter((item) => Date.parse(item.expiresAt) > now);
+        const pendingList = Array.isArray(draft.pendingSignups) ? draft.pendingSignups : [];
+        draft.pendingSignups = pendingList.filter((item) => Date.parse(item.expiresAt) > now);
         const pending = draft.pendingSignups.find((item) => item.email === email);
         if (pending) {
           return { ok: true as const, kind: "verify" as const, code: null };

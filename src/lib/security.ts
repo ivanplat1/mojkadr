@@ -3,7 +3,7 @@ import "server-only";
 import fs from "node:fs";
 import path from "node:path";
 
-import { appDataDir } from "./data-dir";
+import { appDataDir, preparePrivateDir } from "./data-dir";
 
 type BucketEntry = {
   count: number;
@@ -54,8 +54,7 @@ function readRateFile(now: number): Map<string, BucketEntry> {
 
 function writeRateFile(map: Map<string, BucketEntry>) {
   const dir = appDataDir();
-  fs.mkdirSync(dir, { recursive: true });
-  fs.chmodSync(dir, 0o700);
+  preparePrivateDir(dir);
   const payload: Record<string, BucketEntry> = {};
   for (const [key, entry] of map) payload[key] = entry;
   const file = rateFile();
