@@ -11,6 +11,7 @@ import {
   attachSessionJobs,
   decideEdit,
   decideStart,
+  TRIAL_REUSE_CHECK_DISABLED,
 } from "../src/lib/policy.ts";
 import { filterTemplates, templates } from "../src/lib/templates.ts";
 
@@ -29,6 +30,16 @@ test("гость получает одно пробное фото с водян
 
 test("второе пробное фото в той же сессии не выдаётся", () => {
   const decision = decideStart("single", { ...guest, trialUsed: true });
+  if (TRIAL_REUSE_CHECK_DISABLED) {
+    assert.equal(decision.ok, true);
+    if (decision.ok) {
+      assert.equal(decision.mode, "trial_photo");
+      assert.equal(decision.tokensToCharge, 0);
+      assert.equal(decision.watermark, true);
+      assert.equal(decision.shotCount, 1);
+    }
+    return;
+  }
   assert.equal(decision.ok, false);
   if (!decision.ok) assert.equal(decision.reason, "trial_used");
 });
@@ -99,9 +110,21 @@ test("чистое пробное фото открывается один ра�
   ];
   const attached = attachSessionJobs(jobs, "new", "user", true);
   assert.equal(attached[0]?.watermark, false);
-  assert.equal(attached[1]?.watermark, true);
+  assert.equal(attached[1]?.watermark, !TRIAL_REUSE_CHECK_DISABLED);
   assert.equal(attached[1]?.userId, "user");
   assert.equal(attached[2]?.userId, "stranger");
+
+  const repeat = attachSessionJobs(
+    [
+      { sessionId: "new", userId: null, mode: "trial_photo" as const, watermark: true },
+      { sessionId: "new", userId: null, mode: "trial_photo" as const, watermark: true },
+    ],
+    "new",
+    "user",
+    true,
+  );
+  assert.equal(repeat[0]?.watermark, !TRIAL_REUSE_CHECK_DISABLED);
+  assert.equal(repeat[1]?.watermark, !TRIAL_REUSE_CHECK_DISABLED);
 });
 
 test("первый вход снимает водяной знак только с пробника этой сессии", () => {

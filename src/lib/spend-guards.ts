@@ -1,6 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 
-import { TOKENS } from "./policy";
+import { TOKENS, TRIAL_REUSE_CHECK_DISABLED } from "./policy";
 
 /** Сколько новых подтверждённых аккаунтов ещё могут получить подарок. */
 export const WELCOME_ACCOUNT_LIMIT = 3;
@@ -37,6 +37,7 @@ export function trialBlock(
   clientId: string,
   useFal: boolean,
 ): "repeat" | "budget" | null {
+  if (TRIAL_REUSE_CHECK_DISABLED) return null;
   if (claims.some((claim) => claim.id === clientId)) return "repeat";
   if (useFal && claims.filter((claim) => claim.fal).length >= GUEST_FAL_TRIAL_LIMIT) return "budget";
   return null;

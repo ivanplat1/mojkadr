@@ -6,7 +6,7 @@ import { deleteJobFiles, writeSources } from "@/lib/job-files";
 import { MAX_FILE_BYTES, validateUpload, type IncomingFile } from "@/lib/input";
 import { startErrorMessage } from "@/lib/messages";
 import { hashSessionId } from "@/lib/password";
-import { decideStart } from "@/lib/policy";
+import { TRIAL_REUSE_CHECK_DISABLED, decideStart } from "@/lib/policy";
 import { trialBlock, trialClientId } from "@/lib/spend-guards";
 import {
   PayloadTooLargeError,
@@ -190,10 +190,12 @@ export async function POST(request: Request) {
         }
       }
 
-      const freshTrial = draft.jobs.some(
-        (job) => job.sessionId === sidHash && job.userId === null && job.mode === "trial_photo",
-      );
-      if (decision.mode === "trial_photo") {
+      const freshTrial =
+        !TRIAL_REUSE_CHECK_DISABLED &&
+        draft.jobs.some(
+          (job) => job.sessionId === sidHash && job.userId === null && job.mode === "trial_photo",
+        );
+      if (decision.mode === "trial_photo" && !TRIAL_REUSE_CHECK_DISABLED) {
         const claims = draft.trialClaims ?? [];
         const block = trialBlock(claims, claimId, useFal);
         if (block === "budget") {

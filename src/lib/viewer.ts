@@ -3,6 +3,7 @@ import "server-only";
 import { cookies, headers } from "next/headers";
 
 import { hashSessionId } from "./password";
+import { TRIAL_REUSE_CHECK_DISABLED } from "./policy";
 import { clientKey } from "./security";
 import { trialBlock, trialClientId } from "./spend-guards";
 import { SESSION_COOKIE } from "./session-cookie";
@@ -31,7 +32,8 @@ export async function readViewer(): Promise<Viewer> {
   const claimId = trialClientId(clientKey(new Request("http://internal.local", { headers: bag }), sidHash));
   const claims = data.trialClaims ?? [];
   const trialUsed =
-    trialBlock(claims, claimId, true) !== null ||
-    data.jobs.some((job) => job.sessionId === sidHash && job.userId === null && job.mode === "trial_photo");
+    !TRIAL_REUSE_CHECK_DISABLED &&
+    (trialBlock(claims, claimId, true) !== null ||
+      data.jobs.some((job) => job.sessionId === sidHash && job.userId === null && job.mode === "trial_photo"));
   return { sid: sidHash, user, trialUsed };
 }

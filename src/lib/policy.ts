@@ -1,3 +1,10 @@
+/**
+ * Temporary test switch. Must be turned OFF before a real launch.
+ * While true, a repeat free/trial photo is not refused for the same session,
+ * cookie, connection, or account, and the site-wide guest trial budget is not enforced.
+ */
+export const TRIAL_REUSE_CHECK_DISABLED: boolean = true;
+
 export const TOKENS = {
   photo: 10,
   photoshoot: 60,
@@ -56,7 +63,7 @@ export function decideStart(
   }
 
   if (!viewer.isAuthenticated) {
-    if (viewer.trialUsed) {
+    if (viewer.trialUsed && !TRIAL_REUSE_CHECK_DISABLED) {
       return { ok: false, reason: "trial_used" };
     }
     return {
@@ -111,6 +118,7 @@ export type AttachableJob = {
  * Привязывает гостевые работы текущей сессии к аккаунту.
  * Уже привязанные к другому аккаунту работы никогда не переназначаются.
  * Чистое пробное фото снимаем с водяного знака только один раз на аккаунт.
+ * Пока TRIAL_REUSE_CHECK_DISABLED, повтор в этой сессии тоже открывается без знака.
  */
 export function attachSessionJobs<T extends AttachableJob>(
   jobs: T[],
@@ -124,10 +132,10 @@ export function attachSessionJobs<T extends AttachableJob>(
     if (job.mode !== "trial_photo") {
       return { ...job, userId };
     }
-    if (!userAlreadyHasCleanTrial && !unlocked) {
-      unlocked = true;
-      return { ...job, userId, watermark: false };
+    if (!TRIAL_REUSE_CHECK_DISABLED && (userAlreadyHasCleanTrial || unlocked)) {
+      return { ...job, userId, watermark: true };
     }
-    return { ...job, userId, watermark: true };
+    unlocked = true;
+    return { ...job, userId, watermark: false };
   });
 }
