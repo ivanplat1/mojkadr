@@ -3,6 +3,7 @@ import { randomBytes, randomInt, randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 
 import { uploadFalSource } from "@/lib/fal";
+import { rememberAccount } from "@/lib/account-session";
 import { deleteJobFiles, writeSources } from "@/lib/job-files";
 import { MAX_FILE_BYTES, validateUpload, type IncomingFile } from "@/lib/input";
 import { rememberJob } from "@/lib/load-job";
@@ -307,6 +308,7 @@ export async function POST(request: Request) {
     jar.set(SESSION_COOKIE, createdRawSid, sessionCookieOptions());
   }
   if (storedJob) await rememberJob(job);
+  if (viewer.user) await rememberAccount(viewer.user.id, sidHash);
 
   return NextResponse.json({ id: jobId });
 }

@@ -28,6 +28,8 @@ export type User = {
   emailVerifiedAt?: string;
   /** Этот аккаунт получил подарочные токены. */
   welcomeGranted?: boolean;
+  /** Метка переноса аккаунта между копиями сервера. Больше — новее. */
+  accountRev?: number;
 };
 
 export type PendingSignup = {

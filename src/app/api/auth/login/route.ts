@@ -16,6 +16,7 @@ import {
   hashSessionId,
   verifyPassword,
 } from "@/lib/password";
+import { readAccountTicket, rememberAccount } from "@/lib/account-session";
 import { attachSessionJobs } from "@/lib/policy";
 import {
   PayloadTooLargeError,
@@ -26,7 +27,7 @@ import {
 } from "@/lib/security";
 import { SESSION_COOKIE, sessionCookieOptions } from "@/lib/session-cookie";
 import { hashVerifyCode, VERIFY_TTL_MS } from "@/lib/spend-guards";
-import { updateStore, type User } from "@/lib/store";
+import { readStore, updateStore, type User } from "@/lib/store";
 import { readViewer } from "@/lib/viewer";
 import { mailConfigured, sendVerifyCode, verifyMailErrorMessage } from "@/lib/verify-mail";
 
@@ -93,9 +94,20 @@ export async function POST(request: Request) {
   const freshSidHash = hashSessionId(freshRawSid);
   const nextPath = safeNextPath(String(form.get("next") ?? ""));
 
+  const carried = await readAccountTicket();
+
   try {
     const outcome = await updateStore((draft) => {
-      const existingUser = draft.users.find((item) => item.email === email);
+      let existingUser = draft.users.find((item) => item.email === email);
+      if (
+        !existingUser &&
+        carried &&
+        carried.user.email.toLowerCase() === email &&
+        verifyPassword(password, carried.user.passwordHash)
+      ) {
+        draft.users.push(carried.user);
+        existingUser = carried.user;
+      }
       let user: User | undefined = existingUser;
       let created = false;
 
@@ -186,6 +198,8 @@ export async function POST(request: Request) {
 
     const jar = await cookies();
     jar.set(SESSION_COOKIE, freshRawSid, sessionCookieOptions());
+    const signedIn = readStore().users.find((item) => item.email === email);
+    if (signedIn) await rememberAccount(signedIn.id, freshSidHash);
     return NextResponse.json({ next: outcome.path, created: outcome.created });
   } catch (error) {
     console.error(error);

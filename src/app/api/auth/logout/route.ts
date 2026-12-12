@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 
+import { clearAccountCookie } from "@/lib/account-session";
 import { hashSessionId } from "@/lib/password";
 import { assertSameOrigin } from "@/lib/security";
 import { SESSION_COOKIE } from "@/lib/session-cookie";
@@ -22,6 +23,7 @@ export async function POST(request: Request) {
     });
   }
 
+  await clearAccountCookie();
   jar.set(SESSION_COOKIE, "", {
     httpOnly: true,
     sameSite: "lax",

@@ -2,6 +2,7 @@ import "server-only";
 
 import { cookies, headers } from "next/headers";
 
+import { adoptAccount } from "./account-session";
 import { hashSessionId } from "./password";
 import { TRIAL_REUSE_CHECK_DISABLED } from "./policy";
 import { clientKey } from "./security";
@@ -23,9 +24,10 @@ export async function readViewer(): Promise<Viewer> {
   const sidHash = hashSessionId(rawSid);
   const data = readStore();
   const session = data.sessions.find((item) => item.id === sidHash) ?? null;
-  const user = session?.userId
+  const stored = session?.userId
     ? data.users.find((item) => item.id === session.userId) ?? null
     : null;
+  const user = await adoptAccount(sidHash, stored);
   const headerList = await headers();
   const bag = new Headers();
   headerList.forEach((value, keyName) => bag.set(keyName, value));

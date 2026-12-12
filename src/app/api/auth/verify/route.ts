@@ -3,6 +3,7 @@ import { randomBytes, randomInt, randomUUID } from "node:crypto";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 
+import { rememberAccount } from "@/lib/account-session";
 import { normalizeEmail, safeNextPath, validEmail, validPassword } from "@/lib/input";
 import { hashSessionId, verifyPassword } from "@/lib/password";
 import { attachSessionJobs } from "@/lib/policy";
@@ -21,7 +22,7 @@ import {
   hashVerifyCode,
   welcomeGrant,
 } from "@/lib/spend-guards";
-import { updateStore } from "@/lib/store";
+import { readStore, updateStore } from "@/lib/store";
 import { readViewer } from "@/lib/viewer";
 import { mailConfigured, sendVerifyCode, verifyMailErrorMessage } from "@/lib/verify-mail";
 
@@ -160,5 +161,7 @@ export async function POST(request: Request) {
 
   const jar = await cookies();
   jar.set(SESSION_COOKIE, freshRawSid, sessionCookieOptions());
+  const created = readStore().users.find((item) => item.email === email);
+  if (created) await rememberAccount(created.id, freshSidHash);
   return NextResponse.json({ next: outcome.path });
 }

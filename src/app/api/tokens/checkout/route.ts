@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { rememberAccount } from "@/lib/account-session";
 import { findPack } from "@/lib/pricing";
 import { assertSameOrigin, checkRateLimit, clientKey } from "@/lib/security";
 import { updateStore } from "@/lib/store";
@@ -49,5 +50,6 @@ export async function POST(request: Request) {
     return { message: credited.message, status: credited.status };
   });
 
+  if (result.status === 200 && viewer.sid) await rememberAccount(userId, viewer.sid);
   return NextResponse.json({ message: result.message }, { status: result.status });
 }

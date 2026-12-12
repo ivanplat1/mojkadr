@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { rememberAccount } from "@/lib/account-session";
 import { advanceJob } from "@/lib/generate-job";
 import { loadJobForViewer, rememberJob } from "@/lib/load-job";
 import { assertSameOrigin, checkRateLimit, clientKey } from "@/lib/security";
@@ -35,5 +36,6 @@ export async function POST(request: Request, context: Context) {
   if (!result) return NextResponse.json({ message: "Результат не найден." }, { status: 404 });
   const updated = readStore().jobs.find((item) => item.id === id);
   if (updated) await rememberJob(updated);
+  if (viewer.user && viewer.sid) await rememberAccount(viewer.user.id, viewer.sid);
   return NextResponse.json(result);
 }
