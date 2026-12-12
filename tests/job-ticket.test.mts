@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { claimGuestJobs, fresherJob, resolveJob, signJobTicket, type TicketJob } from "../src/lib/job-ticket.ts";
+import { claimGuestJobs, fresherJob, readTicketJobs, resolveJob, signJobTicket, type TicketJob } from "../src/lib/job-ticket.ts";
 
 const KEY = "test-fal-key";
 
@@ -113,6 +113,7 @@ test("после входа гостевой кадр открывается н�
     jobId: guest.id,
   });
   assert.equal(opened?.job.userId, userId);
+  assert.equal(opened?.job.watermark, false);
   assert.equal(opened?.persist, true);
 
   const stranger = resolveJob({
@@ -124,6 +125,10 @@ test("после входа гостевой кадр открывается н�
   });
   assert.equal(stranger, null);
   assert.equal(claimGuestJobs(token, "b".repeat(64), userId, KEY), null);
+
+  const repeat = claimGuestJobs(token, guest.sessionId, userId, KEY, Date.now(), true);
+  assert.ok(repeat);
+  assert.equal(readTicketJobs(repeat, KEY)?.[0]?.watermark, true);
 });
 
 test("номер запроса fal сохраняется и не стирается более старой копией", () => {

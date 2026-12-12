@@ -42,28 +42,42 @@ async function persistJobs(jobs: TicketJob[]): Promise<void> {
   });
 }
 
+function withoutStaleTrialMark(job: TicketJob, pool: readonly TicketJob[], userId: string | null): TicketJob {
+  if (!userId || job.userId !== userId || job.mode !== "trial_photo" || !job.watermark) return job;
+  const alreadyClean = pool.some(
+    (item) => item.id !== job.id && item.userId === userId && item.mode === "trial_photo" && !item.watermark,
+  );
+  if (alreadyClean) return job;
+  return { ...job, watermark: false };
+}
+
 /** Read one job from this instance, or from the signed cookie when the local store does not have it. */
 export async function loadJobForViewer(jobId: string): Promise<Job | null> {
   const viewer = await readViewer();
   const shape = viewerShape(viewer);
   const token = await ticketToken();
   const key = falKey();
+  const localJobs = readStore().jobs;
+  const ticketJobs = token && key ? (readTicketJobs(token, key) ?? []) : [];
   const resolved = resolveJob({
-    localJobs: readStore().jobs,
+    localJobs,
     token,
     falKey: key,
     viewer: shape,
     jobId,
   });
   if (!resolved) return null;
-  if (resolved.persist) {
+  const job = withoutStaleTrialMark(resolved.job, [...localJobs, ...ticketJobs], shape.userId);
+  const changed = job !== resolved.job;
+  if (resolved.persist || changed) {
     try {
-      await persistJobs([resolved.job]);
+      await persistJobs([job]);
     } catch (error) {
       console.error(error instanceof Error ? error.message : "job seed failed");
     }
   }
-  return resolved.job;
+  if (changed) await rememberJob(job);
+  return job;
 }
 
 export async function loadJobsForViewer(): Promise<Job[]> {
@@ -100,12 +114,16 @@ export async function loadJobsForViewer(): Promise<Job[]> {
 }
 
 /** After sign-in, the new session can open the guest trial that lived only in the signed cookie. */
-export async function claimGuestJobsOnTicket(previousSessionId: string, userId: string): Promise<void> {
+export async function claimGuestJobsOnTicket(
+  previousSessionId: string,
+  userId: string,
+  alreadyClean = false,
+): Promise<void> {
   const key = falKey();
   if (!key || !previousSessionId || !userId) return;
   const jar = await cookies();
   const existing = jar.get(JOB_TICKET_COOKIE)?.value ?? null;
-  const next = claimGuestJobs(existing, previousSessionId, userId, key);
+  const next = claimGuestJobs(existing, previousSessionId, userId, key, Date.now(), alreadyClean);
   if (!next) return;
   jar.set(JOB_TICKET_COOKIE, next, jobTicketCookieOptions());
 }

@@ -1,7 +1,7 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 
 import { canAccessJob } from "./ownership";
-import type { JobMode } from "./policy";
+import { attachSessionJobs, type JobMode } from "./policy";
 import { allowedResultUrl, type FalModelId } from "./provider-config";
 
 export const JOB_TICKET_COOKIE = "mj_job";
@@ -360,16 +360,13 @@ export function claimGuestJobs(
   userId: string,
   falKey: string,
   now = Date.now(),
+  alreadyClean = false,
 ): string | null {
   if (!existing || !SID_RE.test(previousSessionId) || !UUID_RE.test(userId)) return null;
   const current = readTicketJobs(existing, falKey, now);
   if (!current) return null;
-  let changed = false;
-  const next = current.map((job) => {
-    if (job.userId !== null || job.sessionId !== previousSessionId) return job;
-    changed = true;
-    return { ...job, userId };
-  });
+  const next = attachSessionJobs(current, previousSessionId, userId, alreadyClean);
+  const changed = next.some((job, index) => job !== current[index]);
   if (!changed) return null;
   return signJobTicket(next, falKey, now);
 }
@@ -427,7 +424,11 @@ export function fresherJob(current: TicketJob, incoming: TicketJob): TicketJob {
       : (current.sourceUrls?.length ?? 0) === 0 && (incoming.sourceUrls?.length ?? 0) > 0
         ? { ...current, sourceUrls: incoming.sourceUrls }
         : current;
-  return keepRequestIds(keepRequestIds(chosen, current), incoming);
+  const merged = keepRequestIds(keepRequestIds(chosen, current), incoming);
+  if (merged.watermark && (!current.watermark || !incoming.watermark)) {
+    return { ...merged, watermark: false };
+  }
+  return merged;
 }
 
 /**

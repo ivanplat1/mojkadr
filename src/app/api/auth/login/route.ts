@@ -166,11 +166,12 @@ export async function POST(request: Request) {
       if (proof) user.loginProof = proof;
 
       let wasGuestSession = false;
+      let alreadyClean = false;
       if (previousSidHash) {
         const previousSession = draft.sessions.find((item) => item.id === previousSidHash) ?? null;
         wasGuestSession = !previousSession || previousSession.userId === null;
         if (wasGuestSession) {
-          const alreadyClean = draft.jobs.some(
+          alreadyClean = draft.jobs.some(
             (job) =>
               job.userId === user.id &&
               job.mode === "trial_photo" &&
@@ -193,7 +194,8 @@ export async function POST(request: Request) {
         kind: "session" as const,
         path: nextPath,
         created,
-        claimGuest: Boolean(previousSidHash && wasGuestSession),
+        claimGuest: wasGuestSession,
+        alreadyClean,
       };
     });
 
@@ -221,7 +223,9 @@ export async function POST(request: Request) {
     const signedIn = readStore().users.find((item) => item.email === email);
     if (signedIn) {
       await rememberAccount(signedIn.id, freshSidHash);
-      if (outcome.claimGuest && previousSidHash) await claimGuestJobsOnTicket(previousSidHash, signedIn.id);
+      if (outcome.claimGuest && previousSidHash) {
+        await claimGuestJobsOnTicket(previousSidHash, signedIn.id, outcome.alreadyClean);
+      }
     }
     return NextResponse.json({ next: outcome.path, created: outcome.created });
   } catch (error) {

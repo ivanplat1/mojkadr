@@ -136,11 +136,12 @@ export async function POST(request: Request) {
     draft.pendingSignups = (draft.pendingSignups ?? []).filter((item) => item.email !== email);
 
     let wasGuestSession = false;
+    let alreadyClean = false;
     if (previousSidHash) {
       const previousSession = draft.sessions.find((item) => item.id === previousSidHash) ?? null;
       wasGuestSession = !previousSession || previousSession.userId === null;
       if (wasGuestSession) {
-        const alreadyClean = draft.jobs.some(
+        alreadyClean = draft.jobs.some(
           (job) =>
             job.userId === user.id &&
             job.mode === "trial_photo" &&
@@ -157,7 +158,7 @@ export async function POST(request: Request) {
       userId: user.id,
       createdAt: new Date().toISOString(),
     });
-    return { ok: true as const, path: nextPath, userId: user.id, claimGuest: wasGuestSession };
+    return { ok: true as const, path: nextPath, userId: user.id, claimGuest: wasGuestSession, alreadyClean };
   });
 
   if (!outcome.ok) {
@@ -168,6 +169,8 @@ export async function POST(request: Request) {
   jar.set(SESSION_COOKIE, freshRawSid, sessionCookieOptions());
   const created = readStore().users.find((item) => item.email === email);
   if (created) await rememberAccount(created.id, freshSidHash);
-  if (outcome.claimGuest && previousSidHash) await claimGuestJobsOnTicket(previousSidHash, outcome.userId);
+  if (outcome.claimGuest && previousSidHash) {
+    await claimGuestJobsOnTicket(previousSidHash, outcome.userId, outcome.alreadyClean);
+  }
   return NextResponse.json({ next: outcome.path });
 }
