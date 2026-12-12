@@ -11,7 +11,6 @@ export function JobActions(props: {
   mode: "trial_photo" | "paid_photo" | "paid_photoshoot";
   editsUsed: number;
   readyCount: number;
-  shots: { id: string; title: string }[];
   returnPath: string;
 }) {
   const [error, setError] = useState<string | null>(null);
@@ -89,18 +88,6 @@ export function JobActions(props: {
             {pending ? "Собираем вариант…" : `Ещё вариант (осталось ${editsLeft})`}
           </button>
         ) : null}
-
-        {!props.watermark
-          ? props.shots.map((shot) => (
-              <a
-                key={shot.id}
-                className="btn btn-rose"
-                href={`/api/jobs/${props.jobId}/shots/${shot.id}?variant=clean`}
-              >
-                Скачать «{shot.title}»
-              </a>
-            ))
-          : null}
 
         <button className="btn btn-ghost" type="button" disabled={pending} onClick={remove}>
           Удалить из галереи

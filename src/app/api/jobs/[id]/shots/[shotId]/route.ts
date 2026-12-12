@@ -14,7 +14,12 @@ export const runtime = "nodejs";
 type Context = { params: Promise<{ id: string; shotId: string }> };
 
 function safeSlugPart(value: string): string {
-  return value.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 64) || "shot";
+  return value.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 64) || "kadr";
+}
+
+function shotNumber(shots: { id: string }[], shotId: string): number {
+  const index = shots.findIndex((item) => item.id === shotId);
+  return index >= 0 ? index + 1 : 1;
 }
 
 export async function GET(request: Request, context: Context) {
@@ -63,14 +68,14 @@ export async function GET(request: Request, context: Context) {
           "Content-Type": "image/svg+xml; charset=utf-8",
           "Cache-Control": "no-store",
           "X-Content-Type-Options": "nosniff",
-          "Content-Disposition": disposition("kadr.svg"),
+          "Content-Disposition": disposition(`${safeSlugPart(job.templateSlug)}-${shotNumber(job.shots, shot.id)}.svg`),
         },
       });
     }
     if (!wantClean && job.watermark) {
       const sparse = job.mode === "trial_photo" && job.editsUsed === 0;
       const svg = buildMarkedSvg(result.bytes, result.mime, sparse);
-      const markedName = `${safeSlugPart(job.templateSlug)}-${safeSlugPart(shot.templateShotId)}.svg`;
+      const markedName = `${safeSlugPart(job.templateSlug)}-${shotNumber(job.shots, shot.id)}.svg`;
       return new NextResponse(svg, {
         headers: {
           "Content-Type": "image/svg+xml; charset=utf-8",
@@ -80,7 +85,7 @@ export async function GET(request: Request, context: Context) {
         },
       });
     }
-    const filename = `${safeSlugPart(job.templateSlug)}-${safeSlugPart(shot.templateShotId)}.jpg`;
+    const filename = `${safeSlugPart(job.templateSlug)}-${shotNumber(job.shots, shot.id)}.jpg`;
     return new NextResponse(new Uint8Array(result.bytes), {
       headers: {
         "Content-Type": result.mime.startsWith("image/") ? result.mime : "image/jpeg",
@@ -100,7 +105,7 @@ export async function GET(request: Request, context: Context) {
     version: job.editsUsed,
   });
 
-  const filename = `${safeSlugPart(job.templateSlug)}-${safeSlugPart(shot.templateShotId)}.svg`;
+  const filename = `${safeSlugPart(job.templateSlug)}-${shotNumber(job.shots, shot.id)}.svg`;
 
   return new NextResponse(svg, {
     headers: {
