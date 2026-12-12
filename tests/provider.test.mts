@@ -9,8 +9,17 @@ import {
 } from "../src/lib/provider-config.ts";
 import { getTemplate } from "../src/lib/templates.ts";
 
-test("по умолчанию остаётся макет", () => {
-  assert.deepEqual(readProviderConfig({}), { provider: "mock" });
+test("без переменных включается Nano Banana, ключа нет", () => {
+  const config = readProviderConfig({});
+  assert.equal(config.provider, "fal");
+  if (config.provider === "fal") {
+    assert.equal(config.model, "nano-banana");
+    assert.equal(config.hasKey, false);
+  }
+});
+
+test("явный макет не зовёт модель", () => {
+  assert.deepEqual(readProviderConfig({ IMAGE_PROVIDER: "mock" }), { provider: "mock" });
 });
 
 test("стартовые модели fal принимаются, Pro нет", () => {

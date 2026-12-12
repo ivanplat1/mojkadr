@@ -24,7 +24,7 @@ export type ProviderConfig =
   | { provider: "invalid"; message: string };
 
 export function readProviderConfig(env: NodeJS.ProcessEnv = process.env): ProviderConfig {
-  const name = (env.IMAGE_PROVIDER ?? "mock").trim() || "mock";
+  const name = (env.IMAGE_PROVIDER ?? "fal").trim() || "fal";
   if (name === "mock") return { provider: "mock" };
   if (name !== "fal") {
     return { provider: "invalid", message: `Провайдер «${name}» не настроен.` };
