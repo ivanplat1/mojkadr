@@ -110,6 +110,7 @@ export default async function ResultPage({ params }: Props) {
         loggedIn={Boolean(viewer.user)}
         mode={job.mode}
         editsUsed={job.editsUsed}
+        readyCount={readyShots.length}
         shots={job.shots.map((shot) => ({ id: shot.id, title: shot.title }))}
         returnPath={`/g/${job.id}`}
       />

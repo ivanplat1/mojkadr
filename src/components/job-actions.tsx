@@ -10,6 +10,7 @@ export function JobActions(props: {
   loggedIn: boolean;
   mode: "trial_photo" | "paid_photo" | "paid_photoshoot";
   editsUsed: number;
+  readyCount: number;
   shots: { id: string; title: string }[];
   returnPath: string;
 }) {
@@ -27,7 +28,39 @@ export function JobActions(props: {
       setError(payload?.message ?? "Не получилось собрать вариант.");
       return;
     }
-    window.location.reload();
+
+    const started = Date.now();
+    while (Date.now() - started < 120_000) {
+      await new Promise((resolve) => window.setTimeout(resolve, 1200));
+      try {
+        const poll = await fetch(`/api/jobs/${props.jobId}/generate`, { method: "POST" });
+        const body = (await poll.json().catch(() => null)) as {
+          status?: string;
+          done?: number;
+          message?: string;
+        } | null;
+        if (!poll.ok || !body?.status) {
+          setPending(false);
+          setError(body?.message ?? "Не получилось собрать вариант.");
+          return;
+        }
+        if (body.status === "ready" && (body.done ?? 0) > props.readyCount) {
+          window.location.reload();
+          return;
+        }
+        if (body.status === "failed" || (body.status === "ready" && body.message)) {
+          setPending(false);
+          setError(body.message ?? "Новый вариант не собрался. Прежнее фото на месте.");
+          return;
+        }
+      } catch {
+        setPending(false);
+        setError("Связь прервалась. Прежнее фото на месте, попробуйте вариант ещё раз.");
+        return;
+      }
+    }
+    setPending(false);
+    setError("Сборка затянулась. Прежнее фото на месте.");
   }
 
   async function remove() {
