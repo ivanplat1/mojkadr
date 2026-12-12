@@ -69,15 +69,24 @@ function safeRequestId(requestId: string): boolean {
   return /^[A-Za-z0-9_-]{8,128}$/.test(requestId);
 }
 
-/** Queue status and result URLs stay on fal's queue host and this model's path. */
+/** Queue records live on the app id. A subpath such as `/edit` is only for submit. */
+function queueAppId(endpoint: string): string | null {
+  if (!safeEndpoint(endpoint)) return null;
+  const [owner, alias] = endpoint.split("/");
+  if (!owner || !alias) return null;
+  return `${owner}/${alias}`;
+}
+
+/** Queue status and result URLs stay on fal's queue host and this app's path. */
 export function allowedQueueUrl(value: string, endpoint: string): boolean {
-  if (!safeEndpoint(endpoint)) return false;
+  const appId = queueAppId(endpoint);
+  if (!appId) return false;
   try {
     const url = new URL(value);
     if (url.protocol !== "https:" || url.hostname !== QUEUE_HOST || url.username || url.password || url.port) return false;
     if (url.search || url.hash) return false;
     const path = url.pathname.replace(/\/$/, "");
-    const prefix = `/${endpoint}/requests/`;
+    const prefix = `/${appId}/requests/`;
     if (!path.startsWith(prefix)) return false;
     const rest = path.slice(prefix.length).split("/");
     if (rest.length === 1) return safeRequestId(rest[0] ?? "");
@@ -90,8 +99,9 @@ export function allowedQueueUrl(value: string, endpoint: string): boolean {
 
 /** Build the queue URLs ourselves so a missing or unexpected address cannot redirect the fetch. */
 export function queueUrlsFor(endpoint: string, requestId: string): { statusUrl: string; responseUrl: string } | null {
-  if (!safeEndpoint(endpoint) || !safeRequestId(requestId)) return null;
-  const base = `https://${QUEUE_HOST}/${endpoint}/requests/${requestId}`;
+  const appId = queueAppId(endpoint);
+  if (!appId || !safeRequestId(requestId)) return null;
+  const base = `https://${QUEUE_HOST}/${appId}/requests/${requestId}`;
   return { statusUrl: `${base}/status`, responseUrl: base };
 }
 

@@ -49,9 +49,11 @@ test("адрес очереди принимается только на queue.f
   const id = "76e98bc8-48d2-4c0b-87e6-8b6d0e0e0e0e";
   const built = queueUrlsFor(endpoint, id);
   assert.ok(built);
+  assert.equal(built.statusUrl, `https://queue.fal.run/fal-ai/nano-banana/requests/${id}/status`);
+  assert.equal(built.responseUrl, `https://queue.fal.run/fal-ai/nano-banana/requests/${id}`);
   assert.equal(allowedQueueUrl(built.statusUrl, endpoint), true);
   assert.equal(allowedQueueUrl(built.responseUrl, endpoint), true);
-  assert.equal(allowedQueueUrl(`https://queue.fal.run/${endpoint}/requests/${id}/status`, endpoint), true);
+  assert.equal(allowedQueueUrl(`https://queue.fal.run/${endpoint}/requests/${id}/status`, endpoint), false);
   assert.equal(allowedQueueUrl(`https://fal.ai/${endpoint}/requests/${id}/status`, endpoint), false);
   assert.equal(allowedQueueUrl(`https://queue.fal.run/fal-ai/other/requests/${id}/status`, endpoint), false);
   assert.equal(allowedQueueUrl("https://queue.fal.run.evil.com/fal-ai/nano-banana/edit/requests/abcdefgh/status", endpoint), false);
