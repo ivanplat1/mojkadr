@@ -280,7 +280,14 @@ export const TEMPLATE_ART: Record<string, TemplateArt> = {
     "/images/templates/muzhskoy-u-okna.webp",
   ),
   "muzhskoy-palto": maleLook("Городской вечер", "center 22%", "#c9c3bb", "#5c564e", "#1e1c1a"),
-  "chernyy-sviter": maleLook("Домашний свет", "center 12%", "#ddd4cb", "#7a6a5e", "#2a2420"),
+  "chernyy-sviter": maleLook(
+    "Домашний свет",
+    "center 18%",
+    "#ddd4cb",
+    "#7a6a5e",
+    "#2a2420",
+    "/images/templates/chernyy-sviter.webp",
+  ),
   "muzhskoy-vecher": maleLook("Тёплый вечер", "center 20%", "#e6d2bc", "#8a5a3c", "#2a1c16"),
   "muzhskoy-den": {
     badge: "6 фото",
