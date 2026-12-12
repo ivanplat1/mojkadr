@@ -353,6 +353,27 @@ export function upsertJobTicket(existing: string | null, job: TicketJob, falKey:
   return signJobTicket([job, ...current.filter((item) => item.id !== job.id)], falKey, now);
 }
 
+/** Bind this browser's guest shots to the account that just signed in. Other accounts stay untouched. */
+export function claimGuestJobs(
+  existing: string | null,
+  previousSessionId: string,
+  userId: string,
+  falKey: string,
+  now = Date.now(),
+): string | null {
+  if (!existing || !SID_RE.test(previousSessionId) || !UUID_RE.test(userId)) return null;
+  const current = readTicketJobs(existing, falKey, now);
+  if (!current) return null;
+  let changed = false;
+  const next = current.map((job) => {
+    if (job.userId !== null || job.sessionId !== previousSessionId) return job;
+    changed = true;
+    return { ...job, userId };
+  });
+  if (!changed) return null;
+  return signJobTicket(next, falKey, now);
+}
+
 /** Empty string clears the cookie. Null leaves it unchanged. */
 export function removeJobTicket(existing: string | null, jobId: string, falKey: string, now = Date.now()): string | null {
   if (!existing) return null;
@@ -429,7 +450,21 @@ export function resolveJob(input: {
   const ticketVisible = Boolean(fromTicket && canAccessJob(fromTicket, input.viewer));
 
   if (local) {
-    if (!canAccessJob(local, input.viewer)) return null;
+    if (!canAccessJob(local, input.viewer)) {
+      // The copy on this disk is still the guest row. The signed ticket already belongs to this account.
+      if (
+        local.userId !== null ||
+        !fromTicket ||
+        fromTicket.userId !== input.viewer.userId ||
+        !input.viewer.userId ||
+        fromTicket.sessionId !== local.sessionId
+      ) {
+        return null;
+      }
+      const claimed = fresherJob(fromTicket, local);
+      const job = claimed.userId === fromTicket.userId ? claimed : { ...claimed, userId: fromTicket.userId };
+      return { job, persist: true };
+    }
     if (!fromTicket || !ticketVisible || (local.userId !== null && fromTicket.userId !== local.userId)) {
       return { job: local, persist: false };
     }

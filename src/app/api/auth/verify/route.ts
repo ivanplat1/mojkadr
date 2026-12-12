@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 
 import { issueLoginProof, rememberAccount } from "@/lib/account-session";
+import { claimGuestJobsOnTicket } from "@/lib/load-job";
 import { normalizeEmail, safeNextPath, validEmail, validPassword } from "@/lib/input";
 import { hashSessionId, verifyPassword } from "@/lib/password";
 import { attachSessionJobs } from "@/lib/policy";
@@ -134,9 +135,10 @@ export async function POST(request: Request) {
     draft.users.push(user);
     draft.pendingSignups = (draft.pendingSignups ?? []).filter((item) => item.email !== email);
 
+    let wasGuestSession = false;
     if (previousSidHash) {
       const previousSession = draft.sessions.find((item) => item.id === previousSidHash) ?? null;
-      const wasGuestSession = !previousSession || previousSession.userId === null;
+      wasGuestSession = !previousSession || previousSession.userId === null;
       if (wasGuestSession) {
         const alreadyClean = draft.jobs.some(
           (job) =>
@@ -155,7 +157,7 @@ export async function POST(request: Request) {
       userId: user.id,
       createdAt: new Date().toISOString(),
     });
-    return { ok: true as const, path: nextPath };
+    return { ok: true as const, path: nextPath, userId: user.id, claimGuest: wasGuestSession };
   });
 
   if (!outcome.ok) {
@@ -166,5 +168,6 @@ export async function POST(request: Request) {
   jar.set(SESSION_COOKIE, freshRawSid, sessionCookieOptions());
   const created = readStore().users.find((item) => item.email === email);
   if (created) await rememberAccount(created.id, freshSidHash);
+  if (outcome.claimGuest && previousSidHash) await claimGuestJobsOnTicket(previousSidHash, outcome.userId);
   return NextResponse.json({ next: outcome.path });
 }

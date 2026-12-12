@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { fresherJob, resolveJob, signJobTicket, type TicketJob } from "../src/lib/job-ticket.ts";
+import { claimGuestJobs, fresherJob, resolveJob, signJobTicket, type TicketJob } from "../src/lib/job-ticket.ts";
 
 const KEY = "test-fal-key";
 
@@ -96,6 +96,34 @@ test("старая гостевая сессия не открывает кад�
   });
   assert.equal(owner?.job.userId, "user-1");
   assert.equal(owner?.job.id, owned.id);
+});
+
+test("после входа гостевой кадр открывается новой сессии и не чужому", () => {
+  const guest = sampleJob();
+  const userId = "33333333-3333-4333-8333-333333333333";
+  const token = signJobTicket([guest], KEY);
+  const claimed = claimGuestJobs(token, guest.sessionId, userId, KEY);
+  assert.ok(claimed);
+  const owner = { sid: "c".repeat(64), userId };
+  const opened = resolveJob({
+    localJobs: [guest],
+    token: claimed,
+    falKey: KEY,
+    viewer: owner,
+    jobId: guest.id,
+  });
+  assert.equal(opened?.job.userId, userId);
+  assert.equal(opened?.persist, true);
+
+  const stranger = resolveJob({
+    localJobs: [],
+    token: claimed,
+    falKey: KEY,
+    viewer: { sid: guest.sessionId, userId: null },
+    jobId: guest.id,
+  });
+  assert.equal(stranger, null);
+  assert.equal(claimGuestJobs(token, "b".repeat(64), userId, KEY), null);
 });
 
 test("номер запроса fal сохраняется и не стирается более старой копией", () => {

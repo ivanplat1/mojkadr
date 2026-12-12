@@ -17,6 +17,7 @@ import {
   verifyPassword,
 } from "@/lib/password";
 import { checkLoginProof, issueLoginProof, readAccountTicket, rememberAccount } from "@/lib/account-session";
+import { claimGuestJobsOnTicket } from "@/lib/load-job";
 import { attachSessionJobs } from "@/lib/policy";
 import {
   PayloadTooLargeError,
@@ -164,9 +165,10 @@ export async function POST(request: Request) {
       const proof = issueLoginProof(user.id, password);
       if (proof) user.loginProof = proof;
 
+      let wasGuestSession = false;
       if (previousSidHash) {
         const previousSession = draft.sessions.find((item) => item.id === previousSidHash) ?? null;
-        const wasGuestSession = !previousSession || previousSession.userId === null;
+        wasGuestSession = !previousSession || previousSession.userId === null;
         if (wasGuestSession) {
           const alreadyClean = draft.jobs.some(
             (job) =>
@@ -186,7 +188,13 @@ export async function POST(request: Request) {
         createdAt: new Date().toISOString(),
       });
 
-      return { ok: true as const, kind: "session" as const, path: nextPath, created };
+      return {
+        ok: true as const,
+        kind: "session" as const,
+        path: nextPath,
+        created,
+        claimGuest: Boolean(previousSidHash && wasGuestSession),
+      };
     });
 
     if (!outcome.ok) {
@@ -211,7 +219,10 @@ export async function POST(request: Request) {
     const jar = await cookies();
     jar.set(SESSION_COOKIE, freshRawSid, sessionCookieOptions());
     const signedIn = readStore().users.find((item) => item.email === email);
-    if (signedIn) await rememberAccount(signedIn.id, freshSidHash);
+    if (signedIn) {
+      await rememberAccount(signedIn.id, freshSidHash);
+      if (outcome.claimGuest && previousSidHash) await claimGuestJobsOnTicket(previousSidHash, signedIn.id);
+    }
     return NextResponse.json({ next: outcome.path, created: outcome.created });
   } catch (error) {
     console.error(error);

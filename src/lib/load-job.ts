@@ -5,6 +5,7 @@ import { cookies } from "next/headers";
 import {
   JOB_TICKET_COOKIE,
   jobTicketCookieOptions,
+  claimGuestJobs,
   fresherJob,
   readTicketJobs,
   removeJobTicket,
@@ -96,6 +97,17 @@ export async function loadJobsForViewer(): Promise<Job[]> {
     }
   }
   return visible;
+}
+
+/** After sign-in, the new session can open the guest trial that lived only in the signed cookie. */
+export async function claimGuestJobsOnTicket(previousSessionId: string, userId: string): Promise<void> {
+  const key = falKey();
+  if (!key || !previousSessionId || !userId) return;
+  const jar = await cookies();
+  const existing = jar.get(JOB_TICKET_COOKIE)?.value ?? null;
+  const next = claimGuestJobs(existing, previousSessionId, userId, key);
+  if (!next) return;
+  jar.set(JOB_TICKET_COOKIE, next, jobTicketCookieOptions());
 }
 
 /** Remember the job for the next instance. The cookie holds metadata and fal URLs, never image bytes. */
