@@ -43,7 +43,10 @@ export async function POST(request: Request, context: Context) {
       if (!job || !canAccessJob(job, { sid: viewer.sid, userId: viewer.user?.id ?? null })) {
         return { status: 404 as const, message: "Результат не найден.", job: null as Job | null };
       }
-      const familyHold = job.provider === "fal" ? familyModelHold(getTemplate(job.templateSlug)?.audience ?? "self") : null;
+      const familyHold =
+        job.provider === "fal"
+          ? familyModelHold(getTemplate(job.templateSlug)?.audience ?? "self", Boolean(job.childPhotoAt))
+          : null;
       if (familyHold) {
         return { status: 400 as const, message: familyHold, job: null as Job | null };
       }

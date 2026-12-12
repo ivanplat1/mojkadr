@@ -29,10 +29,10 @@ export function startErrorMessage(decision: Extract<StartDecision, { ok: false }
   }
 }
 
-/** Family looks can include a child. They stay off the live model until a parent consent exists. */
-export function familyModelHold(audience: "self" | "couple" | "family"): string | null {
-  if (audience !== "family") return null;
-  return "Семейные образы с детьми пока не отправляются в модель. Для них нужно отдельное согласие родителя.";
+/** Family looks can include a child. The user marks that on the form; the service does not inspect the photo. */
+export function familyModelHold(audience: "self" | "couple" | "family", childPhotoConfirmed = false): string | null {
+  if (audience !== "family" || childPhotoConfirmed) return null;
+  return "Отметьте галочку: на фото есть ребёнок, и вы подтверждаете эту загрузку.";
 }
 
 export function editErrorMessage(reason: "edit_closed" | "edit_limit"): string {

@@ -47,6 +47,7 @@ export function CreateForm(props: {
   max: number;
   submitLabel: string;
   crossBorder?: boolean;
+  childPhoto?: boolean;
 }) {
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -90,6 +91,11 @@ export function CreateForm(props: {
     if (problem) {
       setPending(false);
       setError(problem);
+      return;
+    }
+    if (props.childPhoto && data.get("child") !== "on") {
+      setPending(false);
+      setError("Отметьте галочку для фото с ребёнком.");
       return;
     }
 
@@ -155,6 +161,13 @@ export function CreateForm(props: {
           <a href="/offer">Оферта</a>
         </span>
       </label>
+
+      {props.childPhoto ? (
+        <label className="consent-row">
+          <input name="child" type="checkbox" required />
+          <span>На фото есть ребёнок. Я подтверждаю эту загрузку и сам отвечаю за снимок.</span>
+        </label>
+      ) : null}
 
       {props.crossBorder ? (
         <>

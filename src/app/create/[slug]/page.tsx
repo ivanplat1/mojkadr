@@ -4,7 +4,6 @@ import { notFound } from "next/navigation";
 
 import { CreateForm } from "@/components/create-form";
 import { ArtCanvas } from "@/components/template-artwork";
-import { familyModelHold } from "@/lib/messages";
 import { TOKENS } from "@/lib/policy";
 import { readProviderConfig } from "@/lib/provider-config";
 import { tokenCost } from "@/lib/pricing";
@@ -63,8 +62,6 @@ export default async function CreatePage({ params, searchParams }: Props) {
 
   const provider = readProviderConfig();
   const crossBorder = provider.provider === "fal";
-  const familyHold = crossBorder ? familyModelHold(template.audience) : null;
-  if (familyHold) block = familyHold;
   const showTrial = intent === "trial" || (intent === "photo" && !viewer.user && trialAvailable);
   const loginHref = `/login?next=${encodeURIComponent(intent === "set" ? `/create/${template.slug}?mode=set` : `/create/${template.slug}`)}`;
 
@@ -104,7 +101,6 @@ export default async function CreatePage({ params, searchParams }: Props) {
           {block ? (
             <div className="alert alert-warn">
               <p>{block}</p>
-              {!familyHold ? (
               <div className="action-bar" style={{ marginBottom: 0 }}>
                 {!viewer.user ? (
                   <Link className="btn btn-rose" href={loginHref}>
@@ -121,7 +117,6 @@ export default async function CreatePage({ params, searchParams }: Props) {
                   </Link>
                 ) : null}
               </div>
-              ) : null}
             </div>
           ) : (
             <CreateForm
@@ -131,6 +126,7 @@ export default async function CreatePage({ params, searchParams }: Props) {
               max={template.input.max}
               submitLabel={submitLabel}
               crossBorder={crossBorder}
+              childPhoto={template.audience === "family"}
             />
           )}
         </div>

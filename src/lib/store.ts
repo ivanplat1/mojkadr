@@ -100,6 +100,8 @@ export type Job = {
   lockUntil?: string;
   lockedShotId?: string;
   transferConsentAt?: string;
+  /** Пользователь отметил, что на фото есть ребёнок и подтверждает загрузку. */
+  childPhotoAt?: string;
 };
 
 export type StoreData = {

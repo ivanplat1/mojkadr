@@ -115,7 +115,8 @@ export async function POST(request: Request) {
   if (uploadError) {
     return NextResponse.json({ message: uploadError }, { status: 400 });
   }
-  const familyHold = provider.provider === "fal" ? familyModelHold(template.audience) : null;
+  const childPhotoConfirmed = form.get("child") === "on";
+  const familyHold = provider.provider === "fal" ? familyModelHold(template.audience, childPhotoConfirmed) : null;
   if (familyHold) {
     return NextResponse.json({ message: familyHold }, { status: 400 });
   }
@@ -223,6 +224,7 @@ export async function POST(request: Request) {
     createdAt: new Date().toISOString(),
     provider: useFal ? "fal" : "mock",
     ...(useFal ? { falModel: provider.model, transferConsentAt: new Date().toISOString() } : {}),
+    ...(childPhotoConfirmed ? { childPhotoAt: new Date().toISOString() } : {}),
   };
 
   let trialError: "TRIAL_USED" | "TRIAL_BUDGET" | null = null;

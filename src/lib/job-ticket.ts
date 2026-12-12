@@ -51,6 +51,7 @@ export type TicketJob = {
   lockUntil?: string;
   lockedShotId?: string;
   transferConsentAt?: string;
+  childPhotoAt?: string;
 };
 
 export type JobViewer = { sid: string | null; userId: string | null };
@@ -232,6 +233,7 @@ export function sanitizeJob(value: unknown): TicketJob | null {
   const error = optionalText(record.error, 500);
   const lockUntil = optionalText(record.lockUntil, 40);
   const transferConsentAt = optionalText(record.transferConsentAt, 40);
+  const childPhotoAt = optionalText(record.childPhotoAt, 40);
   const userId = userIdOf(record.userId);
   if (
     !id ||
@@ -255,7 +257,8 @@ export function sanitizeJob(value: unknown): TicketJob | null {
     falModel === null ||
     error === null ||
     lockUntil === null ||
-    transferConsentAt === null
+    transferConsentAt === null ||
+    childPhotoAt === null
   ) {
     return null;
   }
@@ -296,6 +299,7 @@ export function sanitizeJob(value: unknown): TicketJob | null {
     ...(lockUntil ? { lockUntil } : {}),
     ...(lockedShotId ? { lockedShotId } : {}),
     ...(transferConsentAt ? { transferConsentAt } : {}),
+    ...(childPhotoAt ? { childPhotoAt } : {}),
   };
   return job;
 }

@@ -22,14 +22,15 @@ test("после входа чистое пробное фото не проси
   assert.doesNotMatch(text, /войти/);
 });
 
-test("семейный образ с детьми не уходит в модель без согласия родителя", () => {
+test("семейное фото с ребёнком уходит в модель только после галочки", () => {
   const family = templates.filter((template) => template.audience === "family");
   assert.ok(family.length > 0);
   for (const template of family) {
     assert.equal(
       familyModelHold(template.audience),
-      "Семейные образы с детьми пока не отправляются в модель. Для них нужно отдельное согласие родителя.",
+      "Отметьте галочку: на фото есть ребёнок, и вы подтверждаете эту загрузку.",
     );
+    assert.equal(familyModelHold(template.audience, true), null);
   }
   assert.equal(familyModelHold("self"), null);
   assert.equal(familyModelHold("couple"), null);

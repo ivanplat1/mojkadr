@@ -3,9 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { TemplatePhotos } from "@/components/template-photos";
-import { familyModelHold } from "@/lib/messages";
 import { TOKENS } from "@/lib/policy";
-import { readProviderConfig } from "@/lib/provider-config";
 import { tokenCost } from "@/lib/pricing";
 import { getTemplateArt } from "@/lib/template-art";
 import { audienceLabel, genderLabel, getTemplate, kindLabel } from "@/lib/templates";
@@ -27,7 +25,6 @@ export default async function TemplatePage({ params }: Props) {
   const art = getTemplateArt(template.slug);
   const trialAvailable = !viewer.user && !viewer.trialUsed;
   const cost = tokenCost(template.kind);
-  const familyHold = readProviderConfig().provider === "fal" ? familyModelHold(template.audience) : null;
   const loginSet = `/login?next=${encodeURIComponent(`/create/${template.slug}?mode=set`)}`;
   const loginPhoto = `/login?next=${encodeURIComponent(`/create/${template.slug}`)}`;
 
@@ -123,7 +120,7 @@ export default async function TemplatePage({ params }: Props) {
               <br />
               <span>{template.kind === "photoshoot" ? "За всю серию из 6 фото" : "За готовый кадр после входа"}</span>
             </div>
-            {trialAvailable && !familyHold ? <span className="pack-price-chip">1-е фото бесплатно</span> : null}
+            {trialAvailable ? <span className="pack-price-chip">1-е фото бесплатно</span> : null}
           </div>
 
           <p className="muted" style={{ margin: 0 }}>
@@ -131,11 +128,7 @@ export default async function TemplatePage({ params }: Props) {
           </p>
 
           <div className="form-stack" style={{ gap: 10 }}>
-            {familyHold ? (
-              <div className="alert alert-warn">
-                <p>{familyHold}</p>
-              </div>
-            ) : template.kind === "photo" ? (
+            {template.kind === "photo" ? (
               trialAvailable ? (
                 <Link className="btn btn-rose btn-lg" href={`/create/${template.slug}`}>
                   Создать фото бесплатно

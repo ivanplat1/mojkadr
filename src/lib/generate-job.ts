@@ -85,7 +85,7 @@ export async function advanceJob(jobId: string): Promise<AdvanceResult | null> {
   try {
     const job = (await snapshotJob(jobId)) ?? null;
     const template = job ? getTemplate(job.templateSlug) : undefined;
-    const familyHold = template ? familyModelHold(template.audience) : null;
+    const familyHold = template ? familyModelHold(template.audience, Boolean(job?.childPhotoAt)) : null;
     if (familyHold) {
       await failShot(jobId, claimed.shotId, familyHold);
       return advanceSnapshot(jobId);
