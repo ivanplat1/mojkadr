@@ -22,6 +22,8 @@ export type User = {
   passwordHash?: string;
   tokens: number;
   createdAt: string;
+  /** Пакеты, уже начисленные заглушкой оплаты. Каждый — один раз. */
+  stubPacks?: string[];
 };
 
 export type Session = {

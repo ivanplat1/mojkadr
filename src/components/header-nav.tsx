@@ -150,7 +150,7 @@ export function HeaderNav({ user, counts }: HeaderNavProps) {
               </>
             ) : (
               <Link className="site-nav-link hide-xs" href="/login" onClick={closeAll}>
-                Войти
+                Регистрация
               </Link>
             )}
 
@@ -287,7 +287,7 @@ export function HeaderNav({ user, counts }: HeaderNavProps) {
                 </>
               ) : (
                 <Link className="btn btn-outline btn-rose-sm" href="/login" onClick={closeAll}>
-                  Войти по почте
+                  Регистрация
                 </Link>
               )}
             </div>

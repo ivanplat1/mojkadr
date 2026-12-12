@@ -18,11 +18,11 @@ export default async function LoginPage({ searchParams }: Props) {
       <div className="auth-card">
         <p className="page-eyebrow">Аккаунт МойКадр</p>
         <h1 className="display-title" style={{ fontSize: "2rem", marginBottom: 10 }}>
-          Заберите уже собранное фото
+          Регистрация и вход
         </h1>
         <p className="muted" style={{ marginTop: 0, marginBottom: 22 }}>
-          Регистрация не стирает пробный кадр. Новым аккаунтам начислим{" "}
-          <strong>{formatTokens(TOKENS.welcome)}</strong>, а с пробного фото снимем водяной знак.
+          Новый аккаунт получает <strong>{formatTokens(TOKENS.welcome)}</strong>. Если пробный кадр уже собран,
+          он останется в галерее, а водяной знак с него снимем.
         </p>
 
         <LoginForm nextPath={nextPath} />

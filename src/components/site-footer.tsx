@@ -58,7 +58,7 @@ export function SiteFooter() {
                 <Link href="/#faq">Частые вопросы</Link>
               </li>
               <li>
-                <Link href="/login">Вход по почте</Link>
+                <Link href="/login">Регистрация и вход</Link>
               </li>
             </ul>
           </div>

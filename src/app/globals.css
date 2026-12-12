@@ -2368,6 +2368,23 @@ input {
   font-weight: 700;
 }
 
+.stub-checkout {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.stub-checkout .field-group {
+  margin: 0;
+  text-align: left;
+  font-size: 0.84rem;
+}
+
+.price-card > .btn {
+  margin-top: auto;
+}
+
 .price-card h2 {
   margin: 0;
   font-family: var(--font-display);

@@ -49,6 +49,30 @@ function look(
   };
 }
 
+function maleLook(
+  mood: string,
+  position: string,
+  bgFrom: string,
+  bgVia: string,
+  bgTo: string,
+): TemplateArt {
+  const art = look(
+    "/images/templates/muzhskoy-portret.webp",
+    mood,
+    bgFrom,
+    bgVia,
+    bgTo,
+    "#f6e7d4",
+    "#C2562E",
+    "window",
+  );
+  art.badge = "Мужской кадр";
+  art.main.imagePosition = position;
+  art.sideTop.imagePosition = "center 8%";
+  art.sideBottom.imagePosition = "center 30%";
+  return art;
+}
+
 function series(
   frames: string[],
   moods: string[],
@@ -237,6 +261,58 @@ export const TEMPLATE_ART: Record<string, TemplateArt> = {
       image: "/images/templates/muzhskoy-portret.webp",
       imagePosition: "center 10%",
     },
+  },
+  "delovoy-portret": maleLook("Деловой свет", "center 14%", "#d5d0c8", "#6e655c", "#2c2824"),
+  "muzhskoy-u-okna": maleLook("Дневной свет", "center 18%", "#e4d3c0", "#a88462", "#4a3428"),
+  "muzhskoy-palto": maleLook("Городской вечер", "center 22%", "#c9c3bb", "#5c564e", "#1e1c1a"),
+  "chernyy-sviter": maleLook("Домашний свет", "center 12%", "#ddd4cb", "#7a6a5e", "#2a2420"),
+  "muzhskoy-vecher": maleLook("Тёплый вечер", "center 20%", "#e6d2bc", "#8a5a3c", "#2a1c16"),
+  "muzhskoy-den": {
+    badge: "6 фото",
+    main: {
+      bgFrom: "#d7c3ae",
+      bgVia: "#8d6b52",
+      bgTo: "#3a2a22",
+      glow: "#f6e7d4",
+      accent: "#C2562E",
+      ink: "#fffaf5",
+      motif: "window",
+      mood: "У окна",
+      image: "/images/templates/muzhskoy-portret.webp",
+      imagePosition: "center 16%",
+    },
+    sideTop: {
+      bgFrom: "#d5d0c8",
+      bgVia: "#6e655c",
+      bgTo: "#2c2824",
+      glow: "#f4f1ec",
+      accent: "#8d6b52",
+      ink: "#fffaf5",
+      motif: "city",
+      mood: "В пиджаке",
+      image: "/images/templates/muzhskoy-portret.webp",
+      imagePosition: "center 10%",
+    },
+    sideBottom: {
+      bgFrom: "#c9c3bb",
+      bgVia: "#5c564e",
+      bgTo: "#1e1c1a",
+      glow: "#ece8e2",
+      accent: "#C2562E",
+      ink: "#fffaf5",
+      motif: "walk",
+      mood: "На улице",
+      image: "/images/templates/muzhskoy-portret.webp",
+      imagePosition: "center 28%",
+    },
+    frames: [
+      "/images/templates/muzhskoy-portret.webp",
+      "/images/templates/muzhskoy-portret.webp",
+      "/images/templates/muzhskoy-portret.webp",
+      "/images/templates/muzhskoy-portret.webp",
+      "/images/templates/muzhskoy-portret.webp",
+      "/images/templates/muzhskoy-portret.webp",
+    ],
   },
   "den-rozhdeniya": {
     badge: "Праздничный кадр",

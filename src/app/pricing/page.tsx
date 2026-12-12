@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { StubCheckout } from "@/components/stub-checkout";
 import { TOKENS } from "@/lib/policy";
 import { PACKS, formatRub, rubForTokens } from "@/lib/pricing";
 import { readViewer } from "@/lib/viewer";
@@ -24,7 +25,8 @@ export default async function PricingPage() {
         <p className="page-lede">
           Одно фото стоит {formatTokens(TOKENS.photo)}, фотосессия из шести кадров — {formatTokens(TOKENS.photoshoot)}.
           Пакет «Старт» за 499 ₽ даёт 20 фото (24,95 ₽ за кадр), пакет «Максимум» за 990 ₽ — 50 фото (19,80 ₽ за кадр).
-          При регистрации начисляется {TOKENS.welcome} бесплатных токенов.
+          При регистрации начисляется {TOKENS.welcome} бесплатных токенов — этого хватает на пять одиночных фото, но не на набор из шести.
+          Карта не подключена: заглушка начисляет выбранный пакет один раз, если пароль верный.
         </p>
       </header>
 
@@ -51,12 +53,17 @@ export default async function PricingPage() {
 
               <p className="price-note">{pack.note}</p>
 
-              <Link
-                className={isBest ? "btn btn-rose btn-lg" : "btn btn-dark btn-lg"}
-                href={viewer.user ? "/templates" : "/login?next=/pricing"}
-              >
-                {viewer.user ? "Выбрать образ" : `Выбрать «${pack.title}»`}
-              </Link>
+              {viewer.user ? (
+                <StubCheckout
+                  packId={pack.id}
+                  featured={isBest}
+                  granted={viewer.user.stubPacks?.includes(pack.id) ?? false}
+                />
+              ) : (
+                <Link className={isBest ? "btn btn-rose btn-lg" : "btn btn-dark btn-lg"} href="/login?next=/pricing">
+                  {`Выбрать «${pack.title}»`}
+                </Link>
+              )}
             </article>
           );
         })}

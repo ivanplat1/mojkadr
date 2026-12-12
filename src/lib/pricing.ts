@@ -44,3 +44,7 @@ export function formatRub(value: number): string {
 export function tokenCost(kind: "photo" | "photoshoot"): number {
   return kind === "photo" ? TOKENS.photo : TOKENS.photoshoot;
 }
+
+export function findPack(id: string): TokenPack | undefined {
+  return PACKS.find((pack) => pack.id === id);
+}

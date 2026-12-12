@@ -479,9 +479,9 @@ export default async function HomePage() {
 
                   <Link
                     className={isBest ? "btn btn-rose btn-lg" : "btn btn-dark btn-lg"}
-                    href={viewer.user ? "/templates" : "/login?next=/pricing"}
+                    href={viewer.user ? "/pricing" : "/login?next=/pricing"}
                   >
-                    {viewer.user ? "Выбрать образ" : `Выбрать «${pack.title}»`}
+                    {viewer.user ? `Пополнить «${pack.title}»` : `Выбрать «${pack.title}»`}
                   </Link>
                 </article>
               );
