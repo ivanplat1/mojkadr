@@ -279,7 +279,14 @@ export const TEMPLATE_ART: Record<string, TemplateArt> = {
     "#4a3428",
     "/images/templates/muzhskoy-u-okna.webp",
   ),
-  "muzhskoy-palto": maleLook("Городской вечер", "center 22%", "#c9c3bb", "#5c564e", "#1e1c1a"),
+  "muzhskoy-palto": maleLook(
+    "Городской вечер",
+    "center 16%",
+    "#c9c3bb",
+    "#5c564e",
+    "#1e1c1a",
+    "/images/templates/muzhskoy-palto.webp",
+  ),
   "chernyy-sviter": maleLook(
     "Домашний свет",
     "center 18%",
