@@ -6,6 +6,7 @@ import { JobActions } from "@/components/job-actions";
 import { JobProgress } from "@/components/job-progress";
 import { ShotPhotos } from "@/components/shot-photos";
 import { formatWhen } from "@/lib/format";
+import { readShotResult } from "@/lib/job-files";
 import { loadJobForViewer } from "@/lib/load-job";
 import { TOKENS } from "@/lib/policy";
 import { readViewer } from "@/lib/viewer";
@@ -24,7 +25,16 @@ export default async function ResultPage({ params }: Props) {
   const editsLeft = TOKENS.freeEdits - job.editsUsed;
   const pending = job.status === "queued";
   const failed = job.status === "failed";
-  const readyShots = job.shots.filter((shot) => job.provider !== "fal" || shot.ready);
+  const readyShots = job.shots.filter((shot) => {
+    if (job.provider !== "fal") return true;
+    if (!shot.ready) return false;
+    if (shot.resultUrl) return true;
+    try {
+      return Boolean(readShotResult(job.id, shot.id));
+    } catch {
+      return false;
+    }
+  });
 
   return (
     <div className="container" style={{ paddingBottom: 56 }}>
@@ -103,12 +113,6 @@ export default async function ResultPage({ params }: Props) {
         shots={job.shots.map((shot) => ({ id: shot.id, title: shot.title }))}
         returnPath={`/g/${job.id}`}
       />
-
-      <p style={{ marginTop: 24 }}>
-        <Link className="btn btn-outline" href="/gallery">
-          ← Вернуться в галерею
-        </Link>
-      </p>
     </div>
   );
 }
