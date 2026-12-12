@@ -12,7 +12,7 @@ import {
   decideEdit,
   decideStart,
 } from "../src/lib/policy.ts";
-import { templates } from "../src/lib/templates.ts";
+import { filterTemplates, templates } from "../src/lib/templates.ts";
 
 const guest = { isAuthenticated: false, tokens: 0, trialUsed: false };
 
@@ -129,10 +129,26 @@ test("каталог держит только фото и наборы нужн
       assert.ok(template.input.min >= 2);
       assert.ok(template.input.max <= 4);
     }
+    if (template.audience === "self") {
+      assert.ok(template.gender === "male" || template.gender === "female");
+    } else {
+      assert.equal(template.gender, undefined);
+    }
     const title = `${template.title} ${template.summary}`.toLowerCase();
     assert.equal(title.includes("резюме"), false);
     assert.equal(title.includes("linkedin"), false);
   }
+  const men = filterTemplates({ gender: "male" });
+  assert.ok(men.length > 0);
+  assert.ok(men.every((template) => template.gender === "male"));
+  assert.ok(men.some((template) => template.slug === "muzhskoy-den"));
+  assert.equal(men.some((template) => template.slug === "svet-u-okna"), false);
+  const women = filterTemplates({ gender: "female" });
+  assert.ok(women.every((template) => template.gender === "female"));
+  assert.equal(
+    women.some((template) => template.audience === "couple" || template.audience === "family"),
+    false,
+  );
 });
 
 test("цены двух стартовых тарифов сходятся с расчётом", () => {

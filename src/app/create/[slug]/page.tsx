@@ -8,7 +8,7 @@ import { TOKENS } from "@/lib/policy";
 import { readProviderConfig } from "@/lib/provider-config";
 import { tokenCost } from "@/lib/pricing";
 import { getTemplateArt } from "@/lib/template-art";
-import { audienceLabel, getTemplate, kindLabel } from "@/lib/templates";
+import { audienceLabel, genderLabel, getTemplate, kindLabel } from "@/lib/templates";
 import { readViewer } from "@/lib/viewer";
 import { formatTokens } from "@/lib/words";
 
@@ -82,6 +82,7 @@ export default async function CreatePage({ params, searchParams }: Props) {
         </nav>
         <p className="page-eyebrow">
           {kindLabel[template.kind]} · {audienceLabel[template.audience]}
+          {template.gender ? ` · ${genderLabel[template.gender]}` : ""}
         </p>
         <h1 className="page-title">
           {showTrial ? "Собрать пробное фото" : intent === "set" ? "Собрать фотосессию из 6 кадров" : "Собрать новое фото"}

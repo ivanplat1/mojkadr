@@ -13,6 +13,8 @@ export async function SiteHeader() {
     couple: templates.filter((item) => item.audience === "couple").length,
     family: templates.filter((item) => item.audience === "family").length,
     trends: templates.filter((item) => item.trend).length,
+    male: templates.filter((item) => item.gender === "male").length,
+    female: templates.filter((item) => item.gender === "female").length,
   };
 
   return (

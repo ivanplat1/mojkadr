@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ArtCanvas } from "@/components/template-artwork";
 import { tokenCost } from "@/lib/pricing";
 import { getTemplateArt } from "@/lib/template-art";
-import { audienceLabel, kindLabel, type Template } from "@/lib/templates";
+import { audienceLabel, genderLabel, kindLabel, type Template } from "@/lib/templates";
 import { formatTokens } from "@/lib/words";
 
 export function TemplateCard({ template }: { template: Template }) {
@@ -39,6 +39,7 @@ export function TemplateCard({ template }: { template: Template }) {
         <div className="template-tile-meta">
           <span>{kindLabel[template.kind]}</span>
           <span>{audienceLabel[template.audience]}</span>
+          {template.gender ? <span>{genderLabel[template.gender]}</span> : null}
         </div>
         <h3 className="template-tile-title">{template.title}</h3>
         <p className="template-tile-summary">{template.summary}</p>

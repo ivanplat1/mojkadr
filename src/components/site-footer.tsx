@@ -39,6 +39,12 @@ export function SiteFooter() {
               <li>
                 <Link href="/templates?audience=family">Семейные образы</Link>
               </li>
+              <li>
+                <Link href="/templates?gender=male">Мужские</Link>
+              </li>
+              <li>
+                <Link href="/templates?gender=female">Женские</Link>
+              </li>
             </ul>
           </div>
 

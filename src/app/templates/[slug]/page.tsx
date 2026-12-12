@@ -6,7 +6,7 @@ import { TemplatePhotos } from "@/components/template-photos";
 import { TOKENS } from "@/lib/policy";
 import { tokenCost } from "@/lib/pricing";
 import { getTemplateArt } from "@/lib/template-art";
-import { audienceLabel, getTemplate, kindLabel } from "@/lib/templates";
+import { audienceLabel, genderLabel, getTemplate, kindLabel } from "@/lib/templates";
 import { readViewer } from "@/lib/viewer";
 import { formatTokens } from "@/lib/words";
 
@@ -40,6 +40,7 @@ export default async function TemplatePage({ params }: Props) {
         </nav>
         <p className="page-eyebrow">
           {kindLabel[template.kind]} · {audienceLabel[template.audience]}
+          {template.gender ? ` · ${genderLabel[template.gender]}` : ""}
         </p>
         <h1 className="page-title">{template.title}</h1>
         <p className="page-lede">{template.summary}</p>

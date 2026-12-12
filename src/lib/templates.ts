@@ -1,5 +1,6 @@
 export type Audience = "self" | "couple" | "family";
 export type TemplateKind = "photo" | "photoshoot";
+export type Gender = "male" | "female";
 
 export type TemplateShot = {
   id: string;
@@ -17,6 +18,8 @@ export type Template = {
   shots: TemplateShot[];
   /** Shown in the home carousel and the «Тренды» catalog filter. */
   trend?: boolean;
+  /** Set for a solo look. Couple and family templates stay out of these filters. */
+  gender?: Gender;
 };
 
 export const audienceLabel: Record<Audience, string> = {
@@ -28,6 +31,11 @@ export const audienceLabel: Record<Audience, string> = {
 export const kindLabel: Record<TemplateKind, string> = {
   photo: "Одно фото",
   photoshoot: "Фотосессия",
+};
+
+export const genderLabel: Record<Gender, string> = {
+  male: "Мужской",
+  female: "Женский",
 };
 
 const selfInput = {
@@ -72,7 +80,7 @@ function shoot(
   return { slug, title, kind: "photoshoot", audience, summary, input, shots, ...(trend ? { trend: true } : {}) };
 }
 
-export const templates: Template[] = [
+const catalog: Template[] = [
   photo(
     "svet-u-okna",
     "Свет у окна",
@@ -446,6 +454,24 @@ export const templates: Template[] = [
   ),
 ];
 
+const maleSlugs = new Set([
+  "muzhskoy-portret",
+  "delovoy-portret",
+  "muzhskoy-u-okna",
+  "muzhskoy-palto",
+  "chernyy-sviter",
+  "muzhskoy-vecher",
+  "muzhskoy-den",
+  "v-mashine",
+  "retro-nuar",
+  "ostrye-kozyrki",
+]);
+
+export const templates: Template[] = catalog.map((template) => {
+  if (template.audience !== "self") return template;
+  return { ...template, gender: maleSlugs.has(template.slug) ? "male" : "female" };
+});
+
 export function getTemplate(slug: string): Template | undefined {
   return templates.find((template) => template.slug === slug);
 }
@@ -453,6 +479,7 @@ export function getTemplate(slug: string): Template | undefined {
 export function filterTemplates(filters: {
   kind?: string;
   audience?: string;
+  gender?: string;
   trend?: boolean;
 }): Template[] {
   return templates.filter((template) => {
@@ -461,6 +488,9 @@ export function filterTemplates(filters: {
     }
     if (filters.audience === "self" || filters.audience === "couple" || filters.audience === "family") {
       if (template.audience !== filters.audience) return false;
+    }
+    if (filters.gender === "male" || filters.gender === "female") {
+      if (template.gender !== filters.gender) return false;
     }
     if (filters.trend && !template.trend) return false;
     return true;

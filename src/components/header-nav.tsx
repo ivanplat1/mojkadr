@@ -18,6 +18,8 @@ type HeaderNavProps = {
     couple: number;
     family: number;
     trends: number;
+    male: number;
+    female: number;
   };
 };
 
@@ -207,6 +209,14 @@ export function HeaderNav({ user, counts }: HeaderNavProps) {
                 <Link className="dropdown-link" href="/templates?audience=family" onClick={closeAll}>
                   <span>Семейные</span>
                   <small>{counts.family}</small>
+                </Link>
+                <Link className="dropdown-link" href="/templates?gender=male" onClick={closeAll}>
+                  <span>Мужские</span>
+                  <small>{counts.male}</small>
+                </Link>
+                <Link className="dropdown-link" href="/templates?gender=female" onClick={closeAll}>
+                  <span>Женские</span>
+                  <small>{counts.female}</small>
                 </Link>
               </div>
             </div>

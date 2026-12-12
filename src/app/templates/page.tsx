@@ -9,12 +9,18 @@ export const metadata: Metadata = {
   description: "Готовые образы для одиночных ИИ-фото и фотосессий из 6 кадров: для себя, парные и семейные.",
 };
 
-type Props = { searchParams: Promise<{ kind?: string; audience?: string; trend?: string }> };
+type Props = { searchParams: Promise<{ kind?: string; audience?: string; gender?: string; trend?: string }> };
 
-function linkFor(kind: string | undefined, audience: string | undefined, trend = false): string {
+function linkFor(
+  kind: string | undefined,
+  audience: string | undefined,
+  trend = false,
+  gender?: string,
+): string {
   const params = new URLSearchParams();
   if (kind) params.set("kind", kind);
   if (audience) params.set("audience", audience);
+  if (gender) params.set("gender", gender);
   if (trend) params.set("trend", "1");
   const query = params.toString();
   return query ? `/templates?${query}` : "/templates";
@@ -27,8 +33,9 @@ export default async function TemplatesPage({ searchParams }: Props) {
     filters.audience === "self" || filters.audience === "couple" || filters.audience === "family"
       ? filters.audience
       : undefined;
+  const gender = filters.gender === "male" || filters.gender === "female" ? filters.gender : undefined;
   const trend = filters.trend === "1";
-  const list = filterTemplates({ kind, audience, trend });
+  const list = filterTemplates({ kind, audience, gender, trend });
 
   const kinds = [
     { id: undefined, label: "Все форматы" },
@@ -41,6 +48,12 @@ export default async function TemplatesPage({ searchParams }: Props) {
     { id: "self", label: "Для себя" },
     { id: "couple", label: "Парные" },
     { id: "family", label: "Семейные" },
+  ] as const;
+
+  const genders = [
+    { id: undefined, label: "Все" },
+    { id: "male", label: "Мужские" },
+    { id: "female", label: "Женские" },
   ] as const;
 
   return (
@@ -65,7 +78,7 @@ export default async function TemplatesPage({ searchParams }: Props) {
             <Link
               key={item.label}
               className={`tab-pill${kind === item.id ? " is-active" : ""}`}
-              href={linkFor(item.id, audience, trend)}
+              href={linkFor(item.id, audience, trend, gender)}
             >
               {item.label}
             </Link>
@@ -75,7 +88,7 @@ export default async function TemplatesPage({ searchParams }: Props) {
         <div className="filter-group" role="group" aria-label="Фильтр по сценарию">
           <Link
             className={`tab-pill${trend ? " is-active" : ""}`}
-            href={linkFor(kind, audience, !trend)}
+            href={linkFor(kind, audience, !trend, gender)}
             aria-pressed={trend}
           >
             Тренды
@@ -84,7 +97,19 @@ export default async function TemplatesPage({ searchParams }: Props) {
             <Link
               key={item.label}
               className={`tab-pill${audience === item.id ? " is-active" : ""}`}
-              href={linkFor(kind, item.id, trend)}
+              href={linkFor(kind, item.id, trend, gender)}
+            >
+              {item.label}
+            </Link>
+          ))}
+        </div>
+
+        <div className="filter-group" role="group" aria-label="Фильтр по полу">
+          {genders.map((item) => (
+            <Link
+              key={item.label}
+              className={`tab-pill${gender === item.id ? " is-active" : ""}`}
+              href={linkFor(kind, audience, trend, item.id)}
             >
               {item.label}
             </Link>
