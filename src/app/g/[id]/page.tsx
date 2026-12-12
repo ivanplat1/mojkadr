@@ -107,11 +107,9 @@ export default async function ResultPage({ params }: Props) {
       <JobActions
         jobId={job.id}
         watermark={job.watermark}
-        loggedIn={Boolean(viewer.user)}
         mode={job.mode}
         editsUsed={job.editsUsed}
         readyCount={readyShots.length}
-        returnPath={`/g/${job.id}`}
       />
     </div>
   );

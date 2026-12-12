@@ -7,11 +7,9 @@ import { TOKENS } from "@/lib/policy";
 export function JobActions(props: {
   jobId: string;
   watermark: boolean;
-  loggedIn: boolean;
   mode: "trial_photo" | "paid_photo" | "paid_photoshoot";
   editsUsed: number;
   readyCount: number;
-  returnPath: string;
 }) {
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -77,12 +75,6 @@ export function JobActions(props: {
   return (
     <div>
       <div className="action-bar">
-        {props.watermark && !props.loggedIn ? (
-          <a className="btn btn-rose btn-lg" href={`/login?next=${encodeURIComponent(props.returnPath)}`}>
-            Войти и скачать без знака
-          </a>
-        ) : null}
-
         {props.watermark && props.mode === "trial_photo" && editsLeft > 0 ? (
           <button className="btn btn-outline" type="button" disabled={pending} onClick={edit}>
             {pending ? "Собираем вариант…" : `Ещё вариант (осталось ${editsLeft})`}
