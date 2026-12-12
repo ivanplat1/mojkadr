@@ -115,7 +115,7 @@ export async function POST(request: Request) {
   if (uploadError) {
     return NextResponse.json({ message: uploadError }, { status: 400 });
   }
-  const childPhotoConfirmed = form.get("child") === "on";
+  const childPhotoConfirmed = template.audience === "family" && consent;
   const familyHold = provider.provider === "fal" ? familyModelHold(template.audience, childPhotoConfirmed) : null;
   if (familyHold) {
     return NextResponse.json({ message: familyHold }, { status: 400 });

@@ -47,7 +47,6 @@ export function CreateForm(props: {
   max: number;
   submitLabel: string;
   crossBorder?: boolean;
-  childPhoto?: boolean;
 }) {
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -93,12 +92,6 @@ export function CreateForm(props: {
       setError(problem);
       return;
     }
-    if (props.childPhoto && data.get("child") !== "on") {
-      setPending(false);
-      setError("Отметьте галочку для фото с ребёнком.");
-      return;
-    }
-
     const response = await fetch("/api/jobs", { method: "POST", body: data });
     const payload = (await response.json().catch(() => null)) as { id?: string; message?: string } | null;
     if (!response.ok || !payload?.id) {
@@ -155,19 +148,13 @@ export function CreateForm(props: {
       <label className="consent-row">
         <input name="consent" type="checkbox" required />
         <span>
-          Подтверждаю, что люди на фото согласны на обработку снимка для создания образа.{" "}
+          Подтверждаю, что люди на фото согласны на обработку снимка для создания образа. Если на фото есть ребёнок,
+          этой же отметкой я подтверждаю загрузку и сам отвечаю за снимок.{" "}
           <a href="/privacy">Как обращаемся с фото</a>
           {" · "}
           <a href="/offer">Оферта</a>
         </span>
       </label>
-
-      {props.childPhoto ? (
-        <label className="consent-row">
-          <input name="child" type="checkbox" required />
-          <span>На фото есть ребёнок. Я подтверждаю эту загрузку и сам отвечаю за снимок.</span>
-        </label>
-      ) : null}
 
       {props.crossBorder ? (
         <>

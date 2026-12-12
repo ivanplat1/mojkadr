@@ -126,7 +126,6 @@ export default async function CreatePage({ params, searchParams }: Props) {
               max={template.input.max}
               submitLabel={submitLabel}
               crossBorder={crossBorder}
-              childPhoto={template.audience === "family"}
             />
           )}
         </div>
