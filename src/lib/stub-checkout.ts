@@ -3,6 +3,18 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import type { TokenPack } from "./pricing";
 import { STUB_PACK_SITE_LIMIT } from "./spend-guards";
 
+/** Read at runtime. A direct process.env.NAME is frozen into the build and ignores a later change. */
+export function readStubCheckoutPassword(env: Record<string, string | undefined> = process.env): string {
+  const raw = env["STUB_CHECKOUT_PASSWORD"];
+  if (!raw) return "";
+  let text = raw.replace(/[\r\n]+/g, "").trim();
+  if (text.length >= 2) {
+    const quote = text[0];
+    if ((quote === '"' || quote === "'") && text.endsWith(quote)) text = text.slice(1, -1).trim();
+  }
+  return text;
+}
+
 export function passwordsMatch(input: string, expected: string): boolean {
   if (!expected) return false;
   const left = createHash("sha256").update(input).digest();

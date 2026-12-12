@@ -4,7 +4,7 @@ import { rememberAccount } from "@/lib/account-session";
 import { findPack } from "@/lib/pricing";
 import { assertSameOrigin, checkRateLimit, clientKey } from "@/lib/security";
 import { updateStore } from "@/lib/store";
-import { creditStubPack, passwordsMatch } from "@/lib/stub-checkout";
+import { creditStubPack, passwordsMatch, readStubCheckoutPassword } from "@/lib/stub-checkout";
 import { readViewer } from "@/lib/viewer";
 
 export const runtime = "nodejs";
@@ -33,7 +33,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ message: "Такого пакета нет." }, { status: 400 });
   }
 
-  const expected = process.env.STUB_CHECKOUT_PASSWORD ?? "";
+  const expected = readStubCheckoutPassword();
   if (!expected) {
     return NextResponse.json({ message: "Заглушка оплаты не включена." }, { status: 503 });
   }

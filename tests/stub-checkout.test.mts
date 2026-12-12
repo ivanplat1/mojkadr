@@ -1,13 +1,19 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { creditStubPack, passwordsMatch } from "../src/lib/stub-checkout.ts";
+import { creditStubPack, passwordsMatch, readStubCheckoutPassword } from "../src/lib/stub-checkout.ts";
 
 test("пароль заглушки сравнивается без утечки длины в ответ", () => {
   assert.equal(passwordsMatch("right-password", "right-password"), true);
   assert.equal(passwordsMatch("wrong-password", "right-password"), false);
   assert.equal(passwordsMatch("", "right-password"), false);
   assert.equal(passwordsMatch("right-password", ""), false);
+});
+
+test("пароль заглушки читается заново и без обёртки", () => {
+  assert.equal(readStubCheckoutPassword({ STUB_CHECKOUT_PASSWORD: "  \"fresh-pass\"\n" }), "fresh-pass");
+  assert.equal(readStubCheckoutPassword({}), "");
+  assert.equal(passwordsMatch("fresh-pass", readStubCheckoutPassword({ STUB_CHECKOUT_PASSWORD: "'fresh-pass'\r\n" })), true);
 });
 
 test("пакет заглушки начисляется один раз на аккаунт и один раз на сервис", () => {
