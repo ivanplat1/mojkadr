@@ -25,6 +25,16 @@ type HeaderNavProps = {
 
 const PETAL_ANGLES = [0, 60, 120, 180, 240, 300] as const;
 
+function LoginIcon() {
+  return (
+    <svg className="login-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="m10 17 5-5-5-5" />
+      <path d="M15 12H3" />
+      <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" />
+    </svg>
+  );
+}
+
 export function BrandMark() {
   return (
     <svg className="site-logo-mark" viewBox="0 0 64 64" fill="none" aria-hidden="true">
@@ -152,7 +162,8 @@ export function HeaderNav({ user, counts }: HeaderNavProps) {
               </>
             ) : (
               <Link className="site-nav-link hide-xs" href="/login" onClick={closeAll}>
-                Регистрация
+                <LoginIcon />
+                Вход
               </Link>
             )}
 
@@ -297,7 +308,8 @@ export function HeaderNav({ user, counts }: HeaderNavProps) {
                 </>
               ) : (
                 <Link className="btn btn-outline btn-rose-sm" href="/login" onClick={closeAll}>
-                  Регистрация
+                  <LoginIcon />
+                  Вход
                 </Link>
               )}
             </div>
