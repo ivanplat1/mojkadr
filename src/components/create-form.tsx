@@ -6,6 +6,40 @@ import { validateUpload } from "@/lib/input";
 
 type Preview = { url: string; name: string };
 
+const MAX_PHOTO_SIDE = 1600;
+
+function isHeic(file: File): boolean {
+  const name = file.name.toLowerCase();
+  return file.type === "image/heic" || file.type === "image/heif" || name.endsWith(".heic") || name.endsWith(".heif");
+}
+
+/** Two full phone photos are enough to drop the request before it reaches the model. */
+async function preparePhoto(file: File): Promise<File> {
+  if (isHeic(file)) return file;
+  try {
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, MAX_PHOTO_SIDE / Math.max(bitmap.width, bitmap.height));
+    const width = Math.max(1, Math.round(bitmap.width * scale));
+    const height = Math.max(1, Math.round(bitmap.height * scale));
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext("2d");
+    if (!context) {
+      bitmap.close();
+      return file;
+    }
+    context.drawImage(bitmap, 0, 0, width, height);
+    bitmap.close();
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.86));
+    if (!blob) return file;
+    const base = file.name.replace(/\.[^.]+$/, "").slice(0, 80) || "photo";
+    return new File([blob], `${base}.jpg`, { type: "image/jpeg" });
+  } catch {
+    return file;
+  }
+}
+
 export function CreateForm(props: {
   templateSlug: string;
   mode: "trial" | "set" | "photo";
@@ -45,18 +79,20 @@ export function CreateForm(props: {
     event.preventDefault();
     const form = event.currentTarget;
     const data = new FormData(form);
-    const files = data
-      .getAll("photos")
-      .filter((item): item is File => item instanceof File && item.size > 0)
-      .map((file) => ({ name: file.name, type: file.type, size: file.size }));
+    const original = data.getAll("photos").filter((item): item is File => item instanceof File && item.size > 0);
+    setPending(true);
+    setError(null);
+    const prepared = await Promise.all(original.map((file) => preparePhoto(file)));
+    data.delete("photos");
+    for (const file of prepared) data.append("photos", file, file.name);
+    const files = prepared.map((file) => ({ name: file.name, type: file.type, size: file.size }));
     const problem = validateUpload(files, { min: props.min, max: props.max }, data.get("consent") === "on");
     if (problem) {
+      setPending(false);
       setError(problem);
       return;
     }
 
-    setPending(true);
-    setError(null);
     const response = await fetch("/api/jobs", { method: "POST", body: data });
     const payload = (await response.json().catch(() => null)) as { id?: string; message?: string } | null;
     if (!response.ok || !payload?.id) {

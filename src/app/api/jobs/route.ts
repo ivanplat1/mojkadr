@@ -10,7 +10,7 @@ import { rememberJob } from "@/lib/load-job";
 import { startErrorMessage } from "@/lib/messages";
 import { hashSessionId } from "@/lib/password";
 import { TRIAL_REUSE_CHECK_DISABLED, decideStart } from "@/lib/policy";
-import { trialBlock, trialClientId } from "@/lib/spend-guards";
+import { trialAttemptSpent, trialBlock, trialClientId } from "@/lib/spend-guards";
 import {
   PayloadTooLargeError,
   assertSameOrigin,
@@ -25,6 +25,7 @@ import { getTemplate } from "@/lib/templates";
 import { readViewer } from "@/lib/viewer";
 
 export const runtime = "nodejs";
+export const maxDuration = 120;
 
 const MAX_REQUEST_BYTES = MAX_FILE_BYTES * 4 + 2 * 1024 * 1024;
 const MAX_FILENAME_LEN = 120;
@@ -181,11 +182,14 @@ export async function POST(request: Request) {
     }
 
     try {
-      for (const file of stored) {
-        const url = await uploadFalSource(file.bytes, file.mime);
-        if (!allowedResultUrl(url)) throw new Error("unexpected source url");
-        sourceUrls.push(url);
-      }
+      const uploaded = await Promise.all(
+        stored.map(async (file) => {
+          const url = await uploadFalSource(file.bytes, file.mime);
+          if (!allowedResultUrl(url)) throw new Error("unexpected source url");
+          return url;
+        }),
+      );
+      sourceUrls.push(...uploaded);
     } catch (error) {
       console.error(error instanceof Error ? error.message : "source upload failed");
       try {
@@ -240,11 +244,10 @@ export async function POST(request: Request) {
         }
       }
 
-      const freshTrial =
-        !TRIAL_REUSE_CHECK_DISABLED &&
-        draft.jobs.some(
-          (job) => job.sessionId === sidHash && job.userId === null && job.mode === "trial_photo",
-        );
+      const sessionTrials = draft.jobs.filter(
+        (item) => item.sessionId === sidHash && item.userId === null && item.mode === "trial_photo",
+      );
+      const failedBeforeSend = sessionTrials.some((item) => item.status === "failed" && !trialAttemptSpent(item));
       if (decision.mode === "trial_photo" && !TRIAL_REUSE_CHECK_DISABLED) {
         const claims = draft.trialClaims ?? [];
         const block = trialBlock(claims, claimId, useFal);
@@ -252,14 +255,16 @@ export async function POST(request: Request) {
           trialError = "TRIAL_BUDGET";
           return;
         }
-        if (block === "repeat" || freshTrial) {
+        if (sessionTrials.some((item) => trialAttemptSpent(item)) || (block === "repeat" && !failedBeforeSend)) {
           if (!claims.some((item) => item.id === claimId)) {
             draft.trialClaims = [...claims, { id: claimId, at: new Date().toISOString(), fal: useFal }];
           }
           trialError = "TRIAL_USED";
           return;
         }
-        draft.trialClaims = [...claims, { id: claimId, at: new Date().toISOString(), fal: useFal }];
+        if (!claims.some((item) => item.id === claimId)) {
+          draft.trialClaims = [...claims, { id: claimId, at: new Date().toISOString(), fal: useFal }];
+        }
       }
 
       if (decision.tokensToCharge > 0) {

@@ -7,6 +7,7 @@ import {
   WELCOME_ACCOUNT_LIMIT,
   codesMatch,
   hashVerifyCode,
+  trialAttemptSpent,
   trialBlock,
   trialClientId,
   welcomeGrant,
@@ -24,6 +25,19 @@ test("код из письма совпадает только со своим �
   assert.equal(codesMatch("a@b.c", "123456", hash), true);
   assert.equal(codesMatch("a@b.c", "000000", hash), false);
   assert.equal(codesMatch("a@b.c", "123456", "zz"), false);
+});
+
+test("пробный кадр, который не дошёл до модели, не считается использованным", () => {
+  assert.equal(TRIAL_REUSE_CHECK_DISABLED, false);
+  assert.equal(
+    trialAttemptSpent({ mode: "trial_photo", status: "failed", shots: [{}] }),
+    false,
+  );
+  assert.equal(
+    trialAttemptSpent({ mode: "trial_photo", status: "failed", shots: [{ falRequestId: "req-12345678" }] }),
+    true,
+  );
+  assert.equal(trialAttemptSpent({ mode: "trial_photo", status: "queued", shots: [{}] }), true);
 });
 
 test("пробный кадр не повторяется с того же подключения и упирается в общий лимит", () => {

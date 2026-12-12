@@ -32,6 +32,17 @@ export function trialClientId(clientKeyValue: string): string {
   return createHash("sha256").update(`mojkadr-trial:${clientKeyValue}`).digest("hex");
 }
 
+/** A failed trial that never reached fal does not use up the free photo. */
+export function trialAttemptSpent(job: {
+  mode: string;
+  status: string;
+  shots: { ready?: boolean; falRequestId?: string; resultUrl?: string }[];
+}): boolean {
+  if (job.mode !== "trial_photo") return false;
+  if (job.status === "queued" || job.status === "ready") return true;
+  return job.shots.some((shot) => Boolean(shot.ready || shot.falRequestId || shot.resultUrl));
+}
+
 export function trialBlock(
   claims: { id: string; fal?: boolean }[],
   clientId: string,

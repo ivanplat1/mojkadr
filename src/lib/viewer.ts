@@ -6,7 +6,7 @@ import { adoptAccount } from "./account-session";
 import { hashSessionId } from "./password";
 import { TRIAL_REUSE_CHECK_DISABLED } from "./policy";
 import { clientKey } from "./security";
-import { trialBlock, trialClientId } from "./spend-guards";
+import { trialAttemptSpent, trialBlock, trialClientId } from "./spend-guards";
 import { SESSION_COOKIE } from "./session-cookie";
 import { readStore, type User } from "./store";
 
@@ -33,9 +33,13 @@ export async function readViewer(): Promise<Viewer> {
   headerList.forEach((value, keyName) => bag.set(keyName, value));
   const claimId = trialClientId(clientKey(new Request("http://internal.local", { headers: bag }), sidHash));
   const claims = data.trialClaims ?? [];
+  const guestTrials = data.jobs.filter(
+    (job) => job.sessionId === sidHash && job.userId === null && job.mode === "trial_photo",
+  );
+  const failedBeforeSend = guestTrials.some((job) => job.status === "failed" && !trialAttemptSpent(job));
+  const block = trialBlock(claims, claimId, true);
   const trialUsed =
     !TRIAL_REUSE_CHECK_DISABLED &&
-    (trialBlock(claims, claimId, true) !== null ||
-      data.jobs.some((job) => job.sessionId === sidHash && job.userId === null && job.mode === "trial_photo"));
+    (guestTrials.some((job) => trialAttemptSpent(job)) || block === "budget" || (block === "repeat" && !failedBeforeSend));
   return { sid: sidHash, user, trialUsed };
 }

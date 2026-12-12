@@ -80,4 +80,10 @@ test("промпт держит лицо и текст образа", () => {
   assert.match(prompt, /Не подменяй его другим человеком/);
   assert.match(prompt, /Свет у окна/);
   assert.match(prompt, /Мягкий дневной свет/);
+  const couple = getTemplate("kadr-vdvoem");
+  assert.ok(couple);
+  const together = shotPrompt(couple, couple.shots[0]);
+  assert.match(together, /оба/);
+  assert.match(together, /двум загруженным фото/);
+  assert.doesNotMatch(together, /лишних людей/);
 });

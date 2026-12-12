@@ -159,6 +159,9 @@ export async function advanceJob(jobId: string): Promise<AdvanceResult | null> {
       if (current.shots.every((item) => item.ready)) finishJob(draft, current);
     });
   } catch (error) {
+    if (!(error instanceof FalRequestError)) {
+      console.error(error instanceof Error ? error.message : "shot failed");
+    }
     const message = error instanceof FalRequestError ? error.message : "Не получилось собрать кадр.";
     await failShot(jobId, claimed.shotId, message);
   }
@@ -229,7 +232,16 @@ function finishJob(draft: { users: { id: string; tokens: number }[] }, job: Job)
 
 async function sourcesForJob(job: Job): Promise<{ bytes: Buffer; mime: string; url?: string }[]> {
   const urls = (job.sourceUrls ?? []).filter((url) => allowedResultUrl(url));
-  const local = readSources(job.id);
+  const expected = Math.max(job.sourceFiles?.length ?? 0, 1);
+  if (urls.length >= expected) {
+    return urls.map((url) => ({ bytes: Buffer.alloc(0), mime: "image/jpeg", url }));
+  }
+  let local: { mime: string; bytes: Buffer }[] = [];
+  try {
+    local = readSources(job.id);
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : "source read failed");
+  }
   if (local.length > 0) {
     return local.map((file, index) => ({ ...file, url: urls[index] }));
   }
