@@ -1,8 +1,10 @@
 import "server-only";
 
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 
 import { hashSessionId } from "./password";
+import { clientKey } from "./security";
+import { trialBlock, trialClientId } from "./spend-guards";
 import { SESSION_COOKIE } from "./session-cookie";
 import { readStore, type User } from "./store";
 
@@ -23,8 +25,13 @@ export async function readViewer(): Promise<Viewer> {
   const user = session?.userId
     ? data.users.find((item) => item.id === session.userId) ?? null
     : null;
-  const trialUsed = data.jobs.some(
-    (job) => job.sessionId === sidHash && job.userId === null && job.mode === "trial_photo",
-  );
+  const headerList = await headers();
+  const bag = new Headers();
+  headerList.forEach((value, keyName) => bag.set(keyName, value));
+  const claimId = trialClientId(clientKey(new Request("http://internal.local", { headers: bag }), sidHash));
+  const claims = data.trialClaims ?? [];
+  const trialUsed =
+    trialBlock(claims, claimId, true) !== null ||
+    data.jobs.some((job) => job.sessionId === sidHash && job.userId === null && job.mode === "trial_photo");
   return { sid: sidHash, user, trialUsed };
 }

@@ -22,8 +22,27 @@ export type User = {
   passwordHash?: string;
   tokens: number;
   createdAt: string;
-  /** Пакеты, уже начисленные заглушкой оплаты. Каждый — один раз. */
+  /** Пакеты, уже начисленные заглушкой оплаты. Каждый — один раз на аккаунт. */
   stubPacks?: string[];
+  /** Почта подтверждена кодом из письма. У старых аккаунтов поля нет. */
+  emailVerifiedAt?: string;
+  /** Этот аккаунт получил подарочные токены. */
+  welcomeGranted?: boolean;
+};
+
+export type PendingSignup = {
+  email: string;
+  passwordHash: string;
+  codeHash: string;
+  expiresAt: string;
+  attempts: number;
+  sends: number;
+};
+
+export type TrialClaim = {
+  id: string;
+  at: string;
+  fal: boolean;
 };
 
 export type Session = {
@@ -76,6 +95,10 @@ export type StoreData = {
   users: User[];
   sessions: Session[];
   jobs: Job[];
+  pendingSignups?: PendingSignup[];
+  trialClaims?: TrialClaim[];
+  /** Идентификаторы пакетов, уже выданных заглушкой на весь сервис. */
+  stubGrantIds?: string[];
 };
 
 function storeFile(): string {
@@ -109,6 +132,10 @@ export function readStore(): StoreData {
 function pruneStore(draft: StoreData) {
   const before = new Set(draft.jobs.map((job) => job.id));
   const cutoffIso = new Date(Date.now() - STORE_LIMITS.guestJobTtlMs).toISOString();
+  const nowIso = new Date().toISOString();
+  const trialCutoff = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+  draft.pendingSignups = (draft.pendingSignups ?? []).filter((item) => item.expiresAt > nowIso);
+  draft.trialClaims = (draft.trialClaims ?? []).filter((item) => item.at >= trialCutoff).slice(-2_000);
 
   // Drop expired guest jobs first so anonymous traffic cannot exhaust storage.
   draft.jobs = draft.jobs.filter((job) => job.userId !== null || job.createdAt >= cutoffIso);

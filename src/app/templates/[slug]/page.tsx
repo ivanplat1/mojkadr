@@ -164,8 +164,8 @@ export default async function TemplatePage({ params }: Props) {
           <div className="alert alert-info">
             {!viewer.user ? (
               <p>
-                Первой почте начисляется <strong>{formatTokens(TOKENS.welcome)}</strong>. Пробный кадр сохраняется и
-                после входа открывается без водяного знака.
+                После кода из письма первым аккаунтам начисляется <strong>{formatTokens(TOKENS.welcome)}</strong>.
+                Пробный кадр сохраняется и после входа открывается без водяного знака.
               </p>
             ) : (
               <p>

@@ -1,4 +1,4 @@
-import { randomBytes, randomUUID } from "node:crypto";
+import { randomBytes, randomInt } from "node:crypto";
 
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
@@ -16,7 +16,7 @@ import {
   hashSessionId,
   verifyPassword,
 } from "@/lib/password";
-import { TOKENS, attachSessionJobs } from "@/lib/policy";
+import { attachSessionJobs } from "@/lib/policy";
 import {
   PayloadTooLargeError,
   assertSameOrigin,
@@ -25,13 +25,17 @@ import {
   readFormDataWithLimit,
 } from "@/lib/security";
 import { SESSION_COOKIE, sessionCookieOptions } from "@/lib/session-cookie";
-import { updateStore } from "@/lib/store";
+import { hashVerifyCode, VERIFY_TTL_MS } from "@/lib/spend-guards";
+import { updateStore, type User } from "@/lib/store";
 import { readViewer } from "@/lib/viewer";
+import { mailConfigured, sendVerifyCode } from "@/lib/verify-mail";
 
 export const runtime = "nodejs";
 
 const MAX_AUTH_BODY_BYTES = 16 * 1024;
 const AUTH_FAILED_MESSAGE = "Не удалось выполнить вход. Проверьте почту и пароль.";
+const MAIL_OFF_MESSAGE =
+  "Подтверждение почты ещё не подключено, поэтому новый аккаунт не создан. Вход в уже существующий аккаунт работает.";
 
 function generateSessionId(): string {
   return randomBytes(32).toString("hex");
@@ -77,7 +81,7 @@ export async function POST(request: Request) {
     );
   }
 
-  if (mode === "register" && !checkRateLimit("register", key, 5, 60 * 60 * 1000, 60)) {
+  if (mode === "register" && !checkRateLimit("register", key, 3, 60 * 60 * 1000, 20)) {
     return NextResponse.json(
       { message: "Слишком много регистраций. Попробуйте позже." },
       { status: 429 },
@@ -87,52 +91,52 @@ export async function POST(request: Request) {
   const previousSidHash = viewer.sid;
   const freshRawSid = generateSessionId();
   const freshSidHash = hashSessionId(freshRawSid);
+  const nextPath = safeNextPath(String(form.get("next") ?? ""));
 
   try {
     const outcome = await updateStore((draft) => {
       const existingUser = draft.users.find((item) => item.email === email);
-
-      let user = existingUser;
+      let user: User | undefined = existingUser;
       let created = false;
 
+      if (mode === "register" && !existingUser) {
+        if (!mailConfigured()) {
+          return { ok: false as const, status: 503 as const, message: MAIL_OFF_MESSAGE };
+        }
+        const now = Date.now();
+        draft.pendingSignups = (draft.pendingSignups ?? []).filter((item) => Date.parse(item.expiresAt) > now);
+        const pending = draft.pendingSignups.find((item) => item.email === email);
+        if (pending) {
+          return { ok: true as const, kind: "verify" as const, code: null };
+        }
+        const code = randomInt(0, 1_000_000).toString().padStart(6, "0");
+        draft.pendingSignups.push({
+          email,
+          passwordHash: hashPassword(password),
+          codeHash: hashVerifyCode(email, code),
+          expiresAt: new Date(now + VERIFY_TTL_MS).toISOString(),
+          attempts: 0,
+          sends: 1,
+        });
+        return { ok: true as const, kind: "verify" as const, code };
+      }
+
       if (mode === "register") {
-        if (existingUser) {
-          if (!verifyPassword(password, existingUser.passwordHash)) {
-            return {
-              ok: false as const,
-              status: 401 as const,
-              message: AUTH_FAILED_MESSAGE,
-            };
-          }
-          user = existingUser;
-        } else {
-          user = {
-            id: randomUUID(),
-            email,
-            passwordHash: hashPassword(password),
-            tokens: TOKENS.welcome,
-            createdAt: new Date().toISOString(),
-          };
-          draft.users.push(user);
-          created = true;
-        }
-      } else {
-        if (!existingUser) {
-          verifyPassword(password, DUMMY_PASSWORD_HASH);
-          return {
-            ok: false as const,
-            status: 401 as const,
-            message: AUTH_FAILED_MESSAGE,
-          };
-        }
-        if (!verifyPassword(password, existingUser.passwordHash)) {
-          return {
-            ok: false as const,
-            status: 401 as const,
-            message: AUTH_FAILED_MESSAGE,
-          };
+        if (!existingUser || !verifyPassword(password, existingUser.passwordHash)) {
+          return { ok: false as const, status: 401 as const, message: AUTH_FAILED_MESSAGE };
         }
         user = existingUser;
+      } else if (!existingUser) {
+        verifyPassword(password, DUMMY_PASSWORD_HASH);
+        return { ok: false as const, status: 401 as const, message: AUTH_FAILED_MESSAGE };
+      } else if (!verifyPassword(password, existingUser.passwordHash)) {
+        return { ok: false as const, status: 401 as const, message: AUTH_FAILED_MESSAGE };
+      } else {
+        user = existingUser;
+      }
+
+      if (!user) {
+        return { ok: false as const, status: 401 as const, message: AUTH_FAILED_MESSAGE };
       }
 
       if (previousSidHash) {
@@ -157,20 +161,31 @@ export async function POST(request: Request) {
         createdAt: new Date().toISOString(),
       });
 
-      return {
-        ok: true as const,
-        path: safeNextPath(String(form.get("next") ?? "")),
-        created,
-      };
+      return { ok: true as const, kind: "session" as const, path: nextPath, created };
     });
 
     if (!outcome.ok) {
       return NextResponse.json({ message: outcome.message }, { status: outcome.status });
     }
 
+    if (outcome.kind === "verify") {
+      if (outcome.code) {
+        const sent = await sendVerifyCode(email, outcome.code);
+        if (!sent) {
+          await updateStore((draft) => {
+            draft.pendingSignups = (draft.pendingSignups ?? []).filter((item) => item.email !== email);
+          });
+          return NextResponse.json(
+            { message: "Не удалось отправить письмо с кодом. Аккаунт не создан." },
+            { status: 503 },
+          );
+        }
+      }
+      return NextResponse.json({ verify: true });
+    }
+
     const jar = await cookies();
     jar.set(SESSION_COOKIE, freshRawSid, sessionCookieOptions());
-
     return NextResponse.json({ next: outcome.path, created: outcome.created });
   } catch (error) {
     console.error(error);

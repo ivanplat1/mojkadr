@@ -10,15 +10,20 @@ test("пароль заглушки сравнивается без утечки
   assert.equal(passwordsMatch("right-password", ""), false);
 });
 
-test("пакет заглушки начисляется один раз", () => {
+test("пакет заглушки начисляется один раз на аккаунт и один раз на сервис", () => {
+  const grants: string[] = [];
   const user = { tokens: 50, stubPacks: [] as string[] };
-  const first = creditStubPack(user, { id: "start", title: "Старт", tokens: 200 });
+  const first = creditStubPack(user, { id: "start", title: "Старт", tokens: 200 }, grants);
   assert.equal(first.status, 200);
   assert.equal(user.tokens, 250);
-  const second = creditStubPack(user, { id: "start", title: "Старт", tokens: 200 });
+  const second = creditStubPack(user, { id: "start", title: "Старт", tokens: 200 }, grants);
   assert.equal(second.status, 409);
   assert.equal(user.tokens, 250);
-  const other = creditStubPack(user, { id: "max", title: "Максимум", tokens: 500 });
+  const otherAccount = { tokens: 0, stubPacks: [] as string[] };
+  const blocked = creditStubPack(otherAccount, { id: "start", title: "Старт", tokens: 200 }, grants);
+  assert.equal(blocked.status, 403);
+  assert.equal(otherAccount.tokens, 0);
+  const other = creditStubPack(user, { id: "max", title: "Максимум", tokens: 500 }, grants);
   assert.equal(other.status, 200);
   assert.equal(user.tokens, 750);
 });

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { findPack } from "@/lib/pricing";
-import { assertSameOrigin, checkRateLimit } from "@/lib/security";
+import { assertSameOrigin, checkRateLimit, clientKey } from "@/lib/security";
 import { updateStore } from "@/lib/store";
 import { creditStubPack, passwordsMatch } from "@/lib/stub-checkout";
 import { readViewer } from "@/lib/viewer";
@@ -18,7 +18,11 @@ export async function POST(request: Request) {
     return NextResponse.json({ message: "Сначала создайте аккаунт." }, { status: 401 });
   }
 
-  if (!checkRateLimit("stub_checkout", `user:${viewer.user.id}`, 8, 15 * 60 * 1000, 40)) {
+  const ipKey = clientKey(request, viewer.sid);
+  if (
+    !checkRateLimit("stub_checkout", `user:${viewer.user.id}`, 5, 60 * 60 * 1000, 20) ||
+    !checkRateLimit("stub_checkout_ip", ipKey, 5, 60 * 60 * 1000, 20)
+  ) {
     return NextResponse.json({ message: "Слишком много попыток. Попробуйте позже." }, { status: 429 });
   }
 
@@ -40,7 +44,8 @@ export async function POST(request: Request) {
   const result = await updateStore((draft) => {
     const user = draft.users.find((item) => item.id === userId);
     if (!user) return { message: "Аккаунт не найден.", status: 404 as const };
-    const credited = creditStubPack(user, pack);
+    if (!draft.stubGrantIds) draft.stubGrantIds = [];
+    const credited = creditStubPack(user, pack, draft.stubGrantIds);
     return { message: credited.message, status: credited.status };
   });
 

@@ -56,7 +56,7 @@ export default async function ResultPage({ params }: Props) {
         <div className="alert alert-warn">
           <p>
             На кадре стоит водяной знак. Он не исчезнет, если закрыть страницу: войдите с этой же сессии, и мы откроем
-            чистое скачивание. Новым аккаунтам начисляется {formatTokens(TOKENS.welcome)}.
+            чистое скачивание. После кода из письма первым аккаунтам начисляется {formatTokens(TOKENS.welcome)}.
             {editsLeft > 0
               ? ` До входа можно собрать ещё ${editsLeft === 1 ? "один вариант" : "два варианта"}.`
               : " Бесплатные варианты закончились."}

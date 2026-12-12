@@ -43,7 +43,7 @@ export default async function CreatePage({ params, searchParams }: Props) {
 
   if (intent === "trial" || (intent === "photo" && trialAvailable)) {
     if (viewer.user) block = "Пробный кадр доступен только до регистрации.";
-    else if (viewer.trialUsed) block = "Бесплатное фото в этой сессии уже собрано.";
+    else if (viewer.trialUsed) block = "Бесплатное фото с этого подключения уже собрано.";
     else submitLabel = "Собрать бесплатно с водяным знаком";
   } else if (!viewer.user) {
     block =

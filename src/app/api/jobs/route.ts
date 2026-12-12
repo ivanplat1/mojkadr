@@ -7,6 +7,7 @@ import { MAX_FILE_BYTES, validateUpload, type IncomingFile } from "@/lib/input";
 import { startErrorMessage } from "@/lib/messages";
 import { hashSessionId } from "@/lib/password";
 import { decideStart } from "@/lib/policy";
+import { trialBlock, trialClientId } from "@/lib/spend-guards";
 import {
   PayloadTooLargeError,
   assertSameOrigin,
@@ -131,6 +132,7 @@ export async function POST(request: Request) {
 
   const createdRawSid = viewer.sid ? null : randomBytes(32).toString("hex");
   const sidHash = viewer.sid ?? hashSessionId(createdRawSid!);
+  const claimId = trialClientId(clientKey(request, sidHash));
 
   const decision = decideStart(intent, {
     isAuthenticated: Boolean(viewer.user),
@@ -172,6 +174,7 @@ export async function POST(request: Request) {
     seed: randomInt(1, 1_000_000_000),
   }));
 
+  let trialError: "TRIAL_USED" | "TRIAL_BUDGET" | null = null;
   try {
     await updateStore((draft) => {
       const session = ensureSession(draft.sessions, sidHash);
@@ -190,8 +193,21 @@ export async function POST(request: Request) {
       const freshTrial = draft.jobs.some(
         (job) => job.sessionId === sidHash && job.userId === null && job.mode === "trial_photo",
       );
-      if (decision.mode === "trial_photo" && freshTrial) {
-        throw new Error("TRIAL_RACE");
+      if (decision.mode === "trial_photo") {
+        const claims = draft.trialClaims ?? [];
+        const block = trialBlock(claims, claimId, useFal);
+        if (block === "budget") {
+          trialError = "TRIAL_BUDGET";
+          return;
+        }
+        if (block === "repeat" || freshTrial) {
+          if (!claims.some((item) => item.id === claimId)) {
+            draft.trialClaims = [...claims, { id: claimId, at: new Date().toISOString(), fal: useFal }];
+          }
+          trialError = "TRIAL_USED";
+          return;
+        }
+        draft.trialClaims = [...claims, { id: claimId, at: new Date().toISOString(), fal: useFal }];
       }
 
       if (decision.tokensToCharge > 0) {
@@ -220,6 +236,14 @@ export async function POST(request: Request) {
         ...(useFal ? { falModel: provider.model, transferConsentAt: new Date().toISOString() } : {}),
       });
     });
+    if (trialError) {
+      if (useFal) deleteJobFiles(jobId);
+      const message =
+        trialError === "TRIAL_BUDGET"
+          ? "Бесплатные пробные кадры на сервис сейчас разобраны. Войдите, чтобы продолжить за токены."
+          : "Бесплатное фото с этого подключения уже собрано. Войдите, чтобы продолжить за токены.";
+      return NextResponse.json({ message }, { status: 400 });
+    }
   } catch (error) {
     if (useFal) deleteJobFiles(jobId);
     if (error instanceof Error && error.message === "TRIAL_RACE") {

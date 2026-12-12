@@ -1,0 +1,40 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { TOKENS } from "../src/lib/policy.ts";
+import {
+  GUEST_FAL_TRIAL_LIMIT,
+  WELCOME_ACCOUNT_LIMIT,
+  codesMatch,
+  hashVerifyCode,
+  trialBlock,
+  trialClientId,
+  welcomeGrant,
+} from "../src/lib/spend-guards.ts";
+
+test("подарок есть только у первых подтверждённых аккаунтов и это одно фото", () => {
+  assert.equal(TOKENS.welcome, 10);
+  assert.equal(welcomeGrant(0), 10);
+  assert.equal(welcomeGrant(WELCOME_ACCOUNT_LIMIT - 1), 10);
+  assert.equal(welcomeGrant(WELCOME_ACCOUNT_LIMIT), 0);
+});
+
+test("код из письма совпадает только со своим письмом", () => {
+  const hash = hashVerifyCode("a@b.c", "123456");
+  assert.equal(codesMatch("a@b.c", "123456", hash), true);
+  assert.equal(codesMatch("a@b.c", "000000", hash), false);
+  assert.equal(codesMatch("a@b.c", "123456", "zz"), false);
+});
+
+test("пробный кадр не повторяется с того же подключения и упирается в общий лимит", () => {
+  const id = trialClientId("ip:203.0.113.5");
+  assert.equal(trialBlock([], id, true), null);
+  assert.equal(trialBlock([{ id, fal: true }], id, true), "repeat");
+  assert.notEqual(trialClientId("ip:203.0.113.5"), trialClientId("ip:203.0.113.6"));
+  const full = Array.from({ length: GUEST_FAL_TRIAL_LIMIT }, (_, index) => ({
+    id: `other-${index}`,
+    fal: true,
+  }));
+  assert.equal(trialBlock(full, id, true), "budget");
+  assert.equal(trialBlock(full, id, false), null);
+});

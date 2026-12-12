@@ -50,7 +50,7 @@ test("приветственных токенов не хватает на на�
   if (!decision.ok) {
     assert.equal(decision.reason, "not_enough_tokens");
     assert.equal(decision.required, 60);
-    assert.equal(decision.balance, 50);
+    assert.equal(decision.balance, TOKENS.welcome);
   }
 });
 

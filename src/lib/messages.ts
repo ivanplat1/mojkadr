@@ -6,7 +6,7 @@ export function startErrorMessage(decision: Extract<StartDecision, { ok: false }
     case "need_account":
       return "Набор из 6 фото открывается после входа. Один кадр из этого образа можно собрать бесплатно и с водяным знаком.";
     case "trial_used":
-      return "Бесплатное фото в этой сессии уже собрано. Войдите, чтобы скачать его без водяного знака и продолжить за токены.";
+      return "Бесплатный пробный кадр с этого подключения уже собран или пробные места на сервис разобраны. Войдите, чтобы продолжить за токены.";
     case "not_enough_tokens":
       return `Нужно ${formatTokens(decision.required ?? 0)}, на балансе ${formatTokens(decision.balance ?? 0)}.`;
   }

@@ -1,7 +1,7 @@
 export const TOKENS = {
   photo: 10,
   photoshoot: 60,
-  welcome: 50,
+  welcome: 10,
   freeEdits: 2,
 } as const;
 
