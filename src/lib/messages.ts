@@ -32,7 +32,7 @@ export function startErrorMessage(decision: Extract<StartDecision, { ok: false }
 /** Family looks can include a child. The user marks that on the form; the service does not inspect the photo. */
 export function familyModelHold(audience: "self" | "couple" | "family", childPhotoConfirmed = false): string | null {
   if (audience !== "family" || childPhotoConfirmed) return null;
-  return "Подтвердите, что люди на фото согласны. Если на снимке ребёнок, это та же галочка.";
+  return "Подтвердите согласие изображённых лиц на обработку фотографии. При наличии несовершеннолетнего это подтверждается той же отметкой.";
 }
 
 export function editErrorMessage(reason: "edit_closed" | "edit_limit"): string {

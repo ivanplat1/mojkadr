@@ -35,7 +35,7 @@ export function validateUpload(
   consent: boolean,
 ): string | null {
   if (!consent) {
-    return "Нужно подтвердить, что люди на фото согласны на обработку снимка.";
+    return "Нужно подтвердить согласие изображённых на фотографии лиц на обработку изображения.";
   }
   if (files.length < input.min) {
     return input.min === 1 ? "Загрузите фото." : `Нужно минимум ${input.min} фото.`;

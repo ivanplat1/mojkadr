@@ -28,7 +28,7 @@ test("семейное фото с ребёнком уходит в модель
   for (const template of family) {
     assert.equal(
       familyModelHold(template.audience),
-      "Подтвердите, что люди на фото согласны. Если на снимке ребёнок, это та же галочка.",
+      "Подтвердите согласие изображённых лиц на обработку фотографии. При наличии несовершеннолетнего это подтверждается той же отметкой.",
     );
     assert.equal(familyModelHold(template.audience, true), null);
   }

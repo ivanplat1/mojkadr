@@ -189,7 +189,7 @@ test("цены двух стартовых тарифов сходятся с р
 
 test("загрузка принимает форматы из сценария и требует согласие", () => {
   const file = { name: "face.heic", type: "", size: 1000 };
-  assert.equal(validateUpload([file], { min: 1, max: 1 }, false), "Нужно подтвердить, что люди на фото согласны на обработку снимка.");
+  assert.equal(validateUpload([file], { min: 1, max: 1 }, false), "Нужно подтвердить согласие изображённых на фотографии лиц на обработку изображения.");
   assert.equal(validateUpload([file], { min: 1, max: 1 }, true), null);
   assert.equal(validateUpload([{ name: "note.txt", type: "text/plain", size: 10 }], { min: 1, max: 1 }, true)?.includes("JPG"), true);
   assert.equal(validEmail("a@b.c"), true);
