@@ -137,7 +137,7 @@ export async function POST(request: Request) {
   const createdRawSid = viewer.sid ? null : randomBytes(32).toString("hex");
   const sidHash = viewer.sid ?? hashSessionId(createdRawSid!);
   const claimId = trialClientId(clientKey(request, sidHash));
-  const parsedRefine = parseRefinement(String(form.get("age") ?? ""), form.get("smooth") === "on", String(form.get("wish") ?? ""));
+  const parsedRefine = parseRefinement(String(form.get("age") ?? ""), false, String(form.get("wish") ?? ""));
   if ("error" in parsedRefine) {
     return NextResponse.json({ message: parsedRefine.error }, { status: 400 });
   }

@@ -2,7 +2,7 @@ export const WISH_MAX = 120;
 export const AGE_MIN = 18;
 export const AGE_MAX = 100;
 
-export const WISH_EXAMPLES = ["Мягкая улыбка", "Без очков", "Волосы распущены", "Спокойный взгляд"] as const;
+export const WISH_EXAMPLES = ["Убрать морщины", "Мягкая улыбка", "Без очков", "Волосы распущены", "Спокойный взгляд"] as const;
 
 export type FrameRefinement = {
   age?: number;
@@ -15,7 +15,8 @@ export function parseRefinement(ageRaw: string, smooth: boolean, wishRaw: string
   if (age === null) return { error: `Укажите возраст от ${AGE_MIN} до ${AGE_MAX} лет или оставьте поле пустым.` };
   const wish = cleanWish(wishRaw);
   if (wish === null) return { error: `Пожелание не длиннее ${WISH_MAX} символов.` };
-  return { ...(age !== undefined ? { age } : {}), smooth, ...(wish ? { wish } : {}) };
+  const smoothSkin = smooth || Boolean(wish && /морщин/i.test(wish));
+  return { ...(age !== undefined ? { age } : {}), smooth: smoothSkin, ...(wish ? { wish } : {}) };
 }
 
 export function refinementForJob(refine: FrameRefinement): FrameRefinement | undefined {

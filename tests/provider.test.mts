@@ -122,4 +122,7 @@ test("пожелание короче 120 символов, пустое не с
   assert.equal(parseRefinement("018", false, "").error, undefined);
   const adult = parseRefinement("100", false, "");
   assert.ok(!("error" in adult) && adult.age === 100);
+  const wrinkles = parseRefinement("", false, "Убрать морщины");
+  assert.ok(!("error" in wrinkles) && wrinkles.smooth === true);
+  assert.match(shotPrompt(getTemplate("svet-u-okna")!, getTemplate("svet-u-okna")!.shots[0], wrinkles), /морщины/);
 });

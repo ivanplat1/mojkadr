@@ -1918,10 +1918,6 @@ input {
   font-size: 0.82rem;
 }
 
-.refine-smooth {
-  padding: 10px 12px;
-}
-
 .refine-wish textarea {
   min-height: 72px;
   resize: vertical;

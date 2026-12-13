@@ -63,7 +63,6 @@ export function CreateForm(props: {
           ? `Списать ${formatTokens(props.proChoice.pro)} и собрать 6 фото`
           : `Списать ${formatTokens(props.proChoice.pro)} и собрать фото`;
   const [age, setAge] = useState("");
-  const [smooth, setSmooth] = useState(false);
   const [wish, setWish] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -97,7 +96,7 @@ export function CreateForm(props: {
     const form = event.currentTarget;
     const data = new FormData(form);
     const original = data.getAll("photos").filter((item): item is File => item instanceof File && item.size > 0);
-    const refine = parseRefinement(age, smooth, wish);
+    const refine = parseRefinement(age, false, wish);
     if ("error" in refine) {
       setError(refine.error);
       return;
@@ -190,10 +189,6 @@ export function CreateForm(props: {
             onChange={(event) => setAge(event.target.value.replace(/\D/g, "").slice(0, 3))}
           />
           <span className="refine-hint">От {AGE_MIN} до {AGE_MAX} лет. Пустое поле оставляет возраст как на фото.</span>
-        </label>
-        <label className="consent-row refine-smooth">
-          <input name="smooth" type="checkbox" checked={smooth} onChange={(event) => setSmooth(event.target.checked)} />
-          <span>Убрать морщины. Черты лица остаются теми же.</span>
         </label>
         <label className="refine-wish">
           <span className="refine-label">
