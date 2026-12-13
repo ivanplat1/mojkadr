@@ -65,6 +65,8 @@ export type TicketJob = {
   transferConsentAt?: string;
   childPhotoAt?: string;
   refine?: FrameRefinement;
+  /** Grows when a shot is removed, so an older copy cannot put that shot back. */
+  shotsRev?: number;
 };
 
 export type JobViewer = { sid: string | null; userId: string | null };
@@ -239,6 +241,11 @@ function refineOf(value: unknown): FrameRefinement | undefined | null {
   return { ...(age !== undefined ? { age } : {}), smooth, ...(wish ? { wish } : {}) };
 }
 
+function revisionOf(value: unknown): number | undefined | null {
+  if (value === undefined || value === null) return undefined;
+  return intIn(value, 0, 10_000);
+}
+
 function ageOf(value: unknown): number | undefined | null {
   if (value === undefined || value === null) return undefined;
   if (value === "same" || value === "younger" || value === "older") return undefined;
@@ -270,6 +277,7 @@ export function sanitizeJob(value: unknown): TicketJob | null {
   const childPhotoAt = optionalText(record.childPhotoAt, 40);
   const refine = refineOf(record.refine);
   const userId = userIdOf(record.userId);
+  const shotsRev = revisionOf(record.shotsRev);
   if (
     !id ||
     !UUID_RE.test(id) ||
@@ -294,7 +302,8 @@ export function sanitizeJob(value: unknown): TicketJob | null {
     lockUntil === null ||
     transferConsentAt === null ||
     childPhotoAt === null ||
-    refine === null
+    refine === null ||
+    shotsRev === null
   ) {
     return null;
   }
@@ -337,6 +346,7 @@ export function sanitizeJob(value: unknown): TicketJob | null {
     ...(transferConsentAt ? { transferConsentAt } : {}),
     ...(childPhotoAt ? { childPhotoAt } : {}),
     ...(refine ? { refine } : {}),
+    ...(shotsRev ? { shotsRev } : {}),
   };
   return job;
 }
@@ -556,6 +566,22 @@ function keepRequestIds(primary: TicketJob, extra: TicketJob): TicketJob {
   return changed ? { ...primary, shots } : primary;
 }
 
+function shotsAtRevision(current: TicketJob, incoming: TicketJob, chosen: TicketJob): TicketShot[] {
+  const currentRev = current.shotsRev ?? 0;
+  const incomingRev = incoming.shotsRev ?? 0;
+  if (incomingRev === currentRev) {
+    const otherShots = chosen.shots === current.shots ? incoming.shots : current.shots;
+    return mergeShotLists(chosen.shots, otherShots);
+  }
+  const winner = incomingRev > currentRev ? incoming.shots : current.shots;
+  const other = incomingRev > currentRev ? current.shots : incoming.shots;
+  const kept = new Set(winner.map((shot) => shot.id));
+  return mergeShotLists(
+    winner,
+    other.filter((shot) => kept.has(shot.id)),
+  );
+}
+
 /** Keep the further-along copy. A queued ticket must not wipe a result or an already sent fal request. */
 export function fresherJob(current: TicketJob, incoming: TicketJob): TicketJob {
   const chosen =
@@ -564,8 +590,12 @@ export function fresherJob(current: TicketJob, incoming: TicketJob): TicketJob {
       : (current.sourceUrls?.length ?? 0) === 0 && (incoming.sourceUrls?.length ?? 0) > 0
         ? { ...current, sourceUrls: incoming.sourceUrls }
         : current;
-  const otherShots = chosen.shots === current.shots ? incoming.shots : current.shots;
-  const merged = { ...keepRequestIds(keepRequestIds(chosen, current), incoming), shots: mergeShotLists(chosen.shots, otherShots) };
+  const shotsRev = Math.max(current.shotsRev ?? 0, incoming.shotsRev ?? 0);
+  const merged = {
+    ...keepRequestIds(keepRequestIds(chosen, current), incoming),
+    shots: shotsAtRevision(current, incoming, chosen),
+    ...(shotsRev > 0 ? { shotsRev } : {}),
+  };
   if (merged.watermark && (!current.watermark || !incoming.watermark)) {
     return { ...merged, watermark: false };
   }

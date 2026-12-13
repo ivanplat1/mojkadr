@@ -2238,8 +2238,11 @@ input {
 .lightbox-tools {
   order: -1;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: center;
   gap: 4px;
+  max-width: 100%;
 }
 
 .lightbox-tools button {
@@ -2289,6 +2292,31 @@ input {
   min-width: 2.4rem;
   text-align: center;
   font-size: 0.75rem;
+}
+
+.lightbox-tools a.lightbox-repeat,
+.lightbox-tools button.lightbox-delete {
+  width: auto;
+  min-width: 0;
+  height: 30px;
+  padding: 0 14px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.lightbox-tools a.lightbox-repeat {
+  margin-left: 8px;
+}
+
+.lightbox-remove-error {
+  margin: 0;
+  max-width: 100%;
+  font-size: 0.78rem;
+  line-height: 1.35;
+  color: #ffd0c8;
 }
 
 .detail-frame-photo .photo-open,
@@ -2997,6 +3025,15 @@ input {
   .lightbox-tools button svg {
     width: 14px;
     height: 14px;
+  }
+
+  .lightbox-tools a.lightbox-repeat,
+  .lightbox-tools button.lightbox-delete {
+    width: auto;
+    min-width: 0;
+    height: 28px;
+    padding: 0 10px;
+    font-size: 0.72rem;
   }
 }
 

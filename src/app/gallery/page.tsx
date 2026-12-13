@@ -31,6 +31,7 @@ export default async function GalleryPage() {
             id: job.id,
             title: job.templateTitle,
             href: `/g/${job.id}`,
+            repeatHref: `/create/${job.templateSlug}`,
             meta: [
               formatWhen(job.createdAt),
               job.status === "queued" ? "· собирается" : job.status === "failed" ? "· не собралось" : job.watermark ? "· водяной знак" : "· без знака",
@@ -43,6 +44,7 @@ export default async function GalleryPage() {
               .map((shot) => ({
                 src: `/api/jobs/${job.id}/shots/${shot.id}?mark=${job.watermark ? "1" : "0"}`,
                 alt: shot.title,
+                shotId: shot.id,
               })),
           }))}
         />

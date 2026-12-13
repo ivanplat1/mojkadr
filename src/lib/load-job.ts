@@ -157,27 +157,31 @@ export async function claimGuestJobsOnTicket(
 }
 
 /** Remember the job for the next instance. The cookie holds metadata and fal URLs, never image bytes. */
-export async function rememberJob(job: Job): Promise<void> {
+export async function rememberJob(job: Job): Promise<boolean> {
   const key = falKey();
-  if (!key) return;
+  if (!key) return false;
   const jar = await cookies();
   const current = readPackedTicketJobs(chunkValues(jar), key);
+  const previous = current.find((item) => item.id === job.id);
+  const next = previous ? fresherJob(previous, job) : job;
   writeJobChunks(
     jar,
-    [job, ...current.filter((item) => item.id !== job.id)],
+    [next, ...current.filter((item) => item.id !== job.id)],
     key,
   );
+  return true;
 }
 
-export async function forgetJob(jobId: string): Promise<void> {
+export async function forgetJob(jobId: string): Promise<boolean> {
   const key = falKey();
-  if (!key) return;
+  if (!key) return false;
   const jar = await cookies();
   const current = readPackedTicketJobs(chunkValues(jar), key);
-  if (!current.some((item) => item.id === jobId)) return;
+  if (!current.some((item) => item.id === jobId)) return true;
   writeJobChunks(
     jar,
     current.filter((item) => item.id !== jobId),
     key,
   );
+  return true;
 }

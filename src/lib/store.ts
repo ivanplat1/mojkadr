@@ -105,6 +105,8 @@ export type Job = {
   childPhotoAt?: string;
   /** Бесплатные уточнения к кадру: возраст и короткое пожелание. */
   refine?: FrameRefinement;
+  /** Растёт, когда кадр удаляют, чтобы старая копия не вернула его. */
+  shotsRev?: number;
 };
 
 export type StoreData = {

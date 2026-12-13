@@ -1,17 +1,20 @@
 import { NextResponse } from "next/server";
 
-import { readShotResult } from "@/lib/job-files";
-import { loadJobForViewer } from "@/lib/load-job";
+import { deleteJobFiles, deleteShotResult, readShotResult } from "@/lib/job-files";
+import { forgetJob, loadJobForViewer, rememberJob } from "@/lib/load-job";
 import { buildMarkedSvg, pendingShotSvg } from "@/lib/marked-image";
 import { canAccessJob } from "@/lib/ownership";
 import { buildPreviewSvg } from "@/lib/preview";
 import { fetchAllowedFalImage } from "@/lib/remote-image";
-import { checkRateLimit, clientKey } from "@/lib/security";
+import { assertSameOrigin, checkRateLimit, clientKey } from "@/lib/security";
+import { updateStore, type Job } from "@/lib/store";
 import { readViewer } from "@/lib/viewer";
 
 export const runtime = "nodejs";
 
 type Context = { params: Promise<{ id: string; shotId: string }> };
+
+const ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function safeSlugPart(value: string): string {
   return value.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 64) || "kadr";
@@ -112,4 +115,64 @@ export async function GET(request: Request, context: Context) {
       "Content-Disposition": disposition(filename),
     },
   });
+}
+
+export async function DELETE(request: Request, context: Context) {
+  if (!assertSameOrigin(request)) {
+    return NextResponse.json({ message: "Запрос отклонён политикой безопасности." }, { status: 403 });
+  }
+
+  const { id, shotId } = await context.params;
+  if (!ID_RE.test(id) || !ID_RE.test(shotId)) {
+    return NextResponse.json({ message: "Кадр не найден." }, { status: 404 });
+  }
+
+  const viewer = await readViewer();
+  const access = { sid: viewer.sid, userId: viewer.user?.id ?? null };
+  const loaded = await loadJobForViewer(id);
+  if (!loaded || !canAccessJob(loaded, access) || !loaded.shots.some((shot) => shot.id === shotId)) {
+    return NextResponse.json({ message: "Кадр не найден." }, { status: 404 });
+  }
+
+  const remaining = loaded.shots.filter((shot) => shot.id !== shotId);
+  const next: Job | null =
+    remaining.length === 0
+      ? null
+      : {
+          ...loaded,
+          shots: remaining,
+          shotsRev: (loaded.shotsRev ?? 0) + 1,
+          ...(loaded.lockedShotId === shotId ? { lockedShotId: undefined, lockUntil: undefined } : {}),
+        };
+
+  let storeOk = false;
+  try {
+    storeOk = await updateStore((draft) => {
+      const index = draft.jobs.findIndex((item) => item.id === id);
+      if (index === -1) return true;
+      if (!canAccessJob(draft.jobs[index], access)) return false;
+      if (!next) {
+        draft.jobs = draft.jobs.filter((item) => item.id !== id);
+        return true;
+      }
+      draft.jobs[index] = next;
+      return true;
+    });
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : "shot delete failed");
+  }
+
+  const cookieOk = next ? await rememberJob(next) : await forgetJob(id);
+  if (!storeOk && !cookieOk) {
+    return NextResponse.json({ message: "Не получилось удалить кадр." }, { status: 500 });
+  }
+
+  try {
+    if (next) deleteShotResult(id, shotId);
+    else deleteJobFiles(id);
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : "shot file delete failed");
+  }
+
+  return NextResponse.json({ ok: true, removedJob: next === null });
 }

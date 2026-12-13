@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { PhotoViewer, type ViewerPhoto } from "@/components/photo-viewer";
@@ -9,6 +10,7 @@ export type GalleryJobCard = {
   id: string;
   title: string;
   href: string;
+  repeatHref: string;
   meta: string[];
   photos: ViewerPhoto[];
 };
@@ -41,13 +43,38 @@ function GalleryThumb({ photo }: { photo: ViewerPhoto }) {
 }
 
 export function GalleryJobs({ jobs }: { jobs: GalleryJobCard[] }) {
+  const router = useRouter();
   const [open, setOpen] = useState<{ job: number; index: number } | null>(null);
-  const current = open ? jobs[open.job] : null;
+  const [gone, setGone] = useState<Set<string>>(() => new Set());
+  const visible = jobs.flatMap((job) => {
+    const photos = job.photos.filter((photo) => !photo.shotId || !gone.has(`${job.id}:${photo.shotId}`));
+    if (job.photos.length > 0 && photos.length === 0) return [];
+    return [{ ...job, photos }];
+  });
+  const current = open ? visible[open.job] : null;
+
+  async function removeShot(index: number) {
+    if (!current?.photos[index]?.shotId) throw new Error("Не получилось удалить кадр.");
+    const photo = current.photos[index];
+    const response = await fetch(`/api/jobs/${current.id}/shots/${photo.shotId}`, { method: "DELETE" });
+    const payload = (await response.json().catch(() => null)) as { message?: string } | null;
+    if (!response.ok) throw new Error(payload?.message ?? "Не получилось удалить кадр.");
+    const key = `${current.id}:${photo.shotId}`;
+    setGone((prev) => new Set(prev).add(key));
+    setOpen((prev) => {
+      if (!prev) return null;
+      const left = current.photos.length - 1;
+      if (left <= 0) return null;
+      const nextIndex = index < prev.index ? prev.index - 1 : Math.min(prev.index, left - 1);
+      return { job: prev.job, index: nextIndex };
+    });
+    router.refresh();
+  }
 
   return (
     <>
       <div className="gallery-grid">
-        {jobs.map((job, jobIndex) => {
+        {visible.map((job, jobIndex) => {
           const count = job.photos.length;
           const manyRows = count > 3 ? Math.ceil(count / 2) : 0;
           return (
@@ -89,6 +116,8 @@ export function GalleryJobs({ jobs }: { jobs: GalleryJobCard[] }) {
           photos={current.photos}
           index={open.index}
           mark="none"
+          repeatHref={current.repeatHref}
+          onDelete={removeShot}
           onIndex={(index) => setOpen({ job: open.job, index })}
           onClose={() => setOpen(null)}
         />

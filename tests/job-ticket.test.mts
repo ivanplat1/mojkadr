@@ -252,3 +252,26 @@ test("варианты одного кадра не вытесняют друг 
   const token = signJobTicket([merged], KEY);
   assert.equal(readTicketJobs(token, KEY)?.[0]?.shots.length, 3);
 });
+
+test("удалённый кадр не возвращается из старой копии", () => {
+  const full = sampleJob();
+  full.shots.push({
+    id: "44444444-4444-4444-8444-444444444444",
+    templateShotId: "window",
+    title: "Вариант 2",
+    seed: 2,
+    ready: true,
+    resultUrl: "https://v3.fal.media/files/two.jpg",
+  });
+  const trimmed: TicketJob = { ...full, shots: [full.shots[0]], shotsRev: 1 };
+  const kept = fresherJob(full, trimmed);
+  assert.equal(kept.shots.length, 1);
+  assert.equal(kept.shots[0]?.id, full.shots[0]?.id);
+  assert.equal(kept.shotsRev, 1);
+  const again = fresherJob(kept, full);
+  assert.equal(again.shots.length, 1);
+  assert.equal(again.shotsRev, 1);
+  const token = signJobTicket([trimmed], KEY);
+  assert.equal(readTicketJobs(token, KEY)?.[0]?.shotsRev, 1);
+  assert.equal(readTicketJobs(token, KEY)?.[0]?.shots.length, 1);
+});

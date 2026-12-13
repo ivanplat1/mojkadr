@@ -11,6 +11,7 @@ export type ViewerPhoto = {
   src: string;
   alt: string;
   position?: string;
+  shotId?: string;
 };
 
 type Props = {
@@ -19,11 +20,17 @@ type Props = {
   mark: "tile" | "none";
   onIndex: (index: number) => void;
   onClose: () => void;
+  /** Opens the same look so it can be assembled again. */
+  repeatHref?: string;
+  /** Removes the current frame after the viewer has asked for confirmation. */
+  onDelete?: (index: number) => Promise<void>;
 };
 
-export function PhotoViewer({ photos, index, mark, onIndex, onClose }: Props) {
+export function PhotoViewer({ photos, index, mark, onIndex, onClose, repeatHref, onDelete }: Props) {
   const photo = photos[index];
   const [zoom, setZoom] = useState(1);
+  const [removing, setRemoving] = useState(false);
+  const [removeError, setRemoveError] = useState<string | null>(null);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [dragX, setDragX] = useState(0);
   const [dragging, setDragging] = useState(false);
@@ -46,6 +53,22 @@ export function PhotoViewer({ photos, index, mark, onIndex, onClose }: Props) {
     onIndex(next);
     setZoom(1);
     setPan({ x: 0, y: 0 });
+    setRemoveError(null);
+  }
+
+  async function removeFrame() {
+    if (!onDelete || removing || !photo) return;
+    const name = photo.alt.trim() || "этот кадр";
+    if (!window.confirm(`Удалить кадр «${name}»? Вернуть его будет нельзя.`)) return;
+    setRemoving(true);
+    setRemoveError(null);
+    try {
+      await onDelete(index);
+    } catch (error) {
+      setRemoveError(error instanceof Error ? error.message : "Не получилось удалить кадр.");
+    } finally {
+      setRemoving(false);
+    }
   }
 
   useEffect(() => {
@@ -263,7 +286,18 @@ export function PhotoViewer({ photos, index, mark, onIndex, onClose }: Props) {
           <button type="button" aria-label="Приблизить" onClick={() => changeZoom(zoom + 0.5)} disabled={zoom >= 3}>
             <Loupe />
           </button>
+          {repeatHref ? (
+            <a className="lightbox-repeat" href={repeatHref}>
+              Повторить
+            </a>
+          ) : null}
+          {onDelete ? (
+            <button className="lightbox-delete" type="button" onClick={removeFrame} disabled={removing}>
+              {removing ? "Удаляем…" : "Удалить"}
+            </button>
+          ) : null}
         </div>
+        {removeError ? <p className="lightbox-remove-error">{removeError}</p> : null}
       </div>
     </div>,
     document.body,
