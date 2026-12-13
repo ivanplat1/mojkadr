@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { shotPrompt } from "../src/lib/prompts.ts";
+import { parseRefinement, refinementForJob } from "../src/lib/refinements.ts";
 import {
   allowedQueueUrl,
   allowedResultUrl,
@@ -92,4 +93,29 @@ test("промпт держит лицо и текст образа", () => {
   assert.match(together, /оба/);
   assert.match(together, /двум загруженным фото/);
   assert.doesNotMatch(together, /лишних людей/);
+  const refined = shotPrompt(template, template.shots[0], {
+    age: "younger",
+    smooth: true,
+    wish: "Мягкая улыбка",
+  });
+  assert.match(refined, /чуть моложе/);
+  assert.match(refined, /морщины/);
+  assert.match(refined, /Мягкая улыбка/);
+  assert.match(refined, /не изображай ребёнка/);
+  assert.match(shotPrompt(template, template.shots[0], { age: "same", smooth: false }), /Не подменяй его другим человеком/);
+  assert.doesNotMatch(shotPrompt(template, template.shots[0], { age: "same", smooth: false }), /морщины|моложе|Пожелание/);
+});
+
+test("пожелание короче 120 символов, пустое не сохраняется", () => {
+  const empty = parseRefinement("", false, "  ");
+  assert.ok(!("error" in empty));
+  assert.equal(refinementForJob(empty), undefined);
+  const tooLong = parseRefinement("same", false, "а".repeat(121));
+  assert.ok("error" in tooLong);
+  const cleaned = parseRefinement("younger", true, "  мягкая\nулыбка  ");
+  assert.ok(!("error" in cleaned));
+  if ("error" in cleaned) return;
+  assert.equal(cleaned.wish, "мягкая улыбка");
+  assert.equal(cleaned.age, "younger");
+  assert.equal(parseRefinement("10", false, "").error?.includes("возраст"), true);
 });

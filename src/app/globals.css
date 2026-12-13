@@ -1871,6 +1871,96 @@ input {
   font-size: 0.82rem;
 }
 
+.refine-box {
+  margin: 0;
+  padding: 14px;
+  border: 1px solid var(--merino-200);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  display: grid;
+  gap: 12px;
+}
+
+.refine-box legend {
+  padding: 0 4px;
+}
+
+.refine-box legend strong {
+  display: block;
+  font-size: 0.92rem;
+}
+
+.refine-box legend span,
+.refine-label span {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.refine-label {
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.age-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.age-choices label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--merino-200);
+  background: var(--merino-50);
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+
+.age-choices label.is-selected {
+  border-color: var(--rose-500);
+  background: var(--rose-soft);
+}
+
+.age-choices input {
+  accent-color: var(--rose-600);
+}
+
+.refine-smooth {
+  padding: 10px 12px;
+}
+
+.refine-wish textarea {
+  min-height: 72px;
+  resize: vertical;
+}
+
+.wish-examples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.wish-examples button {
+  border: 1px solid var(--merino-300);
+  background: var(--merino-50);
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 6px 10px;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.wish-examples button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
 .consent-row {
   display: flex;
   align-items: flex-start;

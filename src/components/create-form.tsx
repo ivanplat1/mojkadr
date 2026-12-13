@@ -3,6 +3,7 @@
 import { useEffect, useState, type DragEvent, type FormEvent } from "react";
 
 import { validateUpload } from "@/lib/input";
+import { WISH_EXAMPLES, WISH_MAX } from "@/lib/refinements";
 import { formatTokens } from "@/lib/words";
 
 type Preview = { url: string; name: string };
@@ -61,6 +62,9 @@ export function CreateForm(props: {
         : props.proChoice.kind === "set"
           ? `Списать ${formatTokens(props.proChoice.pro)} и собрать 6 фото`
           : `Списать ${formatTokens(props.proChoice.pro)} и собрать фото`;
+  const [age, setAge] = useState<"same" | "younger" | "older">("same");
+  const [smooth, setSmooth] = useState(false);
+  const [wish, setWish] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -93,6 +97,10 @@ export function CreateForm(props: {
     const form = event.currentTarget;
     const data = new FormData(form);
     const original = data.getAll("photos").filter((item): item is File => item instanceof File && item.size > 0);
+    if (wish.length > WISH_MAX) {
+      setError(`Пожелание не длиннее ${WISH_MAX} символов.`);
+      return;
+    }
     setPending(true);
     setError(null);
     const prepared = await Promise.all(original.map((file) => preparePhoto(file)));
@@ -157,6 +165,66 @@ export function CreateForm(props: {
           ))}
         </div>
       ) : null}
+
+      <fieldset className="refine-box">
+        <legend>
+          <strong>Уточнения</strong>
+          <span>Бесплатно, на цену не влияют</span>
+        </legend>
+        <p className="refine-label">Возраст</p>
+        <div className="age-choices">
+          {(
+            [
+              ["same", "Как на фото"],
+              ["younger", "Чуть моложе"],
+              ["older", "Чуть старше"],
+            ] as const
+          ).map(([value, label]) => (
+            <label key={value} className={age === value ? "is-selected" : ""}>
+              <input type="radio" name="age" value={value} checked={age === value} onChange={() => setAge(value)} />
+              {label}
+            </label>
+          ))}
+        </div>
+        <label className="consent-row refine-smooth">
+          <input name="smooth" type="checkbox" checked={smooth} onChange={(event) => setSmooth(event.target.checked)} />
+          <span>Убрать морщины. Черты лица остаются теми же.</span>
+        </label>
+        <label className="refine-wish">
+          <span className="refine-label">
+            Пожелание
+            <span>
+              {wish.length}/{WISH_MAX}
+            </span>
+          </span>
+          <textarea
+            name="wish"
+            className="field-input"
+            maxLength={WISH_MAX}
+            rows={2}
+            value={wish}
+            placeholder="Например: мягкая улыбка, без очков"
+            onChange={(event) => setWish(event.target.value.slice(0, WISH_MAX))}
+          />
+        </label>
+        <div className="wish-examples">
+          {WISH_EXAMPLES.map((example) => {
+            const base = wish.trim();
+            const next = base ? `${base}, ${example}` : example;
+            const fits = !base.includes(example) && next.length <= WISH_MAX;
+            return (
+              <button
+                key={example}
+                type="button"
+                disabled={!fits}
+                onClick={() => setWish(next.slice(0, WISH_MAX))}
+              >
+                {example}
+              </button>
+            );
+          })}
+        </div>
+      </fieldset>
 
       {props.proChoice ? (
         <label className="quality-switch">

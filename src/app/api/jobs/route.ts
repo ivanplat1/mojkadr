@@ -21,6 +21,7 @@ import {
 import { SESSION_COOKIE, sessionCookieOptions } from "@/lib/session-cookie";
 import { STORE_LIMITS, updateStore, type Job, type Session, type Shot } from "@/lib/store";
 import { allowedResultUrl, readProviderConfig } from "@/lib/provider-config";
+import { parseRefinement, refinementForJob } from "@/lib/refinements";
 import { getTemplate } from "@/lib/templates";
 import { readViewer } from "@/lib/viewer";
 
@@ -136,6 +137,11 @@ export async function POST(request: Request) {
   const createdRawSid = viewer.sid ? null : randomBytes(32).toString("hex");
   const sidHash = viewer.sid ?? hashSessionId(createdRawSid!);
   const claimId = trialClientId(clientKey(request, sidHash));
+  const parsedRefine = parseRefinement(String(form.get("age") ?? ""), form.get("smooth") === "on", String(form.get("wish") ?? ""));
+  if ("error" in parsedRefine) {
+    return NextResponse.json({ message: parsedRefine.error }, { status: 400 });
+  }
+  const refine = refinementForJob(parsedRefine);
   const pro = form.get("pro") === "on";
   if (pro && !viewer.user) {
     return NextResponse.json(
@@ -233,6 +239,7 @@ export async function POST(request: Request) {
     sourceFiles: files.map((file) => ({ name: file.name, type: file.type, size: file.size })),
     ...(sourceUrls.length > 0 ? { sourceUrls } : {}),
     createdAt: new Date().toISOString(),
+    ...(refine ? { refine } : {}),
     provider: useFal ? "fal" : "mock",
     ...(useFal
       ? {

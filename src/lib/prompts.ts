@@ -1,7 +1,8 @@
+import { refinementClause, type FrameRefinement } from "./refinements";
 import type { Template, TemplateShot } from "./templates";
 
 /** Scene text stays in the catalog's own words. The identity lock is fixed. */
-export function shotPrompt(template: Template, shot: TemplateShot): string {
+export function shotPrompt(template: Template, shot: TemplateShot, refine?: FrameRefinement): string {
   const identity =
     template.audience === "couple"
       ? "Сохрани лица обоих людей с исходных фото, их возраст и узнаваемость. Не подменяй их другими людьми. В кадре должны быть оба."
@@ -19,5 +20,8 @@ export function shotPrompt(template: Template, shot: TemplateShot): string {
     extras,
     `Образ: ${template.title}. ${template.summary}`,
     `Кадр: ${shot.title}. ${shot.note}`,
-  ].join(" ");
+    refinementClause(refine),
+  ]
+    .filter((part): part is string => Boolean(part))
+    .join(" ");
 }

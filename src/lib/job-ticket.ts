@@ -3,6 +3,7 @@ import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { canAccessJob } from "./ownership";
 import { attachSessionJobs, type JobMode } from "./policy";
 import { allowedResultUrl, type FalModelId } from "./provider-config";
+import { WISH_MAX, type FrameRefinement, type RefineAge } from "./refinements";
 
 export const JOB_TICKET_COOKIE = "mj_job";
 
@@ -52,6 +53,7 @@ export type TicketJob = {
   lockedShotId?: string;
   transferConsentAt?: string;
   childPhotoAt?: string;
+  refine?: FrameRefinement;
 };
 
 export type JobViewer = { sid: string | null; userId: string | null };
@@ -212,6 +214,23 @@ function filesOf(value: unknown): TicketJob["sourceFiles"] | null {
   return files;
 }
 
+function refineOf(value: unknown): FrameRefinement | undefined | null {
+  if (value === undefined || value === null) return undefined;
+  const record = asRecord(value);
+  if (!record) return null;
+  let age: RefineAge = "same";
+  if (record.age !== undefined && record.age !== null) {
+    if (record.age !== "same" && record.age !== "younger" && record.age !== "older") return null;
+    age = record.age;
+  }
+  if (record.smooth !== undefined && record.smooth !== null && typeof record.smooth !== "boolean") return null;
+  const smooth = record.smooth === true;
+  const wish = optionalText(record.wish, WISH_MAX);
+  if (wish === null) return null;
+  if (age === "same" && !smooth && !wish) return undefined;
+  return { age, smooth, ...(wish ? { wish } : {}) };
+}
+
 /** Copies only job fields. Image bytes and unknown properties are dropped. */
 export function sanitizeJob(value: unknown): TicketJob | null {
   const record = asRecord(value);
@@ -234,6 +253,7 @@ export function sanitizeJob(value: unknown): TicketJob | null {
   const lockUntil = optionalText(record.lockUntil, 40);
   const transferConsentAt = optionalText(record.transferConsentAt, 40);
   const childPhotoAt = optionalText(record.childPhotoAt, 40);
+  const refine = refineOf(record.refine);
   const userId = userIdOf(record.userId);
   if (
     !id ||
@@ -258,7 +278,8 @@ export function sanitizeJob(value: unknown): TicketJob | null {
     error === null ||
     lockUntil === null ||
     transferConsentAt === null ||
-    childPhotoAt === null
+    childPhotoAt === null ||
+    refine === null
   ) {
     return null;
   }
@@ -300,6 +321,7 @@ export function sanitizeJob(value: unknown): TicketJob | null {
     ...(lockedShotId ? { lockedShotId } : {}),
     ...(transferConsentAt ? { transferConsentAt } : {}),
     ...(childPhotoAt ? { childPhotoAt } : {}),
+    ...(refine ? { refine } : {}),
   };
   return job;
 }

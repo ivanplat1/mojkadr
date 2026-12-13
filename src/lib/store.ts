@@ -7,6 +7,7 @@ import { appDataDir, preparePrivateDir, writePrivateFile } from "./data-dir";
 import { deleteJobFiles } from "./job-files";
 import type { JobMode } from "./policy";
 import type { FalModelId } from "./provider-config";
+import type { FrameRefinement } from "./refinements";
 
 export const STORE_LIMITS = {
   maxUsers: 1_000,
@@ -102,6 +103,8 @@ export type Job = {
   transferConsentAt?: string;
   /** Пользователь отметил, что на фото есть ребёнок и подтверждает загрузку. */
   childPhotoAt?: string;
+  /** Бесплатные уточнения к кадру: возраст, морщины, короткое пожелание. */
+  refine?: FrameRefinement;
 };
 
 export type StoreData = {

@@ -99,7 +99,7 @@ export async function advanceJob(jobId: string): Promise<AdvanceResult | null> {
       }
       const submitted = await submitFalShot({
         model,
-        prompt: shotPrompt(template, shot),
+        prompt: shotPrompt(template, shot, job?.refine),
         seed: claimed.seed,
         sources,
       });
