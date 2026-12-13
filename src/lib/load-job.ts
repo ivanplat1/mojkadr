@@ -97,11 +97,24 @@ export async function loadJobsForViewer(): Promise<Job[]> {
 
   const visible: Job[] = [];
   const pending: TicketJob[] = [];
+  const pool = [...localJobs, ...ticketJobs];
   for (const id of ids) {
     const resolved = resolveJob({ localJobs, token, falKey: key, viewer: shape, jobId: id });
     if (!resolved) continue;
-    visible.push(resolved.job);
-    if (resolved.persist) pending.push(resolved.job);
+    const shown = withoutStaleTrialMark(resolved.job, pool, shape.userId);
+    if (shown !== resolved.job) {
+      const index = pool.findIndex((item) => item.id === shown.id);
+      if (index >= 0) pool[index] = shown;
+    }
+    visible.push(shown);
+    if (resolved.persist || shown !== resolved.job) pending.push(shown);
+    if (shown !== resolved.job) {
+      try {
+        await rememberJob(shown);
+      } catch (error) {
+        console.error(error instanceof Error ? error.message : "job ticket update failed");
+      }
+    }
   }
   if (pending.length > 0) {
     try {

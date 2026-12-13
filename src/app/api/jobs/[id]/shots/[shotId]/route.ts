@@ -26,7 +26,7 @@ function svgShot(body: string, filename: string, download: boolean): NextRespons
   return new NextResponse(body, {
     headers: {
       "Content-Type": "image/svg+xml; charset=utf-8",
-      "Cache-Control": "private, max-age=120",
+      "Cache-Control": "private, no-store",
       "X-Content-Type-Options": "nosniff",
       "Content-Disposition": `${download ? "attachment" : "inline"}; filename="${filename}"`,
     },

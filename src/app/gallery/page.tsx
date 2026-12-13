@@ -41,7 +41,7 @@ export default async function GalleryPage() {
             photos: job.shots
               .filter((shot) => shot.ready || shot.resultUrl)
               .map((shot) => ({
-                src: `/api/jobs/${job.id}/shots/${shot.id}`,
+                src: `/api/jobs/${job.id}/shots/${shot.id}?mark=${job.watermark ? "1" : "0"}`,
                 alt: shot.title,
               })),
           }))}

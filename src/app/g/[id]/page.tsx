@@ -97,7 +97,7 @@ export default async function ResultPage({ params }: Props) {
       {readyShots.length > 0 ? (
         <ShotPhotos
           shots={readyShots.map((shot) => ({
-            src: `/api/jobs/${job.id}/shots/${shot.id}`,
+            src: `/api/jobs/${job.id}/shots/${shot.id}?mark=${job.watermark ? "1" : "0"}`,
             title: shot.title,
             clean: !job.watermark,
           }))}
