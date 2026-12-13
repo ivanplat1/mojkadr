@@ -3,7 +3,7 @@
 import { useEffect, useState, type DragEvent, type FormEvent } from "react";
 
 import { validateUpload } from "@/lib/input";
-import { AGE_MAX, AGE_MIN, parseRefinement, WISH_EXAMPLES, WISH_MAX } from "@/lib/refinements";
+import { AGE_MAX, AGE_MIN, parseRefinement, splitAgeInput, WISH_EXAMPLES, WISH_MAX } from "@/lib/refinements";
 import { formatTokens } from "@/lib/words";
 
 type Preview = { url: string; name: string };
@@ -113,6 +113,8 @@ export function CreateForm(props: {
       setError(problem);
       return;
     }
+    data.set("age", age);
+    data.set("wish", wish);
     const response = await fetch("/api/jobs", { method: "POST", body: data });
     const payload = (await response.json().catch(() => null)) as { id?: string; message?: string } | null;
     if (!response.ok || !payload?.id) {
@@ -186,7 +188,16 @@ export function CreateForm(props: {
             maxLength={3}
             value={age}
             placeholder="Как на фото"
-            onChange={(event) => setAge(event.target.value.replace(/\D/g, "").slice(0, 3))}
+            onChange={(event) => {
+              const split = splitAgeInput(event.target.value);
+              setAge(split.age);
+              if (!split.extra) return;
+              setWish((current) => {
+                if (current.includes(split.extra)) return current;
+                const next = current.trim() ? `${current.trim()}, ${split.extra}` : split.extra;
+                return next.slice(0, WISH_MAX);
+              });
+            }}
           />
           <span className="refine-hint">От {AGE_MIN} до {AGE_MAX} лет. Пустое поле оставляет возраст как на фото.</span>
         </label>
@@ -203,7 +214,7 @@ export function CreateForm(props: {
             maxLength={WISH_MAX}
             rows={2}
             value={wish}
-            placeholder="Например: мягкая улыбка, без очков"
+            placeholder="Например: волосы в пучок, серьги кольцами"
             onChange={(event) => setWish(event.target.value.slice(0, WISH_MAX))}
           />
         </label>

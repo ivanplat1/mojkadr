@@ -38,10 +38,26 @@ export function refinementClause(refine: FrameRefinement | undefined): string | 
   if (refine.wish) {
     const wish = refine.wish.replace(/\s+/g, " ").trim().slice(0, WISH_MAX);
     if (wish) {
-      parts.push(`Пожелание к кадру, не меняя человека: «${wish}». Не добавляй людей, текст и не подменяй лицо.`);
+      parts.push(
+        `Выполни пожелание: «${wish}». Причёску, украшения и одежду меняй по этому тексту. Лицо оставь узнаваемым. Не добавляй людей и текст.`,
+      );
     }
   }
   return parts.length > 0 ? parts.join(" ") : null;
+}
+
+/** Digits stay in the age box. A pasted sentence such as "20 лет, волосы в пучок" keeps the words. */
+export function splitAgeInput(raw: string): { age: string; extra: string } {
+  const age = raw.replace(/\D/g, "").slice(0, 3);
+  const extra = raw
+    .replace(/\d+/g, " ")
+    .replace(/(^|[\s,])(?:лет|года|год)(?=$|[\s,])/gi, " ")
+    .replace(/[^\p{L}\s,.-]/gu, " ")
+    .replace(/\s+/g, " ")
+    .replace(/\s+,/g, ",")
+    .replace(/^[,\s.-]+|[,\s.-]+$/g, "")
+    .trim();
+  return { age, extra: extra.length >= 3 ? extra : "" };
 }
 
 function parseAge(raw: string): number | undefined | null {
