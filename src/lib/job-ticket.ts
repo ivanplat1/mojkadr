@@ -3,7 +3,7 @@ import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { canAccessJob } from "./ownership";
 import { attachSessionJobs, type JobMode } from "./policy";
 import { allowedResultUrl, type FalModelId } from "./provider-config";
-import { WISH_MAX, type FrameRefinement, type RefineAge } from "./refinements";
+import { AGE_MAX, AGE_MIN, WISH_MAX, type FrameRefinement } from "./refinements";
 
 export const JOB_TICKET_COOKIE = "mj_job";
 
@@ -218,17 +218,21 @@ function refineOf(value: unknown): FrameRefinement | undefined | null {
   if (value === undefined || value === null) return undefined;
   const record = asRecord(value);
   if (!record) return null;
-  let age: RefineAge = "same";
-  if (record.age !== undefined && record.age !== null) {
-    if (record.age !== "same" && record.age !== "younger" && record.age !== "older") return null;
-    age = record.age;
-  }
+  const age = ageOf(record.age);
+  if (age === null) return null;
   if (record.smooth !== undefined && record.smooth !== null && typeof record.smooth !== "boolean") return null;
   const smooth = record.smooth === true;
   const wish = optionalText(record.wish, WISH_MAX);
   if (wish === null) return null;
-  if (age === "same" && !smooth && !wish) return undefined;
-  return { age, smooth, ...(wish ? { wish } : {}) };
+  if (age === undefined && !smooth && !wish) return undefined;
+  return { ...(age !== undefined ? { age } : {}), smooth, ...(wish ? { wish } : {}) };
+}
+
+function ageOf(value: unknown): number | undefined | null {
+  if (value === undefined || value === null) return undefined;
+  if (value === "same" || value === "younger" || value === "older") return undefined;
+  if (typeof value !== "number" || !Number.isInteger(value) || value < AGE_MIN || value > AGE_MAX) return null;
+  return value;
 }
 
 /** Copies only job fields. Image bytes and unknown properties are dropped. */

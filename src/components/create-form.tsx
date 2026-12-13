@@ -3,7 +3,7 @@
 import { useEffect, useState, type DragEvent, type FormEvent } from "react";
 
 import { validateUpload } from "@/lib/input";
-import { WISH_EXAMPLES, WISH_MAX } from "@/lib/refinements";
+import { AGE_MAX, AGE_MIN, parseRefinement, WISH_EXAMPLES, WISH_MAX } from "@/lib/refinements";
 import { formatTokens } from "@/lib/words";
 
 type Preview = { url: string; name: string };
@@ -62,7 +62,7 @@ export function CreateForm(props: {
         : props.proChoice.kind === "set"
           ? `Списать ${formatTokens(props.proChoice.pro)} и собрать 6 фото`
           : `Списать ${formatTokens(props.proChoice.pro)} и собрать фото`;
-  const [age, setAge] = useState<"same" | "younger" | "older">("same");
+  const [age, setAge] = useState("");
   const [smooth, setSmooth] = useState(false);
   const [wish, setWish] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -97,8 +97,9 @@ export function CreateForm(props: {
     const form = event.currentTarget;
     const data = new FormData(form);
     const original = data.getAll("photos").filter((item): item is File => item instanceof File && item.size > 0);
-    if (wish.length > WISH_MAX) {
-      setError(`Пожелание не длиннее ${WISH_MAX} символов.`);
+    const refine = parseRefinement(age, smooth, wish);
+    if ("error" in refine) {
+      setError(refine.error);
       return;
     }
     setPending(true);
@@ -171,21 +172,25 @@ export function CreateForm(props: {
           <strong>Уточнения</strong>
           <span>Бесплатно, на цену не влияют</span>
         </legend>
-        <p className="refine-label">Возраст</p>
-        <div className="age-choices">
-          {(
-            [
-              ["same", "Как на фото"],
-              ["younger", "Чуть моложе"],
-              ["older", "Чуть старше"],
-            ] as const
-          ).map(([value, label]) => (
-            <label key={value} className={age === value ? "is-selected" : ""}>
-              <input type="radio" name="age" value={value} checked={age === value} onChange={() => setAge(value)} />
-              {label}
-            </label>
-          ))}
-        </div>
+        <label className="refine-age">
+          <span className="refine-label">
+            Возраст
+            <span>Необязательно</span>
+          </span>
+          <input
+            name="age"
+            className="field-input age-input"
+            inputMode="numeric"
+            autoComplete="off"
+            min={AGE_MIN}
+            max={AGE_MAX}
+            maxLength={3}
+            value={age}
+            placeholder="Как на фото"
+            onChange={(event) => setAge(event.target.value.replace(/\D/g, "").slice(0, 3))}
+          />
+          <span className="refine-hint">От {AGE_MIN} до {AGE_MAX} лет. Пустое поле оставляет возраст как на фото.</span>
+        </label>
         <label className="consent-row refine-smooth">
           <input name="smooth" type="checkbox" checked={smooth} onChange={(event) => setSmooth(event.target.checked)} />
           <span>Убрать морщины. Черты лица остаются теми же.</span>

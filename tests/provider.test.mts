@@ -94,28 +94,32 @@ test("промпт держит лицо и текст образа", () => {
   assert.match(together, /двум загруженным фото/);
   assert.doesNotMatch(together, /лишних людей/);
   const refined = shotPrompt(template, template.shots[0], {
-    age: "younger",
+    age: 35,
     smooth: true,
     wish: "Мягкая улыбка",
   });
-  assert.match(refined, /чуть моложе/);
+  assert.match(refined, /35 лет/);
   assert.match(refined, /морщины/);
   assert.match(refined, /Мягкая улыбка/);
-  assert.match(refined, /не изображай ребёнка/);
-  assert.match(shotPrompt(template, template.shots[0], { age: "same", smooth: false }), /Не подменяй его другим человеком/);
-  assert.doesNotMatch(shotPrompt(template, template.shots[0], { age: "same", smooth: false }), /морщины|моложе|Пожелание/);
+  assert.match(refined, /моложе 18/);
+  assert.match(shotPrompt(template, template.shots[0], { smooth: false }), /Не подменяй его другим человеком/);
+  assert.doesNotMatch(shotPrompt(template, template.shots[0], { smooth: false }), /морщины|моложе|Пожелание/);
 });
 
 test("пожелание короче 120 символов, пустое не сохраняется", () => {
   const empty = parseRefinement("", false, "  ");
   assert.ok(!("error" in empty));
   assert.equal(refinementForJob(empty), undefined);
-  const tooLong = parseRefinement("same", false, "а".repeat(121));
+  const tooLong = parseRefinement("", false, "а".repeat(121));
   assert.ok("error" in tooLong);
-  const cleaned = parseRefinement("younger", true, "  мягкая\nулыбка  ");
+  const cleaned = parseRefinement("35", true, "  мягкая\nулыбка  ");
   assert.ok(!("error" in cleaned));
   if ("error" in cleaned) return;
   assert.equal(cleaned.wish, "мягкая улыбка");
-  assert.equal(cleaned.age, "younger");
-  assert.equal(parseRefinement("10", false, "").error?.includes("возраст"), true);
+  assert.equal(cleaned.age, 35);
+  assert.equal(parseRefinement("17", false, "").error?.includes("возраст"), true);
+  assert.equal(parseRefinement("101", false, "").error?.includes("возраст"), true);
+  assert.equal(parseRefinement("018", false, "").error, undefined);
+  const adult = parseRefinement("100", false, "");
+  assert.ok(!("error" in adult) && adult.age === 100);
 });

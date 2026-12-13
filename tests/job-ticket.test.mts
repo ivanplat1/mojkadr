@@ -36,15 +36,18 @@ function sampleJob(): TicketJob {
 
 test("уточнения к кадру сохраняются в билете и не раздувают пожелание", () => {
   const job = sampleJob();
-  job.refine = { age: "older", smooth: true, wish: "Без очков" };
+  job.refine = { age: 40, smooth: true, wish: "Без очков" };
   const read = readTicketJobs(signJobTicket([job], KEY), KEY);
-  assert.equal(read?.[0]?.refine?.age, "older");
+  assert.equal(read?.[0]?.refine?.age, 40);
   assert.equal(read?.[0]?.refine?.smooth, true);
   assert.equal(read?.[0]?.refine?.wish, "Без очков");
 
   const bloated = sampleJob();
-  bloated.refine = { age: "same", smooth: false, wish: "а".repeat(121) };
+  bloated.refine = { smooth: false, wish: "а".repeat(121) };
   assert.equal(readTicketJobs(signJobTicket([bloated], KEY), KEY)?.length ?? 0, 0);
+  const childAge = sampleJob();
+  childAge.refine = { age: 8, smooth: false };
+  assert.equal(readTicketJobs(signJobTicket([childAge], KEY), KEY)?.length ?? 0, 0);
 });
 
 test("задание без локальной копии читается из подписанного билета, подделка отклоняется", () => {

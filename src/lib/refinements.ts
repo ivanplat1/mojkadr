@@ -1,35 +1,35 @@
 export const WISH_MAX = 120;
+export const AGE_MIN = 18;
+export const AGE_MAX = 100;
 
 export const WISH_EXAMPLES = ["Мягкая улыбка", "Без очков", "Волосы распущены", "Спокойный взгляд"] as const;
 
-export type RefineAge = "same" | "younger" | "older";
-
 export type FrameRefinement = {
-  age: RefineAge;
+  age?: number;
   smooth: boolean;
   wish?: string;
 };
 
 export function parseRefinement(ageRaw: string, smooth: boolean, wishRaw: string): FrameRefinement | { error: string } {
-  const age = ageRaw === "" || ageRaw === "same" ? "same" : ageRaw === "younger" || ageRaw === "older" ? ageRaw : null;
-  if (!age) return { error: "Выберите возраст: как на фото, чуть моложе или чуть старше." };
+  const age = parseAge(ageRaw);
+  if (age === null) return { error: `Укажите возраст от ${AGE_MIN} до ${AGE_MAX} лет или оставьте поле пустым.` };
   const wish = cleanWish(wishRaw);
   if (wish === null) return { error: `Пожелание не длиннее ${WISH_MAX} символов.` };
-  return { age, smooth, ...(wish ? { wish } : {}) };
+  return { ...(age !== undefined ? { age } : {}), smooth, ...(wish ? { wish } : {}) };
 }
 
 export function refinementForJob(refine: FrameRefinement): FrameRefinement | undefined {
-  if (refine.age === "same" && !refine.smooth && !refine.wish) return undefined;
+  if (refine.age === undefined && !refine.smooth && !refine.wish) return undefined;
   return refine;
 }
 
 export function refinementClause(refine: FrameRefinement | undefined): string | null {
   if (!refine) return null;
   const parts: string[] = [];
-  if (refine.age === "younger") {
-    parts.push("Взрослых изобрази чуть моложе, сохранив узнаваемость лица. Детей не меняй и не изображай ребёнка.");
-  } else if (refine.age === "older") {
-    parts.push("Взрослых изобрази чуть старше, сохранив узнаваемость лица. Детей не меняй.");
+  if (refine.age !== undefined && refine.age >= AGE_MIN && refine.age <= AGE_MAX) {
+    parts.push(
+      `Взрослых изобрази в возрасте ${refine.age} лет, сохранив узнаваемость лица. Детей на исходном фото не меняй и не изображай человека моложе ${AGE_MIN}.`,
+    );
   }
   if (refine.smooth) {
     parts.push("Убери заметные морщины: кожа ровнее, черты лица те же.");
@@ -41,6 +41,15 @@ export function refinementClause(refine: FrameRefinement | undefined): string | 
     }
   }
   return parts.length > 0 ? parts.join(" ") : null;
+}
+
+function parseAge(raw: string): number | undefined | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  if (!/^\d{1,3}$/.test(trimmed)) return null;
+  const age = Number(trimmed);
+  if (age < AGE_MIN || age > AGE_MAX) return null;
+  return age;
 }
 
 function cleanWish(raw: string): string | null {

@@ -1904,31 +1904,18 @@ input {
   font-weight: 600;
 }
 
-.age-choices {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.age-choices label {
-  display: flex;
-  align-items: center;
+.refine-age {
+  display: grid;
   gap: 6px;
-  padding: 8px 12px;
-  border-radius: 999px;
-  border: 1px solid var(--merino-200);
-  background: var(--merino-50);
-  font-size: 0.88rem;
-  cursor: pointer;
 }
 
-.age-choices label.is-selected {
-  border-color: var(--rose-500);
-  background: var(--rose-soft);
+.age-input {
+  max-width: 160px;
 }
 
-.age-choices input {
-  accent-color: var(--rose-600);
+.refine-hint {
+  color: var(--muted);
+  font-size: 0.82rem;
 }
 
 .refine-smooth {
