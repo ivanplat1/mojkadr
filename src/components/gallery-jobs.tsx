@@ -13,6 +13,33 @@ export type GalleryJobCard = {
   photos: ViewerPhoto[];
 };
 
+function photoLayout(count: number): string {
+  if (count <= 1) return "is-1";
+  if (count === 2) return "is-2";
+  if (count === 3) return "is-3";
+  return "is-many";
+}
+
+function GalleryThumb({ photo }: { photo: ViewerPhoto }) {
+  const [attempt, setAttempt] = useState(0);
+  const src = attempt === 0 ? photo.src : `${photo.src}${photo.src.includes("?") ? "&" : "?"}retry=${attempt}`;
+
+  return (
+    <span className="example-photo-frame">
+      {attempt < 3 ? (
+        <img
+          className="gallery-card-img"
+          src={src}
+          alt=""
+          onError={() => setAttempt((value) => value + 1)}
+        />
+      ) : (
+        <span className="gallery-card-missing">Фото не загрузилось</span>
+      )}
+    </span>
+  );
+}
+
 export function GalleryJobs({ jobs }: { jobs: GalleryJobCard[] }) {
   const [open, setOpen] = useState<{ job: number; index: number } | null>(null);
   const current = open ? jobs[open.job] : null;
@@ -21,10 +48,15 @@ export function GalleryJobs({ jobs }: { jobs: GalleryJobCard[] }) {
     <>
       <div className="gallery-grid">
         {jobs.map((job, jobIndex) => {
+          const count = job.photos.length;
+          const manyRows = count > 3 ? Math.ceil(count / 2) : 0;
           return (
             <article className="gallery-card" key={job.id}>
-              {job.photos.length > 0 ? (
-                <div className={job.photos.length > 1 ? "gallery-card-photos" : undefined}>
+              {count > 0 ? (
+                <div
+                  className={`gallery-card-photos ${photoLayout(count)}`}
+                  style={manyRows > 0 ? { gridTemplateRows: `repeat(${manyRows}, minmax(0, 1fr))` } : undefined}
+                >
                   {job.photos.map((photo, index) => (
                     <button
                       className="example-photo"
@@ -33,9 +65,7 @@ export function GalleryJobs({ jobs }: { jobs: GalleryJobCard[] }) {
                       onClick={() => setOpen({ job: jobIndex, index })}
                       aria-label={`Открыть фото «${photo.alt}»`}
                     >
-                      <span className="example-photo-frame">
-                        <img className="gallery-card-img" src={photo.src} alt={photo.alt} />
-                      </span>
+                      <GalleryThumb photo={photo} />
                     </button>
                   ))}
                 </div>

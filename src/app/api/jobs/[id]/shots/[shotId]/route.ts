@@ -22,6 +22,17 @@ function shotNumber(shots: { id: string }[], shotId: string): number {
   return index >= 0 ? index + 1 : 1;
 }
 
+function svgShot(body: string, filename: string, download: boolean): NextResponse {
+  return new NextResponse(body, {
+    headers: {
+      "Content-Type": "image/svg+xml; charset=utf-8",
+      "Cache-Control": "private, max-age=120",
+      "X-Content-Type-Options": "nosniff",
+      "Content-Disposition": `${download ? "attachment" : "inline"}; filename="${filename}"`,
+    },
+  });
+}
+
 export async function GET(request: Request, context: Context) {
   const { id, shotId } = await context.params;
   const variant = new URL(request.url).searchParams.get("variant");
@@ -59,40 +70,27 @@ export async function GET(request: Request, context: Context) {
     );
   }
 
-  if (job.provider === "fal") {
-    const result = readShotResult(job.id, shot.id) ?? (shot.resultUrl ? await fetchAllowedFalImage(shot.resultUrl) : null);
-    if (!result) {
-      const pending = pendingShotSvg(shot.title);
-      return new NextResponse(pending, {
+  const fileBase = `${safeSlugPart(job.templateSlug)}-${shotNumber(job.shots, shot.id)}`;
+  try {
+    if (job.provider === "fal") {
+      const result = readShotResult(job.id, shot.id) ?? (shot.resultUrl ? await fetchAllowedFalImage(shot.resultUrl) : null);
+      if (!result) return svgShot(pendingShotSvg(shot.title), `${fileBase}.svg`, wantDownload || wantClean);
+      if (!wantClean && job.watermark) {
+        return svgShot(buildMarkedSvg(result.bytes, result.mime), `${fileBase}.svg`, wantDownload);
+      }
+      const filename = `${fileBase}.jpg`;
+      return new NextResponse(new Uint8Array(result.bytes), {
         headers: {
-          "Content-Type": "image/svg+xml; charset=utf-8",
-          "Cache-Control": "no-store",
-          "X-Content-Type-Options": "nosniff",
-          "Content-Disposition": disposition(`${safeSlugPart(job.templateSlug)}-${shotNumber(job.shots, shot.id)}.svg`),
-        },
-      });
-    }
-    if (!wantClean && job.watermark) {
-      const svg = buildMarkedSvg(result.bytes, result.mime);
-      const markedName = `${safeSlugPart(job.templateSlug)}-${shotNumber(job.shots, shot.id)}.svg`;
-      return new NextResponse(svg, {
-        headers: {
-          "Content-Type": "image/svg+xml; charset=utf-8",
+          "Content-Type": result.mime.startsWith("image/") ? result.mime : "image/jpeg",
           "Cache-Control": "private, no-store",
           "X-Content-Type-Options": "nosniff",
-          "Content-Disposition": disposition(markedName),
+          "Content-Disposition": disposition(filename),
         },
       });
     }
-    const filename = `${safeSlugPart(job.templateSlug)}-${shotNumber(job.shots, shot.id)}.jpg`;
-    return new NextResponse(new Uint8Array(result.bytes), {
-      headers: {
-        "Content-Type": result.mime.startsWith("image/") ? result.mime : "image/jpeg",
-        "Cache-Control": "private, no-store",
-        "X-Content-Type-Options": "nosniff",
-        "Content-Disposition": disposition(filename),
-      },
-    });
+  } catch (error) {
+    console.error(error);
+    return svgShot(pendingShotSvg(shot.title), `${fileBase}.svg`, false);
   }
 
   const svg = buildPreviewSvg({
