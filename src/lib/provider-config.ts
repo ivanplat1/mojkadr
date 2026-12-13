@@ -30,7 +30,7 @@ export function readProviderConfig(env: NodeJS.ProcessEnv = process.env): Provid
     return { provider: "invalid", message: `Провайдер «${name}» не настроен.` };
   }
 
-  const requested = (env.FAL_MODEL ?? "nano-banana").trim() || "nano-banana";
+  const requested = (env.FAL_MODEL ?? "nano-banana-2").trim() || "nano-banana-2";
   if (requested === "nano-banana-pro" || requested === "pro") {
     return {
       provider: "invalid",

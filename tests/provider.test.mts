@@ -11,11 +11,12 @@ import {
 } from "../src/lib/provider-config.ts";
 import { getTemplate } from "../src/lib/templates.ts";
 
-test("без переменных включается Nano Banana, ключа нет", () => {
+test("без переменных включается Nano Banana 2, ключа нет", () => {
   const config = readProviderConfig({});
   assert.equal(config.provider, "fal");
   if (config.provider === "fal") {
-    assert.equal(config.model, "nano-banana");
+    assert.equal(config.model, "nano-banana-2");
+    assert.equal(config.usdPerImage, 0.08);
     assert.equal(config.hasKey, false);
   }
 });
@@ -28,16 +29,17 @@ test("стартовые модели fal принимаются, Pro нет", (
   const first = readProviderConfig({ IMAGE_PROVIDER: "fal", FAL_KEY: "secret" });
   assert.equal(first.provider, "fal");
   if (first.provider === "fal") {
-    assert.equal(first.model, "nano-banana");
-    assert.equal(first.usdPerImage, 0.0398);
+    assert.equal(first.model, "nano-banana-2");
+    assert.equal(first.usdPerImage, 0.08);
     assert.equal(first.hasKey, true);
   }
 
-  const second = readProviderConfig({ IMAGE_PROVIDER: "fal", FAL_MODEL: "nano-banana-2" });
-  assert.equal(second.provider, "fal");
-  if (second.provider === "fal") {
-    assert.equal(second.model, "nano-banana-2");
-    assert.equal(second.hasKey, false);
+  const earlier = readProviderConfig({ IMAGE_PROVIDER: "fal", FAL_MODEL: "nano-banana" });
+  assert.equal(earlier.provider, "fal");
+  if (earlier.provider === "fal") {
+    assert.equal(earlier.model, "nano-banana");
+    assert.equal(earlier.usdPerImage, 0.0398);
+    assert.equal(earlier.hasKey, false);
   }
 
   const pro = readProviderConfig({ IMAGE_PROVIDER: "fal", FAL_MODEL: "nano-banana-pro" });
