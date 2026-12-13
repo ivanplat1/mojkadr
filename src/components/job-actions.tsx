@@ -12,10 +12,13 @@ export function JobActions(props: {
   editsUsed: number;
   readyCount: number;
   returnPath: string;
+  /** A requested extra variant is still being built, including after a refresh. */
+  variantRunning?: boolean;
 }) {
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const editsLeft = TOKENS.freeEdits - props.editsUsed;
+  const holdCleanDownload = pending || Boolean(props.variantRunning);
 
   async function edit() {
     setPending(true);
@@ -78,9 +81,15 @@ export function JobActions(props: {
     <div>
       <div className="action-bar">
         {props.watermark && !props.loggedIn ? (
-          <a className="btn btn-rose btn-lg" href={`/login?next=${encodeURIComponent(props.returnPath)}`}>
-            Войти и скачать без знака
-          </a>
+          holdCleanDownload ? (
+            <button className="btn btn-rose btn-lg" type="button" disabled title="Кнопка откроется, когда вариант будет готов">
+              Войти и скачать без знака
+            </button>
+          ) : (
+            <a className="btn btn-rose btn-lg" href={`/login?next=${encodeURIComponent(props.returnPath)}`}>
+              Войти и скачать без знака
+            </a>
+          )
         ) : null}
 
         {props.watermark && props.mode === "trial_photo" && editsLeft > 0 ? (

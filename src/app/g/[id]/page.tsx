@@ -112,6 +112,7 @@ export default async function ResultPage({ params }: Props) {
         editsUsed={job.editsUsed}
         readyCount={readyShots.length}
         returnPath={`/g/${job.id}`}
+        variantRunning={pending && job.editsUsed > 0}
       />
     </div>
   );
