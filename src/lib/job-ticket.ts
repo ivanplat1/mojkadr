@@ -6,6 +6,17 @@ import { allowedResultUrl, type FalModelId } from "./provider-config";
 import { AGE_MAX, AGE_MIN, WISH_MAX, type FrameRefinement } from "./refinements";
 
 export const JOB_TICKET_COOKIE = "mj_job";
+/** One cookie is too small for a trial and a later paid frame. Extra names keep the older results. */
+export const JOB_TICKET_CHUNK_NAMES = [
+  JOB_TICKET_COOKIE,
+  "mj_job_1",
+  "mj_job_2",
+  "mj_job_3",
+  "mj_job_4",
+  "mj_job_5",
+  "mj_job_6",
+  "mj_job_7",
+] as const;
 
 const TICKET_TTL_MS = 24 * 60 * 60 * 1000;
 const MAX_FUTURE_MS = 40 * 24 * 60 * 60 * 1000;
@@ -378,6 +389,72 @@ export function readTicketJobs(token: string, falKey: string, now = Date.now()):
   return jobs;
 }
 
+function slimForTicket(job: TicketJob): TicketJob {
+  return {
+    ...job,
+    shots: job.shots.map((shot) => {
+      if (!shot.resultUrl) return shot;
+      const next = { ...shot };
+      delete next.falRequestId;
+      delete next.falSubmittedAt;
+      return next;
+    }),
+  };
+}
+
+/** Split jobs across cookies. A new frame must not erase an older one that no longer fits beside it. */
+export function packJobTickets(jobs: readonly TicketJob[], falKey: string, now = Date.now()): string[] {
+  const safe: TicketJob[] = [];
+  for (const job of jobs) {
+    const clean = sanitizeJob(slimForTicket(job));
+    if (clean) safe.push(clean);
+    if (safe.length >= JOB_TICKET_CHUNK_NAMES.length) break;
+  }
+  const groups: TicketJob[][] = [];
+  let bucket: TicketJob[] = [];
+  for (const job of safe) {
+    const token = signJobTicket([...bucket, job], falKey, now);
+    const decoded = readTicketJobs(token, falKey, now);
+    if (decoded && decoded.length === bucket.length + 1) {
+      bucket = [...bucket, job];
+      continue;
+    }
+    if (bucket.length > 0) groups.push(bucket);
+    bucket = [job];
+  }
+  if (bucket.length > 0) groups.push(bucket);
+
+  const chunks: string[] = [];
+  for (const group of groups) {
+    if (chunks.length >= JOB_TICKET_CHUNK_NAMES.length) break;
+    const token = signJobTicket(group, falKey, now);
+    const decoded = readTicketJobs(token, falKey, now);
+    if (!decoded || decoded.length !== group.length) continue;
+    chunks.push(token);
+  }
+  return chunks;
+}
+
+export function readPackedTicketJobs(
+  tokens: readonly (string | null | undefined)[],
+  falKey: string,
+  now = Date.now(),
+): TicketJob[] {
+  const jobs: TicketJob[] = [];
+  const seen = new Set<string>();
+  for (const token of tokens) {
+    if (!token) continue;
+    const part = readTicketJobs(token, falKey, now);
+    if (!part) continue;
+    for (const job of part) {
+      if (seen.has(job.id)) continue;
+      seen.add(job.id);
+      jobs.push(job);
+    }
+  }
+  return jobs;
+}
+
 export function upsertJobTicket(existing: string | null, job: TicketJob, falKey: string, now = Date.now()): string {
   const current = existing ? (readTicketJobs(existing, falKey, now) ?? []) : [];
   return signJobTicket([job, ...current.filter((item) => item.id !== job.id)], falKey, now);
@@ -507,11 +584,15 @@ export function resolveJob(input: {
   viewer: JobViewer;
   jobId: string;
   now?: number;
+  ticketJobs?: readonly TicketJob[] | null;
 }): { job: TicketJob; persist: boolean } | null {
   const now = input.now ?? Date.now();
   const local = input.localJobs.find((item) => item.id === input.jobId);
-  const fromTicket =
-    input.token && input.falKey ? (readTicketJobs(input.token, input.falKey, now)?.find((item) => item.id === input.jobId) ?? null) : null;
+  const fromTicket = input.ticketJobs
+    ? (input.ticketJobs.find((item) => item.id === input.jobId) ?? null)
+    : input.token && input.falKey
+      ? (readTicketJobs(input.token, input.falKey, now)?.find((item) => item.id === input.jobId) ?? null)
+      : null;
   const ticketVisible = Boolean(fromTicket && canAccessJob(fromTicket, input.viewer));
 
   if (local) {

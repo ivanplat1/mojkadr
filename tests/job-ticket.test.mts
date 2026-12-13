@@ -1,7 +1,16 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { claimGuestJobs, fresherJob, readTicketJobs, resolveJob, signJobTicket, type TicketJob } from "../src/lib/job-ticket.ts";
+import {
+  claimGuestJobs,
+  fresherJob,
+  packJobTickets,
+  readPackedTicketJobs,
+  readTicketJobs,
+  resolveJob,
+  signJobTicket,
+  type TicketJob,
+} from "../src/lib/job-ticket.ts";
 
 const KEY = "test-fal-key";
 
@@ -33,6 +42,43 @@ function sampleJob(): TicketJob {
     falModel: "nano-banana",
   };
 }
+
+test("платный кадр не вытесняет пробный из сохранённой галереи", () => {
+  const url = `https://v3.fal.media/files/rabbit/${"a".repeat(80)}.jpg`;
+  const trial = sampleJob();
+  trial.userId = "33333333-3333-4333-8333-333333333333";
+  trial.status = "ready";
+  trial.editsUsed = 2;
+  trial.shots = [0, 1, 2].map((index) => ({
+    id: `22222222-2222-4222-8222-22222222222${index}`,
+    templateShotId: "window",
+    title: `У окна · ${index + 1}`,
+    seed: 40 + index,
+    ready: true,
+    resultUrl: url,
+    falRequestId: "764cabcf-b745-4b3e-ae38-1200304cf45b",
+    falSubmittedAt: "2026-12-12T12:00:00.000Z",
+  }));
+  trial.sourceUrls = [url, url];
+  const paid = sampleJob();
+  paid.id = "44444444-4444-4444-8444-444444444444";
+  paid.userId = trial.userId;
+  paid.mode = "paid_photo";
+  paid.status = "ready";
+  paid.watermark = false;
+  paid.tokensCharged = 10;
+  paid.shots[0].resultUrl = url;
+  paid.sourceUrls = [url];
+
+  const single = signJobTicket([paid, trial], KEY);
+  assert.equal(readTicketJobs(single, KEY)?.some((job) => job.mode === "trial_photo"), false);
+
+  const chunks = packJobTickets([paid, trial], KEY);
+  const kept = readPackedTicketJobs(chunks, KEY);
+  assert.equal(kept.some((job) => job.mode === "paid_photo"), true);
+  assert.equal(kept.some((job) => job.mode === "trial_photo"), true);
+  assert.equal(kept.find((job) => job.mode === "trial_photo")?.shots.length, 3);
+});
 
 test("уточнения к кадру сохраняются в билете и не раздувают пожелание", () => {
   const job = sampleJob();

@@ -3,17 +3,16 @@ import "server-only";
 import { cookies } from "next/headers";
 
 import {
-  JOB_TICKET_COOKIE,
+  JOB_TICKET_CHUNK_NAMES,
   jobTicketCookieOptions,
-  claimGuestJobs,
   fresherJob,
-  readTicketJobs,
-  removeJobTicket,
+  packJobTickets,
+  readPackedTicketJobs,
   resolveJob,
-  upsertJobTicket,
   type TicketJob,
 } from "./job-ticket";
 import { canAccessJob } from "./ownership";
+import { attachSessionJobs } from "./policy";
 import { readStore, updateStore, type Job } from "./store";
 import { readViewer } from "./viewer";
 
@@ -22,9 +21,23 @@ function falKey(): string | null {
   return value ? value : null;
 }
 
-async function ticketToken(): Promise<string | null> {
-  const jar = await cookies();
-  return jar.get(JOB_TICKET_COOKIE)?.value ?? null;
+type CookieJar = {
+  get(name: string): { value: string } | undefined;
+  set(name: string, value: string, options: ReturnType<typeof jobTicketCookieOptions> & { maxAge?: number }): void;
+};
+
+function chunkValues(jar: CookieJar): (string | null)[] {
+  return JOB_TICKET_CHUNK_NAMES.map((name) => jar.get(name)?.value ?? null);
+}
+
+function writeJobChunks(jar: CookieJar, jobs: readonly TicketJob[], falKey: string) {
+  const chunks = packJobTickets(jobs, falKey);
+  const options = jobTicketCookieOptions();
+  JOB_TICKET_CHUNK_NAMES.forEach((name, index) => {
+    const value = chunks[index];
+    if (value) jar.set(name, value, options);
+    else jar.set(name, "", { ...options, maxAge: 0 });
+  });
 }
 
 function viewerShape(viewer: { sid: string | null; user: { id: string } | null }) {
@@ -55,16 +68,17 @@ function withoutStaleTrialMark(job: TicketJob, pool: readonly TicketJob[], userI
 export async function loadJobForViewer(jobId: string): Promise<Job | null> {
   const viewer = await readViewer();
   const shape = viewerShape(viewer);
-  const token = await ticketToken();
   const key = falKey();
+  const jar = await cookies();
   const localJobs = readStore().jobs;
-  const ticketJobs = token && key ? (readTicketJobs(token, key) ?? []) : [];
+  const ticketJobs = key ? readPackedTicketJobs(chunkValues(jar), key) : [];
   const resolved = resolveJob({
     localJobs,
-    token,
+    token: null,
     falKey: key,
     viewer: shape,
     jobId,
+    ticketJobs,
   });
   if (!resolved) return null;
   const job = withoutStaleTrialMark(resolved.job, [...localJobs, ...ticketJobs], shape.userId);
@@ -83,10 +97,10 @@ export async function loadJobForViewer(jobId: string): Promise<Job | null> {
 export async function loadJobsForViewer(): Promise<Job[]> {
   const viewer = await readViewer();
   const shape = viewerShape(viewer);
-  const token = await ticketToken();
   const key = falKey();
+  const jar = await cookies();
   const localJobs = readStore().jobs;
-  const ticketJobs = token && key ? (readTicketJobs(token, key) ?? []) : [];
+  const ticketJobs = key ? readPackedTicketJobs(chunkValues(jar), key) : [];
   const ids = new Set<string>();
   for (const job of localJobs) {
     if (canAccessJob(job, shape)) ids.add(job.id);
@@ -99,7 +113,7 @@ export async function loadJobsForViewer(): Promise<Job[]> {
   const pending: TicketJob[] = [];
   const pool = [...localJobs, ...ticketJobs];
   for (const id of ids) {
-    const resolved = resolveJob({ localJobs, token, falKey: key, viewer: shape, jobId: id });
+    const resolved = resolveJob({ localJobs, token: null, falKey: key, viewer: shape, jobId: id, ticketJobs });
     if (!resolved) continue;
     const shown = withoutStaleTrialMark(resolved.job, pool, shape.userId);
     if (shown !== resolved.job) {
@@ -135,10 +149,11 @@ export async function claimGuestJobsOnTicket(
   const key = falKey();
   if (!key || !previousSessionId || !userId) return;
   const jar = await cookies();
-  const existing = jar.get(JOB_TICKET_COOKIE)?.value ?? null;
-  const next = claimGuestJobs(existing, previousSessionId, userId, key, Date.now(), alreadyClean);
-  if (!next) return;
-  jar.set(JOB_TICKET_COOKIE, next, jobTicketCookieOptions());
+  const current = readPackedTicketJobs(chunkValues(jar), key);
+  const next = attachSessionJobs(current, previousSessionId, userId, alreadyClean);
+  const changed = next.some((job, index) => job !== current[index]);
+  if (!changed) return;
+  writeJobChunks(jar, next, key);
 }
 
 /** Remember the job for the next instance. The cookie holds metadata and fal URLs, never image bytes. */
@@ -146,22 +161,23 @@ export async function rememberJob(job: Job): Promise<void> {
   const key = falKey();
   if (!key) return;
   const jar = await cookies();
-  const existing = jar.get(JOB_TICKET_COOKIE)?.value ?? null;
-  const token = upsertJobTicket(existing, job, key);
-  if (!token) return;
-  jar.set(JOB_TICKET_COOKIE, token, jobTicketCookieOptions());
+  const current = readPackedTicketJobs(chunkValues(jar), key);
+  writeJobChunks(
+    jar,
+    [job, ...current.filter((item) => item.id !== job.id)],
+    key,
+  );
 }
 
 export async function forgetJob(jobId: string): Promise<void> {
   const key = falKey();
   if (!key) return;
   const jar = await cookies();
-  const existing = jar.get(JOB_TICKET_COOKIE)?.value ?? null;
-  const next = removeJobTicket(existing, jobId, key);
-  if (next === null) return;
-  if (next === "") {
-    jar.set(JOB_TICKET_COOKIE, "", { ...jobTicketCookieOptions(), maxAge: 0 });
-    return;
-  }
-  jar.set(JOB_TICKET_COOKIE, next, jobTicketCookieOptions());
+  const current = readPackedTicketJobs(chunkValues(jar), key);
+  if (!current.some((item) => item.id === jobId)) return;
+  writeJobChunks(
+    jar,
+    current.filter((item) => item.id !== jobId),
+    key,
+  );
 }
