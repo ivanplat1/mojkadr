@@ -136,12 +136,23 @@ export async function POST(request: Request) {
   const createdRawSid = viewer.sid ? null : randomBytes(32).toString("hex");
   const sidHash = viewer.sid ?? hashSessionId(createdRawSid!);
   const claimId = trialClientId(clientKey(request, sidHash));
+  const pro = form.get("pro") === "on";
+  if (pro && !viewer.user) {
+    return NextResponse.json(
+      { message: "Pro-качество доступно после входа и списывает токены." },
+      { status: 400 },
+    );
+  }
 
-  const decision = decideStart(intent, {
-    isAuthenticated: Boolean(viewer.user),
-    tokens: viewer.user?.tokens ?? 0,
-    trialUsed: viewer.trialUsed,
-  });
+  const decision = decideStart(
+    intent,
+    {
+      isAuthenticated: Boolean(viewer.user),
+      tokens: viewer.user?.tokens ?? 0,
+      trialUsed: viewer.trialUsed,
+    },
+    pro,
+  );
   if (!decision.ok) {
     return NextResponse.json({ message: startErrorMessage(decision) }, { status: 400 });
   }
@@ -223,7 +234,12 @@ export async function POST(request: Request) {
     ...(sourceUrls.length > 0 ? { sourceUrls } : {}),
     createdAt: new Date().toISOString(),
     provider: useFal ? "fal" : "mock",
-    ...(useFal ? { falModel: provider.model, transferConsentAt: new Date().toISOString() } : {}),
+    ...(useFal
+      ? {
+          falModel: pro ? "nano-banana-pro" : provider.model === "nano-banana-pro" ? "nano-banana-2" : provider.model,
+          transferConsentAt: new Date().toISOString(),
+        }
+      : {}),
     ...(childPhotoConfirmed ? { childPhotoAt: new Date().toISOString() } : {}),
   };
 

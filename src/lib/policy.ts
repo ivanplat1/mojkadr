@@ -7,7 +7,10 @@ export const TRIAL_REUSE_CHECK_DISABLED: boolean = false;
 
 export const TOKENS = {
   photo: 10,
+  /** Nano Banana Pro is $0.15 per frame, against $0.08 for Nano Banana 2. */
+  photoPro: 20,
   photoshoot: 60,
+  photoshootPro: 120,
   welcome: 10,
   freeEdits: 2,
 } as const;
@@ -40,23 +43,31 @@ export type StartDecision =
 export function decideStart(
   intent: "single" | "photoshoot",
   viewer: ViewerState,
+  pro = false,
 ): StartDecision {
+  const setCost = pro ? TOKENS.photoshootPro : TOKENS.photoshoot;
+  const photoCost = pro ? TOKENS.photoPro : TOKENS.photo;
+
+  if (pro && !viewer.isAuthenticated) {
+    return { ok: false, reason: "need_account" };
+  }
+
   if (intent === "photoshoot") {
     if (!viewer.isAuthenticated) {
       return { ok: false, reason: "need_account" };
     }
-    if (viewer.tokens < TOKENS.photoshoot) {
+    if (viewer.tokens < setCost) {
       return {
         ok: false,
         reason: "not_enough_tokens",
-        required: TOKENS.photoshoot,
+        required: setCost,
         balance: viewer.tokens,
       };
     }
     return {
       ok: true,
       mode: "paid_photoshoot",
-      tokensToCharge: TOKENS.photoshoot,
+      tokensToCharge: setCost,
       watermark: false,
       shotCount: SHOTS_IN_SET,
     };
@@ -75,11 +86,11 @@ export function decideStart(
     };
   }
 
-  if (viewer.tokens < TOKENS.photo) {
+  if (viewer.tokens < photoCost) {
     return {
       ok: false,
       reason: "not_enough_tokens",
-      required: TOKENS.photo,
+      required: photoCost,
       balance: viewer.tokens,
     };
   }
@@ -87,7 +98,7 @@ export function decideStart(
   return {
     ok: true,
     mode: "paid_photo",
-    tokensToCharge: TOKENS.photo,
+    tokensToCharge: photoCost,
     watermark: false,
     shotCount: 1,
   };

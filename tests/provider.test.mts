@@ -25,7 +25,7 @@ test("явный макет не зовёт модель", () => {
   assert.deepEqual(readProviderConfig({ IMAGE_PROVIDER: "mock" }), { provider: "mock" });
 });
 
-test("стартовые модели fal принимаются, Pro нет", () => {
+test("стартовые модели fal принимаются, Pro включается отдельно", () => {
   const first = readProviderConfig({ IMAGE_PROVIDER: "fal", FAL_KEY: "secret" });
   assert.equal(first.provider, "fal");
   if (first.provider === "fal") {
@@ -43,7 +43,11 @@ test("стартовые модели fal принимаются, Pro нет", (
   }
 
   const pro = readProviderConfig({ IMAGE_PROVIDER: "fal", FAL_MODEL: "nano-banana-pro" });
-  assert.equal(pro.provider, "invalid");
+  assert.equal(pro.provider, "fal");
+  if (pro.provider === "fal") {
+    assert.equal(pro.model, "nano-banana-pro");
+    assert.equal(pro.usdPerImage, 0.15);
+  }
 });
 
 test("адрес очереди принимается только на queue.fal.run для этой модели", () => {

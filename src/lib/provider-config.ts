@@ -1,4 +1,4 @@
-/** Models wired for the first fal.ai launch. Pro is intentionally absent. */
+/** Standard frames use Nano Banana 2. Pro is chosen per job, not by the default. */
 export const FAL_MODELS = {
   "nano-banana": {
     id: "nano-banana",
@@ -11,6 +11,12 @@ export const FAL_MODELS = {
     label: "Nano Banana 2",
     endpoint: "fal-ai/nano-banana-2/edit",
     usdPerImage: 0.08,
+  },
+  "nano-banana-pro": {
+    id: "nano-banana-pro",
+    label: "Nano Banana Pro",
+    endpoint: "fal-ai/nano-banana-pro/edit",
+    usdPerImage: 0.15,
   },
 } as const;
 
@@ -31,12 +37,6 @@ export function readProviderConfig(env: NodeJS.ProcessEnv = process.env): Provid
   }
 
   const requested = (env.FAL_MODEL ?? "nano-banana-2").trim() || "nano-banana-2";
-  if (requested === "nano-banana-pro" || requested === "pro") {
-    return {
-      provider: "invalid",
-      message: "Nano Banana Pro пока не включена. Для старта доступны Nano Banana и Nano Banana 2.",
-    };
-  }
   if (!(requested in FAL_MODELS)) {
     return { provider: "invalid", message: `Модель «${requested}» не включена.` };
   }

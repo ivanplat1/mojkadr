@@ -30,8 +30,8 @@ export default function CrossBorderPage() {
             готовый кадр.
           </li>
           <li>
-            Google LLC. Кадр собирает модель Nano Banana 2. Она считается у Google. Nano Banana Pro в этой версии не
-            используется.
+            Google LLC. Кадр собирает модель Nano Banana 2. Если включено Pro-качество, кадр собирает Nano Banana Pro.
+            Обе считаются у Google.
           </li>
         </ul>
         <p>

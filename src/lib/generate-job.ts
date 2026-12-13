@@ -77,7 +77,7 @@ export async function advanceJob(jobId: string): Promise<AdvanceResult | null> {
   }
 
   const model = claimed.model;
-  if (model !== "nano-banana" && model !== "nano-banana-2") {
+  if (model !== "nano-banana" && model !== "nano-banana-2" && model !== "nano-banana-pro") {
     await failShot(jobId, claimed.shotId, "Модель для этого кадра не включена.");
     return advanceSnapshot(jobId);
   }
@@ -268,6 +268,6 @@ async function sourcesForJob(job: Job): Promise<{ bytes: Buffer; mime: string; u
 }
 
 export function falModelOrNull(value: string | undefined): FalModelId | null {
-  if (value === "nano-banana" || value === "nano-banana-2") return value;
+  if (value === "nano-banana" || value === "nano-banana-2" || value === "nano-banana-pro") return value;
   return null;
 }

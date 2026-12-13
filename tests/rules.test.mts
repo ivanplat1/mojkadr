@@ -80,6 +80,21 @@ test("набор списывает 60 токенов и шесть кадров
   }
 });
 
+test("Pro-качество списывает вдвое больше и не отдаётся гостю", () => {
+  const photo = decideStart("single", { isAuthenticated: true, tokens: 20, trialUsed: true }, true);
+  assert.equal(photo.ok, true);
+  if (photo.ok) assert.equal(photo.tokensToCharge, TOKENS.photoPro);
+  const set = decideStart("photoshoot", { isAuthenticated: true, tokens: 120, trialUsed: true }, true);
+  assert.equal(set.ok, true);
+  if (set.ok) assert.equal(set.tokensToCharge, TOKENS.photoshootPro);
+  const poor = decideStart("single", { isAuthenticated: true, tokens: TOKENS.photo, trialUsed: true }, true);
+  assert.equal(poor.ok, false);
+  if (!poor.ok) assert.equal(poor.required, TOKENS.photoPro);
+  const guestPro = decideStart("single", guest, true);
+  assert.equal(guestPro.ok, false);
+  if (!guestPro.ok) assert.equal(guestPro.reason, "need_account");
+});
+
 test("после входа одиночное фото платное", () => {
   const decision = decideStart("single", {
     isAuthenticated: true,

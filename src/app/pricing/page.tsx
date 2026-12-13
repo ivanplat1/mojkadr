@@ -24,6 +24,7 @@ export default async function PricingPage() {
         <h1 className="page-title">Тарифы и токены</h1>
         <p className="page-lede">
           Одно фото стоит {formatTokens(TOKENS.photo)}, фотосессия из шести кадров — {formatTokens(TOKENS.photoshoot)}.
+          Pro-качество на Nano Banana Pro стоит {formatTokens(TOKENS.photoPro)} за фото и {formatTokens(TOKENS.photoshootPro)} за набор.
           Пакет «Старт» за 499 ₽ даёт 20 фото (24,95 ₽ за кадр), пакет «Максимум» за 990 ₽ — 50 фото (19,80 ₽ за кадр).
           После подтверждения почты первым аккаунтам начисляется {TOKENS.welcome} бесплатных токенов — одно фото, не набор.
           Карта не подключена: заглушка выдаёт каждый пакет один раз на весь сервис, если пароль верный.

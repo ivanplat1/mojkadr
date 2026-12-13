@@ -126,6 +126,16 @@ export default async function CreatePage({ params, searchParams }: Props) {
               max={template.input.max}
               submitLabel={submitLabel}
               crossBorder={crossBorder}
+              proChoice={
+                viewer.user && !showTrial
+                  ? {
+                      base: intent === "set" ? TOKENS.photoshoot : TOKENS.photo,
+                      pro: intent === "set" ? TOKENS.photoshootPro : TOKENS.photoPro,
+                      balance: viewer.user.tokens,
+                      kind: intent === "set" ? "set" : "photo",
+                    }
+                  : undefined
+              }
             />
           )}
         </div>

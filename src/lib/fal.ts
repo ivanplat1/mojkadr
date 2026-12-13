@@ -154,7 +154,7 @@ function queueBody(model: FalModelId, prompt: string, seed: number, imageUrls: s
     output_format: "jpeg",
     limit_generations: true,
   };
-  if (model === "nano-banana-2") body.resolution = "1K";
+  if (model === "nano-banana-2" || model === "nano-banana-pro") body.resolution = "1K";
   return body;
 }
 

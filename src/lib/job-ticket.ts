@@ -126,7 +126,7 @@ function providerOf(value: unknown): TicketJob["provider"] | null {
 
 function modelOf(value: unknown): FalModelId | undefined | null {
   if (value === undefined || value === null) return undefined;
-  if (value === "nano-banana" || value === "nano-banana-2") return value;
+  if (value === "nano-banana" || value === "nano-banana-2" || value === "nano-banana-pro") return value;
   return null;
 }
 

@@ -3,6 +3,7 @@
 import { useEffect, useState, type DragEvent, type FormEvent } from "react";
 
 import { validateUpload } from "@/lib/input";
+import { formatTokens } from "@/lib/words";
 
 type Preview = { url: string; name: string };
 
@@ -47,7 +48,19 @@ export function CreateForm(props: {
   max: number;
   submitLabel: string;
   crossBorder?: boolean;
+  proChoice?: { base: number; pro: number; balance: number; kind: "photo" | "set" };
 }) {
+  const [pro, setPro] = useState(false);
+  const proCost = props.proChoice && pro ? props.proChoice.pro : null;
+  const short = Boolean(props.proChoice && proCost !== null && props.proChoice.balance < proCost);
+  const buttonLabel =
+    !props.proChoice || !pro
+      ? props.submitLabel
+      : short
+        ? `Нужно ${formatTokens(props.proChoice.pro)}, на балансе ${formatTokens(props.proChoice.balance)}`
+        : props.proChoice.kind === "set"
+          ? `Списать ${formatTokens(props.proChoice.pro)} и собрать 6 фото`
+          : `Списать ${formatTokens(props.proChoice.pro)} и собрать фото`;
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -145,6 +158,19 @@ export function CreateForm(props: {
         </div>
       ) : null}
 
+      {props.proChoice ? (
+        <label className="quality-switch">
+          <input name="pro" type="checkbox" checked={pro} onChange={(event) => setPro(event.target.checked)} />
+          <span className="quality-track" aria-hidden="true" />
+          <span>
+            <strong>Pro-качество</strong>
+            <span>
+              Nano Banana Pro · {formatTokens(props.proChoice.pro)} вместо {formatTokens(props.proChoice.base)}
+            </span>
+          </span>
+        </label>
+      ) : null}
+
       <label className="consent-row">
         <input name="consent" type="checkbox" required />
         <span>
@@ -183,8 +209,8 @@ export function CreateForm(props: {
         </div>
       ) : null}
 
-      <button className="btn btn-rose btn-lg" type="submit" disabled={pending}>
-        {pending ? "Собираем кадр…" : props.submitLabel}
+      <button className="btn btn-rose btn-lg" type="submit" disabled={pending || short}>
+        {pending ? "Собираем кадр…" : buttonLabel}
       </button>
     </form>
   );
