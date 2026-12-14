@@ -162,16 +162,28 @@ export function ModeratorBrowser({ items }: { items: ModeratorBrowserItem[] }) {
           ))}
         </div>
 
-        <label className="mod-sort">
-          <span>Сортировка</span>
-          <select className="field-input" value={sort} onChange={(event) => setSort(event.target.value as ModeratorSort)}>
-            <option value="catalog">По каталогу</option>
-            <option value="jobs">По генерациям</option>
-            <option value="users">По пользователям</option>
-            <option value="added">По дате добавления</option>
-            <option value="changed">По последнему изменению</option>
-          </select>
-        </label>
+        <div className="mod-sort-bar">
+          <label className="mod-sort" htmlFor="mod-sort-select">
+            <span>Сортировка</span>
+            <span className="mod-sort-wrap">
+              <select
+                id="mod-sort-select"
+                className="mod-sort-select"
+                value={sort}
+                onChange={(event) => setSort(event.target.value as ModeratorSort)}
+              >
+                <option value="catalog">По каталогу</option>
+                <option value="jobs">По генерациям</option>
+                <option value="users">По пользователям</option>
+                <option value="added">По дате добавления</option>
+                <option value="changed">По последнему изменению</option>
+              </select>
+              <svg className="mod-sort-chevron" viewBox="0 0 20 20" width="16" height="16" fill="none" aria-hidden="true">
+                <path d="M5.5 7.5 10 12l4.5-4.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </span>
+          </label>
+        </div>
       </div>
 
       {visible.length === 0 ? <p className="mod-note">Нет образов по этому фильтру.</p> : null}
@@ -182,10 +194,10 @@ export function ModeratorBrowser({ items }: { items: ModeratorBrowserItem[] }) {
           const kindText = item.kind === "photoshoot" ? `${kindLabel.photoshoot} · ${item.shotCount} кадр.` : kindLabel.photo;
           return (
             <li key={item.slug} className="mod-tile">
-              <div className="mod-tile-media">
+              <Link className="mod-tile-media" href={`/moderator/${item.slug}`} aria-label={`Открыть «${item.title}»`}>
                 <LookMedia item={item} />
                 <span className={`mod-tile-badge${item.kind === "photoshoot" ? " is-shoot" : ""}`}>{kindText}</span>
-              </div>
+              </Link>
               <div className="mod-tile-foot">
                 <div className="mod-tile-copy">
                   <h2>{item.title}</h2>

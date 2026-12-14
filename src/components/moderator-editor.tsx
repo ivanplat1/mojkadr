@@ -151,38 +151,70 @@ export function ModeratorEditor({
     }
   }
 
+  const isSingle = kind === "photo";
+  const singleSlot = slots[0];
+
+  function slotForShot(index: number): Slot | undefined {
+    if (slots.length === 0) return undefined;
+    return slots[index] ?? slots[index % slots.length];
+  }
+
   return (
     <div className="mod-editor">
-      <form className="mod-text" onSubmit={save}>
-        <label htmlFor="mod-title">Название</label>
-        <input id="mod-title" className="field-input" value={title} maxLength={80} onChange={(event) => setTitle(event.target.value)} />
-        <label htmlFor="mod-summary">Короткое описание</label>
-        <textarea id="mod-summary" className="field-input mod-area" value={summary} maxLength={280} onChange={(event) => setSummary(event.target.value)} />
-        {shots.map((shot) => (
-          <fieldset key={shot.id} className="mod-shot">
-            <legend>Кадр «{shot.title || shot.id}»</legend>
-            <label htmlFor={`shot-title-${shot.id}`}>Название кадра</label>
-            <input
-              id={`shot-title-${shot.id}`}
-              className="field-input"
-              value={shot.title}
-              maxLength={60}
-              onChange={(event) => updateShot(shot.id, "title", event.target.value)}
-            />
-            <label htmlFor={`shot-note-${shot.id}`}>Текст кадра</label>
-            <textarea
-              id={`shot-note-${shot.id}`}
-              className="field-input mod-area"
-              value={shot.note}
-              maxLength={400}
-              onChange={(event) => updateShot(shot.id, "note", event.target.value)}
-            />
-            <p className="mod-prompt">Промпт для посетителя: {shotPrompt(draft, shot)}</p>
-          </fieldset>
-        ))}
-        <button className="btn btn-rose" type="submit" disabled={pending !== ""}>
-          {pending === "save" ? "Сохраняем…" : "Сохранить тексты"}
-        </button>
+      <form className={`mod-text${isSingle ? " mod-text--single" : " mod-text--shoot"}`} onSubmit={save}>
+        <div className="mod-text-fields">
+          <label htmlFor="mod-title">Название</label>
+          <input id="mod-title" className="field-input" value={title} maxLength={80} onChange={(event) => setTitle(event.target.value)} />
+          <label htmlFor="mod-summary">Короткое описание</label>
+          <textarea id="mod-summary" className="field-input mod-area" value={summary} maxLength={280} onChange={(event) => setSummary(event.target.value)} />
+          {shots.map((shot, index) => {
+            const shotSlot = isSingle ? undefined : slotForShot(index);
+            return (
+              <fieldset key={shot.id} className={`mod-shot${shotSlot ? " mod-shot--with-photo" : ""}`}>
+                <legend>Кадр «{shot.title || shot.id}»</legend>
+                <div className={shotSlot ? "mod-shot-grid" : "mod-shot-fields"}>
+                  <div className="mod-shot-fields">
+                    <label htmlFor={`shot-title-${shot.id}`}>Название кадра</label>
+                    <input
+                      id={`shot-title-${shot.id}`}
+                      className="field-input"
+                      value={shot.title}
+                      maxLength={60}
+                      onChange={(event) => updateShot(shot.id, "title", event.target.value)}
+                    />
+                    <label htmlFor={`shot-note-${shot.id}`}>Текст кадра</label>
+                    <textarea
+                      id={`shot-note-${shot.id}`}
+                      className="field-input mod-area"
+                      value={shot.note}
+                      maxLength={400}
+                      onChange={(event) => updateShot(shot.id, "note", event.target.value)}
+                    />
+                    <p className="mod-prompt">Промпт для посетителя: {shotPrompt(draft, shot)}</p>
+                  </div>
+                  {shotSlot ? (
+                    <figure className="mod-shot-preview">
+                      <img src={sources[shotSlot.path] || shotSlot.src} alt={shot.title || shotSlot.label} />
+                      <figcaption>{shotSlot.label}</figcaption>
+                    </figure>
+                  ) : null}
+                </div>
+              </fieldset>
+            );
+          })}
+          <div className="mod-text-submit">
+            <button className="btn btn-rose" type="submit" disabled={pending !== ""}>
+              {pending === "save" ? "Сохраняем…" : "Сохранить тексты"}
+            </button>
+          </div>
+        </div>
+
+        {isSingle && singleSlot ? (
+          <figure className="mod-text-preview">
+            <figcaption className="mod-photo-label">Текущее фото</figcaption>
+            <img src={sources[singleSlot.path] || singleSlot.src} alt={title || singleSlot.label} />
+          </figure>
+        ) : null}
       </form>
 
       <section className="mod-photos">
