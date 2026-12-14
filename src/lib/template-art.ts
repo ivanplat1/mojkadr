@@ -67,7 +67,7 @@ function maleLook(
     "#C2562E",
     "window",
   );
-  art.badge = "Мужской кадр";
+  art.badge = mood;
   art.main.imagePosition = position;
   art.sideTop.imagePosition = "center 8%";
   art.sideBottom.imagePosition = "center 30%";
