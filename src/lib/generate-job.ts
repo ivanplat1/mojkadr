@@ -6,8 +6,9 @@ import { familyModelHold } from "./messages";
 import { shotPrompt } from "./prompts";
 import { allowedResultUrl, rubFromUsd, usdRubRate, type FalModelId } from "./provider-config";
 import { fetchAllowedFalImage } from "./remote-image";
-import { updateStore, type Job } from "./store";
-import { getTemplate } from "./templates";
+import { recordGeneration } from "./catalog-store";
+import { loadTemplate } from "./live-catalog";
+import { readStore, updateStore, type Job } from "./store";
 
 const MAX_ATTEMPTS = 1;
 const LOCK_MS = 25_000;
@@ -84,7 +85,7 @@ export async function advanceJob(jobId: string): Promise<AdvanceResult | null> {
 
   try {
     const job = (await snapshotJob(jobId)) ?? null;
-    const template = job ? getTemplate(job.templateSlug) : undefined;
+    const template = job ? await loadTemplate(job.templateSlug) : undefined;
     const familyHold = template ? familyModelHold(template.audience, Boolean(job?.childPhotoAt)) : null;
     if (familyHold) {
       await failShot(jobId, claimed.shotId, familyHold);
@@ -165,6 +166,25 @@ export async function advanceJob(jobId: string): Promise<AdvanceResult | null> {
       }
       if (current.shots.every((item) => item.ready)) finishJob(draft, current);
     });
+    const saved = await snapshotJob(jobId);
+    const readyShot = saved?.shots.find((item) => item.id === claimed.shotId && item.ready);
+    if (saved && readyShot) {
+      let email: string | null = null;
+      if (saved.userId) {
+        try {
+          email = readStore().users.find((user) => user.id === saved.userId)?.email ?? null;
+        } catch {
+          email = null;
+        }
+      }
+      await recordGeneration({
+        jobId: saved.id,
+        shotId: readyShot.id,
+        templateSlug: saved.templateSlug,
+        userId: saved.userId,
+        email,
+      });
+    }
   } catch (error) {
     if (!(error instanceof FalRequestError)) {
       console.error(error instanceof Error ? error.message : "shot failed");

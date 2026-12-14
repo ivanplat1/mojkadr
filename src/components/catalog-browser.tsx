@@ -6,7 +6,7 @@ import { TemplateCard } from "@/components/template-card";
 import { matchesCatalogQuery } from "@/lib/catalog-search";
 import type { Template } from "@/lib/templates";
 
-export function CatalogBrowser({ templates }: { templates: Template[] }) {
+export function CatalogBrowser({ templates, imageVersions = {} }: { templates: Template[]; imageVersions?: Record<string, string> }) {
   const [query, setQuery] = useState("");
   const visible = useMemo(
     () => templates.filter((template) => matchesCatalogQuery(template, query)),
@@ -42,7 +42,7 @@ export function CatalogBrowser({ templates }: { templates: Template[] }) {
       ) : (
         <div className="catalog-grid">
           {visible.map((template) => (
-            <TemplateCard key={template.slug} template={template} />
+            <TemplateCard key={template.slug} template={template} imageVersions={imageVersions} />
           ))}
         </div>
       )}

@@ -1,0 +1,471 @@
+import "server-only";
+
+import { createHash, randomBytes } from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
+import { Pool } from "pg";
+
+import type { GenerationRow, TextOverride } from "./catalog-edit";
+import type { TemplateShot } from "./templates";
+
+const SCHEMA_SQL = `
+CREATE TABLE IF NOT EXISTS template_text (
+  slug text PRIMARY KEY,
+  title text,
+  summary text,
+  shots jsonb NOT NULL DEFAULT '[]'::jsonb,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS template_image (
+  path text PRIMARY KEY,
+  prompt text,
+  bytes bytea,
+  mime text,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS generation_event (
+  job_id text NOT NULL,
+  shot_id text NOT NULL,
+  template_slug text NOT NULL,
+  user_id text,
+  email text,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (job_id, shot_id)
+);
+CREATE INDEX IF NOT EXISTS generation_event_slug_idx ON generation_event (template_slug);
+CREATE TABLE IF NOT EXISTS moderator_session (
+  token_hash text PRIMARY KEY,
+  expires_at timestamptz NOT NULL
+);
+CREATE TABLE IF NOT EXISTS moderator_guard (
+  id boolean PRIMARY KEY DEFAULT true CHECK (id),
+  failures integer NOT NULL DEFAULT 0,
+  locked_until timestamptz
+);
+INSERT INTO moderator_guard (id) VALUES (true) ON CONFLICT DO NOTHING;
+`;
+
+export class CatalogUnavailable extends Error {
+  constructor() {
+    super("База модератора ещё не подключена.");
+    this.name = "CatalogUnavailable";
+  }
+}
+
+type ImageRecord = {
+  prompt: string | null;
+  bytes: Buffer | null;
+  mime: string | null;
+  updatedAt: string;
+};
+
+type Memory = {
+  texts: Map<string, TextOverride>;
+  images: Map<string, ImageRecord>;
+  events: GenerationRow[];
+  sessions: Map<string, string>;
+  failures: number;
+  lockedUntil: number;
+};
+
+function memoryFile(): string {
+  return path.join(os.tmpdir(), "mojkadr-moderator.json");
+}
+
+function emptyMemory(): Memory {
+  return { texts: new Map(), images: new Map(), events: [], sessions: new Map(), failures: 0, lockedUntil: 0 };
+}
+
+function loadMemory(): Memory {
+  try {
+    const disk = JSON.parse(fs.readFileSync(memoryFile(), "utf8")) as {
+      texts?: [string, TextOverride][];
+      images?: [string, { prompt: string | null; bytes: string | null; mime: string | null; updatedAt: string }][];
+      events?: GenerationRow[];
+      sessions?: [string, string][];
+      failures?: number;
+      lockedUntil?: number;
+    };
+    const images = new Map<string, ImageRecord>();
+    for (const [key, image] of disk.images ?? []) {
+      images.set(key, {
+        prompt: image.prompt,
+        bytes: image.bytes ? Buffer.from(image.bytes, "base64") : null,
+        mime: image.mime,
+        updatedAt: image.updatedAt,
+      });
+    }
+    return {
+      texts: new Map(disk.texts ?? []),
+      images,
+      events: disk.events ?? [],
+      sessions: new Map(disk.sessions ?? []),
+      failures: disk.failures ?? 0,
+      lockedUntil: disk.lockedUntil ?? 0,
+    };
+  } catch {
+    return emptyMemory();
+  }
+}
+
+function storeMemory(state: Memory) {
+  const payload = {
+    texts: [...state.texts],
+    images: [...state.images].map(([key, image]) => [
+      key,
+      { prompt: image.prompt, bytes: image.bytes ? image.bytes.toString("base64") : null, mime: image.mime, updatedAt: image.updatedAt },
+    ]),
+    events: state.events,
+    sessions: [...state.sessions],
+    failures: state.failures,
+    lockedUntil: state.lockedUntil,
+  };
+  const file = memoryFile();
+  const tmp = `${file}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(payload));
+  fs.renameSync(tmp, file);
+}
+
+function databaseUrl(): string {
+  const raw = process.env["DATABASE_URL"];
+  return typeof raw === "string" ? raw.trim() : "";
+}
+
+export function catalogDatabaseReady(): boolean {
+  return databaseUrl().length > 0 || process.env.NODE_ENV !== "production";
+}
+
+let pool: Pool | null = null;
+let schema: Promise<void> | null = null;
+
+function pgPool(): Pool | null {
+  const url = databaseUrl();
+  if (!url) return null;
+  if (!pool) {
+    pool = new Pool({ connectionString: url, max: 4, connectionTimeoutMillis: 8_000 });
+  }
+  return pool;
+}
+
+async function withPg<T>(run: (db: Pool) => Promise<T>): Promise<T> {
+  const db = pgPool();
+  if (!db) throw new CatalogUnavailable();
+  if (!schema) {
+    schema = db.query(SCHEMA_SQL).then(() => undefined);
+  }
+  try {
+    await schema;
+  } catch (error) {
+    schema = null;
+    console.error(error instanceof Error ? error.message : "catalog schema");
+    throw new CatalogUnavailable();
+  }
+  return run(db);
+}
+
+function useMemory(): boolean {
+  return !databaseUrl() && process.env.NODE_ENV !== "production";
+}
+
+function asShots(value: unknown): TemplateShot[] {
+  if (!Array.isArray(value)) return [];
+  const shots: TemplateShot[] = [];
+  for (const item of value) {
+    if (!item || typeof item !== "object") continue;
+    const record = item as { id?: unknown; title?: unknown; note?: unknown };
+    if (typeof record.id !== "string" || typeof record.title !== "string" || typeof record.note !== "string") continue;
+    shots.push({ id: record.id, title: record.title, note: record.note });
+  }
+  return shots;
+}
+
+export async function readTextOverrides(): Promise<Map<string, TextOverride>> {
+  if (useMemory()) return new Map(loadMemory().texts);
+  if (!databaseUrl()) return new Map();
+  try {
+    return await withPg(async (db) => {
+      const result = await db.query<{ slug: string; title: string | null; summary: string | null; shots: unknown }>(
+        "SELECT slug, title, summary, shots FROM template_text",
+      );
+      const map = new Map<string, TextOverride>();
+      for (const row of result.rows) {
+        map.set(row.slug, { title: row.title, summary: row.summary, shots: asShots(row.shots) });
+      }
+      return map;
+    });
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : "catalog text");
+    return new Map();
+  }
+}
+
+export async function saveTemplateText(slug: string, edit: TextOverride): Promise<void> {
+  if (useMemory()) {
+    const state = loadMemory();
+    state.texts.set(slug, edit);
+    storeMemory(state);
+    return;
+  }
+  await withPg((db) =>
+    db.query(
+      `INSERT INTO template_text (slug, title, summary, shots, updated_at)
+       VALUES ($1, $2, $3, $4::jsonb, now())
+       ON CONFLICT (slug) DO UPDATE
+       SET title = EXCLUDED.title, summary = EXCLUDED.summary, shots = EXCLUDED.shots, updated_at = now()`,
+      [slug, edit.title, edit.summary, JSON.stringify(edit.shots)],
+    ),
+  );
+}
+
+export async function readImageVersions(): Promise<Record<string, string>> {
+  const versions: Record<string, string> = {};
+  if (useMemory()) {
+    for (const [path, image] of loadMemory().images) {
+      if (image.bytes) versions[path] = image.updatedAt;
+    }
+    return versions;
+  }
+  if (!databaseUrl()) return versions;
+  try {
+    return await withPg(async (db) => {
+      const result = await db.query<{ path: string; updated_at: Date }>(
+        "SELECT path, updated_at FROM template_image WHERE bytes IS NOT NULL",
+      );
+      for (const row of result.rows) versions[row.path] = new Date(row.updated_at).toISOString();
+      return versions;
+    });
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : "catalog images");
+    return versions;
+  }
+}
+
+export async function readImage(path: string): Promise<ImageRecord | null> {
+  if (useMemory()) return loadMemory().images.get(path) ?? null;
+  if (!databaseUrl()) return null;
+  return withPg(async (db) => {
+    const result = await db.query<{ prompt: string | null; bytes: Buffer | null; mime: string | null; updated_at: Date }>(
+      "SELECT prompt, bytes, mime, updated_at FROM template_image WHERE path = $1",
+      [path],
+    );
+    const row = result.rows[0];
+    if (!row) return null;
+    return {
+      prompt: row.prompt,
+      bytes: row.bytes,
+      mime: row.mime,
+      updatedAt: new Date(row.updated_at).toISOString(),
+    };
+  });
+}
+
+export async function saveImagePrompt(path: string, prompt: string): Promise<void> {
+  if (useMemory()) {
+    const state = loadMemory();
+    const current = state.images.get(path);
+    state.images.set(path, {
+      prompt,
+      bytes: current?.bytes ?? null,
+      mime: current?.mime ?? null,
+      updatedAt: current?.updatedAt ?? new Date().toISOString(),
+    });
+    storeMemory(state);
+    return;
+  }
+  await withPg((db) =>
+    db.query(
+      `INSERT INTO template_image (path, prompt, updated_at)
+       VALUES ($1, $2, now())
+       ON CONFLICT (path) DO UPDATE SET prompt = EXCLUDED.prompt`,
+      [path, prompt],
+    ),
+  );
+}
+
+export async function saveImageBytes(path: string, prompt: string, bytes: Buffer, mime: string): Promise<string> {
+  const updatedAt = new Date().toISOString();
+  if (useMemory()) {
+    const state = loadMemory();
+    state.images.set(path, { prompt, bytes, mime, updatedAt });
+    storeMemory(state);
+    return updatedAt;
+  }
+  await withPg((db) =>
+    db.query(
+      `INSERT INTO template_image (path, prompt, bytes, mime, updated_at)
+       VALUES ($1, $2, $3, $4, now())
+       ON CONFLICT (path) DO UPDATE
+       SET prompt = EXCLUDED.prompt, bytes = EXCLUDED.bytes, mime = EXCLUDED.mime, updated_at = now()`,
+      [path, prompt, bytes, mime],
+    ),
+  );
+  const saved = await readImage(path);
+  return saved?.updatedAt ?? updatedAt;
+}
+
+export async function recordGeneration(row: GenerationRow): Promise<void> {
+  if (useMemory()) {
+    const state = loadMemory();
+    if (state.events.some((item) => item.jobId === row.jobId && item.shotId === row.shotId)) return;
+    state.events.push(row);
+    storeMemory(state);
+    return;
+  }
+  if (!databaseUrl()) return;
+  try {
+    await withPg((db) =>
+      db.query(
+        `INSERT INTO generation_event (job_id, shot_id, template_slug, user_id, email)
+         VALUES ($1, $2, $3, $4, $5)
+         ON CONFLICT DO NOTHING`,
+        [row.jobId, row.shotId, row.templateSlug, row.userId, row.email],
+      ),
+    );
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : "generation stat");
+  }
+}
+
+export async function readGenerationRows(slug?: string): Promise<GenerationRow[]> {
+  if (useMemory()) {
+    return loadMemory().events.filter((row) => !slug || row.templateSlug === slug);
+  }
+  if (!databaseUrl()) return [];
+  try {
+    return await withPg(async (db) => {
+      const result = slug
+        ? await db.query<{ template_slug: string; job_id: string; shot_id: string; user_id: string | null; email: string | null }>(
+            "SELECT template_slug, job_id, shot_id, user_id, email FROM generation_event WHERE template_slug = $1",
+            [slug],
+          )
+        : await db.query<{ template_slug: string; job_id: string; shot_id: string; user_id: string | null; email: string | null }>(
+            "SELECT template_slug, job_id, shot_id, user_id, email FROM generation_event",
+          );
+      return result.rows.map((row) => ({
+        templateSlug: row.template_slug,
+        jobId: row.job_id,
+        shotId: row.shot_id,
+        userId: row.user_id,
+        email: row.email,
+      }));
+    });
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : "generation rows");
+    return [];
+  }
+}
+
+const SESSION_MS = 12 * 60 * 60 * 1000;
+const LOCK_MS = 15 * 60 * 1000;
+const LOCK_AFTER = 8;
+
+function hashToken(token: string): string {
+  return createHash("sha256").update(token).digest("hex");
+}
+
+export async function openModeratorSession(): Promise<string> {
+  const token = randomBytes(32).toString("hex");
+  const expires = new Date(Date.now() + SESSION_MS).toISOString();
+  if (useMemory()) {
+    const state = loadMemory();
+    state.sessions.set(hashToken(token), expires);
+    storeMemory(state);
+    return token;
+  }
+  await withPg((db) => db.query("INSERT INTO moderator_session (token_hash, expires_at) VALUES ($1, $2)", [hashToken(token), expires]));
+  return token;
+}
+
+export async function moderatorSessionOpen(token: string | undefined): Promise<boolean> {
+  if (!token || token.length < 32) return false;
+  const hash = hashToken(token);
+  if (useMemory()) {
+    const state = loadMemory();
+    const expires = state.sessions.get(hash);
+    if (!expires) return false;
+    if (Date.parse(expires) <= Date.now()) {
+      state.sessions.delete(hash);
+      storeMemory(state);
+      return false;
+    }
+    return true;
+  }
+  if (!databaseUrl()) return false;
+  try {
+    return await withPg(async (db) => {
+      const result = await db.query<{ expires_at: Date }>("SELECT expires_at FROM moderator_session WHERE token_hash = $1", [hash]);
+      const row = result.rows[0];
+      if (!row) return false;
+      if (new Date(row.expires_at).getTime() <= Date.now()) {
+        await db.query("DELETE FROM moderator_session WHERE token_hash = $1", [hash]);
+        return false;
+      }
+      return true;
+    });
+  } catch {
+    return false;
+  }
+}
+
+export async function closeModeratorSession(token: string | undefined): Promise<void> {
+  if (!token) return;
+  const hash = hashToken(token);
+  if (useMemory()) {
+    const state = loadMemory();
+    state.sessions.delete(hash);
+    storeMemory(state);
+    return;
+  }
+  if (!databaseUrl()) return;
+  try {
+    await withPg((db) => db.query("DELETE FROM moderator_session WHERE token_hash = $1", [hash]));
+  } catch {
+    return;
+  }
+}
+
+export async function moderatorLocked(): Promise<boolean> {
+  if (useMemory()) return loadMemory().lockedUntil > Date.now();
+  if (!databaseUrl()) return false;
+  try {
+    return await withPg(async (db) => {
+      const result = await db.query<{ locked_until: Date | null }>("SELECT locked_until FROM moderator_guard WHERE id = true");
+      const until = result.rows[0]?.locked_until;
+      return Boolean(until && new Date(until).getTime() > Date.now());
+    });
+  } catch {
+    return false;
+  }
+}
+
+export async function registerModeratorFailure(): Promise<void> {
+  if (useMemory()) {
+    const state = loadMemory();
+    state.failures += 1;
+    if (state.failures >= LOCK_AFTER) state.lockedUntil = Date.now() + LOCK_MS;
+    storeMemory(state);
+    return;
+  }
+  await withPg((db) =>
+    db.query(
+      `UPDATE moderator_guard
+       SET failures = failures + 1,
+           locked_until = CASE WHEN failures + 1 >= $1 THEN now() + interval '15 minutes' ELSE locked_until END
+       WHERE id = true`,
+      [LOCK_AFTER],
+    ),
+  );
+}
+
+export async function clearModeratorFailures(): Promise<void> {
+  if (useMemory()) {
+    const state = loadMemory();
+    state.failures = 0;
+    state.lockedUntil = 0;
+    storeMemory(state);
+    return;
+  }
+  await withPg((db) => db.query("UPDATE moderator_guard SET failures = 0, locked_until = NULL WHERE id = true"));
+}

@@ -9,8 +9,11 @@ import {
 import { ArtCanvas } from "@/components/template-artwork";
 import { TOKENS } from "@/lib/policy";
 import { PACKS, formatRub, rubForTokens } from "@/lib/pricing";
-import { getTemplateArt } from "@/lib/template-art";
-import { audienceLabel, templates } from "@/lib/templates";
+import { paintArt } from "@/lib/catalog-edit";
+import { readImageVersions } from "@/lib/catalog-store";
+import { loadTemplates } from "@/lib/live-catalog";
+import { getTemplateArt as catalogArt } from "@/lib/template-art";
+import { audienceLabel } from "@/lib/templates";
 import { readViewer } from "@/lib/viewer";
 import { formatTokens } from "@/lib/words";
 
@@ -76,6 +79,9 @@ const FAQ_ITEMS = [
 
 export default async function HomePage() {
   const viewer = await readViewer();
+  const templates = await loadTemplates();
+  const imageVersions = await readImageVersions();
+  const getTemplateArt = (slug: string) => paintArt(catalogArt(slug), imageVersions);
   const singleTemplates = templates.filter((item) => item.kind === "photo");
   const photoshootTemplates = templates.filter((item) => item.kind === "photoshoot");
   const trendTemplates = templates.filter((item) => item.trend);
@@ -241,7 +247,7 @@ export default async function HomePage() {
             </p>
           </div>
 
-          <HomeLooksTabs items={singleTemplates} />
+          <HomeLooksTabs items={singleTemplates} imageVersions={imageVersions} />
         </div>
       </section>
 

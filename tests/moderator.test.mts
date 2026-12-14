@@ -1,0 +1,90 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import {
+  cleanPrompt,
+  defaultExamplePrompt,
+  isTemplateImagePath,
+  mergeTemplate,
+  moderatorSameOrigin,
+  paintArt,
+  parseTemplateEdit,
+  rollupGenerations,
+  userStats,
+} from "../src/lib/catalog-edit.ts";
+import { getTemplate } from "../src/lib/templates.ts";
+import { getTemplateArt } from "../src/lib/template-art.ts";
+
+const base = getTemplate("svet-u-okna");
+assert.ok(base);
+
+test("правка названия и текста кадра заменяет только заданные поля", () => {
+  const edit = parseTemplateEdit(base, {
+    title: "  Свет   у стола ",
+    summary: "Домашний кадр у стола.",
+    shots: [{ id: base.shots[0]?.id, title: "У стола", note: "Мягкий свет, кадр по грудь." }],
+  });
+  assert.ok(!("error" in edit));
+  if ("error" in edit) return;
+  const merged = mergeTemplate(base, edit);
+  assert.equal(merged.title, "Свет у стола");
+  assert.equal(merged.summary, "Домашний кадр у стола.");
+  assert.equal(merged.shots[0]?.title, "У стола");
+  assert.equal(merged.shots[0]?.note, "Мягкий свет, кадр по грудь.");
+  assert.equal(merged.slug, base.slug);
+});
+
+test("пустое название и чужой кадр не сохраняются", () => {
+  assert.equal("error" in parseTemplateEdit(base, { title: " ", summary: "Текст", shots: base.shots }), true);
+  const foreign = parseTemplateEdit(base, {
+    title: "Название",
+    summary: "Описание",
+    shots: [{ id: "other", title: "Чужой", note: "Текст кадра достаточно длинный." }],
+  });
+  assert.equal("error" in foreign, true);
+});
+
+test("промпт примера ограничен, а адрес фото только из каталога", () => {
+  const short = cleanPrompt("коротко");
+  assert.equal(typeof short === "string" ? "" : short.error, "Промпт слишком короткий.");
+  assert.equal(typeof cleanPrompt("Фотореалистичный кадр у окна, без текста."), "string");
+  assert.equal(isTemplateImagePath("/images/templates/svet-u-okna.webp"), true);
+  assert.equal(isTemplateImagePath("/images/templates/../store.json"), false);
+  const prompt = defaultExamplePrompt(base, base.shots[0]);
+  assert.match(prompt, /Свет у окна/);
+  assert.ok(prompt.length <= 800);
+});
+
+test("заменённое фото получает отдельный адрес, исходное остаётся", () => {
+  const art = paintArt(getTemplateArt("svet-u-okna"), { "/images/templates/svet-u-okna.webp": "2026-01-01T00:00:00.000Z" });
+  assert.match(art.main.image, /^\/api\/catalog-image\?path=/);
+  const untouched = paintArt(getTemplateArt("svet-u-okna"), {});
+  assert.equal(untouched.main.image, "/images/templates/svet-u-okna.webp");
+});
+
+test("счётчик различает генерации, пользователей и гостей", () => {
+  const rows = [
+    { templateSlug: "svet-u-okna", jobId: "j1", shotId: "a", userId: "u1", email: "a@example.com" },
+    { templateSlug: "svet-u-okna", jobId: "j1", shotId: "b", userId: "u1", email: "a@example.com" },
+    { templateSlug: "svet-u-okna", jobId: "j2", shotId: "a", userId: null, email: null },
+    { templateSlug: "neon", jobId: "j3", shotId: "a", userId: "u2", email: null },
+  ];
+  const stats = rollupGenerations(rows);
+  const window = stats.get("svet-u-okna");
+  assert.equal(window?.jobs, 2);
+  assert.equal(window?.photos, 3);
+  assert.equal(window?.users, 1);
+  assert.equal(window?.guestPhotos, 1);
+  const people = userStats(rows.filter((row) => row.templateSlug === "svet-u-okna"));
+  assert.deepEqual(
+    people.map((person) => person.label),
+    ["a@example.com", "Гости"],
+  );
+});
+
+test("вход модератора принимает только свой адрес", () => {
+  const headers = new Headers({ host: "mojkadr.apps.grok.bot", origin: "https://evil.example" });
+  assert.equal(moderatorSameOrigin({ headers }), false);
+  assert.equal(moderatorSameOrigin({ headers: new Headers({ "sec-fetch-site": "same-origin" }) }), true);
+  assert.equal(moderatorSameOrigin({ headers: new Headers({ "sec-fetch-site": "cross-site", host: "mojkadr.apps.grok.bot" }) }), false);
+});

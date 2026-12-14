@@ -22,7 +22,7 @@ import { SESSION_COOKIE, sessionCookieOptions } from "@/lib/session-cookie";
 import { STORE_LIMITS, updateStore, type Job, type Session, type Shot } from "@/lib/store";
 import { allowedResultUrl, readProviderConfig } from "@/lib/provider-config";
 import { parseRefinement, refinementForJob } from "@/lib/refinements";
-import { getTemplate } from "@/lib/templates";
+import { loadTemplate } from "@/lib/live-catalog";
 import { readViewer } from "@/lib/viewer";
 
 export const runtime = "nodejs";
@@ -93,7 +93,7 @@ export async function POST(request: Request) {
   }
 
   const slug = String(form.get("templateSlug") ?? "");
-  const template = getTemplate(slug);
+  const template = await loadTemplate(slug);
   if (!template) {
     return NextResponse.json({ message: "Такого образа нет." }, { status: 404 });
   }

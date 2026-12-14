@@ -1249,6 +1249,23 @@ export const TEMPLATE_ART: Record<string, TemplateArt> = {
   ),
 };
 
+export function templateImageSlots(slug: string): { path: string; label: string }[] {
+  const art = TEMPLATE_ART[slug];
+  if (!art) return [];
+  const slots: { path: string; label: string }[] = [];
+  const add = (path: string | undefined, label: string) => {
+    if (!path || !path.startsWith("/images/templates/") || slots.some((slot) => slot.path === path)) return;
+    slots.push({ path, label });
+  };
+  if (art.frames && art.frames.length > 1) {
+    art.frames.forEach((path, index) => add(path, `Кадр ${index + 1}`));
+  }
+  add(art.main.image, "Главное фото");
+  add(art.sideTop.image, "Верхнее фото");
+  add(art.sideBottom.image, "Нижнее фото");
+  return slots;
+}
+
 export function getTemplateArt(slug: string): TemplateArt {
   return (
     TEMPLATE_ART[slug] ?? {

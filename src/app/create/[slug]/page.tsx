@@ -7,8 +7,11 @@ import { ArtCanvas } from "@/components/template-artwork";
 import { TOKENS } from "@/lib/policy";
 import { readProviderConfig } from "@/lib/provider-config";
 import { tokenCost } from "@/lib/pricing";
+import { paintArt } from "@/lib/catalog-edit";
+import { readImageVersions } from "@/lib/catalog-store";
+import { loadTemplate } from "@/lib/live-catalog";
 import { getTemplateArt } from "@/lib/template-art";
-import { audienceLabel, genderLabel, getTemplate, kindLabel } from "@/lib/templates";
+import { audienceLabel, genderLabel, kindLabel } from "@/lib/templates";
 import { readViewer } from "@/lib/viewer";
 import { formatTokens } from "@/lib/words";
 
@@ -18,17 +21,17 @@ type Props = {
 };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const template = getTemplate((await params).slug);
+  const template = await loadTemplate((await params).slug);
   return { title: template ? `Собрать «${template.title}»` : "Собрать фото" };
 }
 
 export default async function CreatePage({ params, searchParams }: Props) {
-  const template = getTemplate((await params).slug);
+  const template = await loadTemplate((await params).slug);
   if (!template) notFound();
 
   const requested = (await searchParams).mode;
   const viewer = await readViewer();
-  const art = getTemplateArt(template.slug);
+  const art = paintArt(getTemplateArt(template.slug), await readImageVersions());
 
   const intent: "trial" | "set" | "photo" =
     template.kind === "photoshoot" && requested === "trial"

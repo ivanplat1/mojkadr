@@ -613,13 +613,16 @@ export function getTemplate(slug: string): Template | undefined {
   return templates.find((template) => template.slug === slug);
 }
 
-export function filterTemplates(filters: {
-  kind?: string;
-  audience?: string;
-  gender?: string;
-  trend?: boolean;
-}): Template[] {
-  return templates.filter((template) => {
+export function selectTemplates(
+  list: Template[],
+  filters: {
+    kind?: string;
+    audience?: string;
+    gender?: string;
+    trend?: boolean;
+  },
+): Template[] {
+  return list.filter((template) => {
     if (filters.kind === "photo" || filters.kind === "photoshoot") {
       if (template.kind !== filters.kind) return false;
     }
@@ -632,4 +635,13 @@ export function filterTemplates(filters: {
     if (filters.trend && !template.trend) return false;
     return true;
   });
+}
+
+export function filterTemplates(filters: {
+  kind?: string;
+  audience?: string;
+  gender?: string;
+  trend?: boolean;
+}): Template[] {
+  return selectTemplates(templates, filters);
 }

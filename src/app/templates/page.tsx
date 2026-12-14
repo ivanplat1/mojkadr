@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { CatalogBrowser } from "@/components/catalog-browser";
-import { filterTemplates } from "@/lib/templates";
+import { readImageVersions } from "@/lib/catalog-store";
+import { loadTemplates } from "@/lib/live-catalog";
+import { selectTemplates } from "@/lib/templates";
 
 export const metadata: Metadata = {
   title: "Каталог образов",
@@ -35,7 +37,8 @@ export default async function TemplatesPage({ searchParams }: Props) {
       : undefined;
   const gender = filters.gender === "male" || filters.gender === "female" ? filters.gender : undefined;
   const trend = filters.trend === "1";
-  const list = filterTemplates({ kind, audience, gender, trend });
+  const list = selectTemplates(await loadTemplates(), { kind, audience, gender, trend });
+  const imageVersions = await readImageVersions();
 
   const kinds = [
     { id: undefined, label: "Все форматы" },
@@ -126,7 +129,7 @@ export default async function TemplatesPage({ searchParams }: Props) {
           </Link>
         </div>
       ) : (
-        <CatalogBrowser templates={list} />
+        <CatalogBrowser templates={list} imageVersions={imageVersions} />
       )}
     </div>
   );

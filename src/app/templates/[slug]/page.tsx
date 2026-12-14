@@ -5,24 +5,27 @@ import { notFound } from "next/navigation";
 import { TemplatePhotos } from "@/components/template-photos";
 import { TOKENS } from "@/lib/policy";
 import { tokenCost } from "@/lib/pricing";
+import { paintArt } from "@/lib/catalog-edit";
+import { readImageVersions } from "@/lib/catalog-store";
+import { loadTemplate } from "@/lib/live-catalog";
 import { getTemplateArt } from "@/lib/template-art";
-import { audienceLabel, genderLabel, getTemplate, kindLabel } from "@/lib/templates";
+import { audienceLabel, genderLabel, kindLabel } from "@/lib/templates";
 import { readViewer } from "@/lib/viewer";
 import { formatTokens } from "@/lib/words";
 
 type Props = { params: Promise<{ slug: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const template = getTemplate((await params).slug);
+  const template = await loadTemplate((await params).slug);
   return { title: template?.title ?? "Образ" };
 }
 
 export default async function TemplatePage({ params }: Props) {
-  const template = getTemplate((await params).slug);
+  const template = await loadTemplate((await params).slug);
   if (!template) notFound();
 
   const viewer = await readViewer();
-  const art = getTemplateArt(template.slug);
+  const art = paintArt(getTemplateArt(template.slug), await readImageVersions());
   const trialAvailable = !viewer.user && !viewer.trialUsed;
   const cost = tokenCost(template.kind);
   const loginSet = `/login?next=${encodeURIComponent(`/create/${template.slug}?mode=set`)}`;

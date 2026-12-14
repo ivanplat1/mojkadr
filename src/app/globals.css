@@ -3045,3 +3045,121 @@ input {
     scroll-behavior: auto;
   }
 }
+
+.mod-page {
+  padding-bottom: 64px;
+}
+
+.mod-head,
+.mod-list li,
+.mod-photo {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.mod-head {
+  align-items: center;
+  margin-bottom: 24px;
+}
+
+.mod-login,
+.mod-text,
+.mod-photo,
+.mod-list li {
+  background: var(--surface);
+  border-radius: var(--radius-lg);
+  padding: 20px;
+  box-shadow: var(--shadow-sm);
+}
+
+.mod-login,
+.mod-text {
+  display: grid;
+  gap: 10px;
+  max-width: 720px;
+}
+
+.mod-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+
+.mod-list li {
+  align-items: center;
+}
+
+.mod-thumb {
+  width: 92px;
+  height: 122px;
+  overflow: hidden;
+  border-radius: 12px;
+  flex: none;
+}
+
+.mod-list h2,
+.mod-photo h3,
+.mod-shot legend {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+}
+
+.mod-list p,
+.mod-note,
+.mod-prompt,
+.mod-people {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+.mod-area {
+  min-height: 96px;
+  resize: vertical;
+}
+
+.mod-shot,
+.mod-photo {
+  margin-top: 16px;
+}
+
+.mod-shot {
+  border: 1px solid var(--merino-200);
+  border-radius: var(--radius-md);
+  display: grid;
+  gap: 8px;
+}
+
+.mod-photo img {
+  width: 180px;
+  height: 240px;
+  object-fit: cover;
+  border-radius: 12px;
+  flex: none;
+}
+
+.mod-photo div {
+  display: grid;
+  gap: 8px;
+  flex: 1;
+}
+
+.mod-photos {
+  margin-top: 28px;
+}
+
+.mod-people {
+  padding-left: 18px;
+}
+
+@media (max-width: 720px) {
+  .mod-photo,
+  .mod-list li {
+    flex-direction: column;
+  }
+}

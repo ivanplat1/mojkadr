@@ -1,0 +1,66 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
+
+import { ModeratorEditor } from "@/components/moderator-editor";
+import { ModeratorLogout } from "@/components/moderator-logout";
+import { defaultExamplePrompt, userStats } from "@/lib/catalog-edit";
+import { readGenerationRows, readImage } from "@/lib/catalog-store";
+import { loadTemplate } from "@/lib/live-catalog";
+import { moderatorSignedIn } from "@/lib/moderator-session";
+import { templateImageSlots } from "@/lib/template-art";
+
+export const metadata: Metadata = {
+  title: "Правка образа",
+  robots: { index: false, follow: false },
+};
+
+export const dynamic = "force-dynamic";
+
+type Props = { params: Promise<{ slug: string }> };
+
+export default async function ModeratorTemplatePage({ params }: Props) {
+  if (!(await moderatorSignedIn())) redirect("/moderator");
+  const slug = (await params).slug;
+  const template = await loadTemplate(slug);
+  if (!template) notFound();
+
+  const slots = await Promise.all(
+    templateImageSlots(slug).map(async (slot) => {
+      const image = await readImage(slot.path);
+      const shotIndex = templateImageSlots(slug).findIndex((item) => item.path === slot.path);
+      const shot = template.shots[shotIndex] ?? template.shots[0];
+      return {
+        path: slot.path,
+        label: slot.label,
+        prompt: image?.prompt || defaultExamplePrompt(template, shot),
+        src: image?.bytes ? `/api/catalog-image?path=${encodeURIComponent(slot.path)}&v=${encodeURIComponent(image.updatedAt)}` : slot.path,
+      };
+    }),
+  );
+  const people = userStats(await readGenerationRows(slug));
+
+  return (
+    <div className="container mod-page">
+      <div className="mod-head">
+        <div>
+          <p className="page-eyebrow">
+            <Link href="/moderator">Модератор</Link>
+          </p>
+          <h1 className="page-title">{template.title}</h1>
+        </div>
+        <ModeratorLogout />
+      </div>
+      <ModeratorEditor
+        slug={template.slug}
+        initialTitle={template.title}
+        initialSummary={template.summary}
+        initialShots={template.shots}
+        kind={template.kind}
+        audience={template.audience}
+        slots={slots}
+        people={people}
+      />
+    </div>
+  );
+}
