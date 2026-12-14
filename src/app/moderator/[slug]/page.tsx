@@ -5,7 +5,7 @@ import { notFound, redirect } from "next/navigation";
 import { ModeratorEditor } from "@/components/moderator-editor";
 import { ModeratorLogout } from "@/components/moderator-logout";
 import { defaultExamplePrompt, userStats } from "@/lib/catalog-edit";
-import { readGenerationRows, readImage } from "@/lib/catalog-store";
+import { listImageCandidates, readGenerationRows, readImage } from "@/lib/catalog-store";
 import { loadTemplate } from "@/lib/live-catalog";
 import { moderatorSignedIn } from "@/lib/moderator-session";
 import { templateImageSlots } from "@/lib/template-art";
@@ -27,7 +27,7 @@ export default async function ModeratorTemplatePage({ params }: Props) {
 
   const slots = await Promise.all(
     templateImageSlots(slug).map(async (slot) => {
-      const image = await readImage(slot.path);
+      const [image, candidates] = await Promise.all([readImage(slot.path), listImageCandidates(slot.path)]);
       const shotIndex = templateImageSlots(slug).findIndex((item) => item.path === slot.path);
       const shot = template.shots[shotIndex] ?? template.shots[0];
       return {
@@ -35,6 +35,10 @@ export default async function ModeratorTemplatePage({ params }: Props) {
         label: slot.label,
         prompt: image?.prompt || defaultExamplePrompt(template, shot),
         src: image?.bytes ? `/api/catalog-image?path=${encodeURIComponent(slot.path)}&v=${encodeURIComponent(image.updatedAt)}` : slot.path,
+        candidates: candidates.map((item) => ({
+          ...item,
+          src: `/api/moderator/templates/${encodeURIComponent(slug)}/image?candidate=${encodeURIComponent(item.id)}&v=${encodeURIComponent(item.createdAt)}`,
+        })),
       };
     }),
   );

@@ -7,7 +7,7 @@ import path from "node:path";
 
 import { Pool } from "pg";
 
-import type { GenerationRow, TextOverride } from "./catalog-edit";
+import { isCandidateId, type GenerationRow, type TextOverride } from "./catalog-edit";
 import type { TemplateShot } from "./templates";
 
 const SCHEMA_SQL = `
@@ -25,6 +25,16 @@ CREATE TABLE IF NOT EXISTS template_image (
   mime text,
   updated_at timestamptz NOT NULL DEFAULT now()
 );
+CREATE TABLE IF NOT EXISTS template_image_candidate (
+  id text PRIMARY KEY,
+  path text NOT NULL,
+  prompt text,
+  bytes bytea NOT NULL,
+  mime text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS template_image_candidate_path_idx
+  ON template_image_candidate (path, created_at DESC);
 CREATE TABLE IF NOT EXISTS generation_event (
   job_id text NOT NULL,
   shot_id text NOT NULL,
@@ -61,9 +71,24 @@ type ImageRecord = {
   updatedAt: string;
 };
 
+export type ImageCandidateMeta = {
+  id: string;
+  path: string;
+  prompt: string;
+  createdAt: string;
+};
+
+export type ImageCandidate = ImageCandidateMeta & {
+  bytes: Buffer;
+  mime: string;
+};
+
+export const MAX_IMAGE_CANDIDATES = 24;
+
 type Memory = {
   texts: Map<string, TextOverride>;
   images: Map<string, ImageRecord>;
+  candidates: Map<string, ImageCandidate>;
   events: GenerationRow[];
   sessions: Map<string, string>;
   failures: number;
@@ -75,7 +100,15 @@ function memoryFile(): string {
 }
 
 function emptyMemory(): Memory {
-  return { texts: new Map(), images: new Map(), events: [], sessions: new Map(), failures: 0, lockedUntil: 0 };
+  return {
+    texts: new Map(),
+    images: new Map(),
+    candidates: new Map(),
+    events: [],
+    sessions: new Map(),
+    failures: 0,
+    lockedUntil: 0,
+  };
 }
 
 function loadMemory(): Memory {
@@ -83,6 +116,7 @@ function loadMemory(): Memory {
     const disk = JSON.parse(fs.readFileSync(memoryFile(), "utf8")) as {
       texts?: [string, TextOverride][];
       images?: [string, { prompt: string | null; bytes: string | null; mime: string | null; updatedAt: string }][];
+      candidates?: [string, { id: string; path: string; prompt: string; bytes: string; mime: string; createdAt: string }][];
       events?: GenerationRow[];
       sessions?: [string, string][];
       failures?: number;
@@ -97,9 +131,21 @@ function loadMemory(): Memory {
         updatedAt: image.updatedAt,
       });
     }
+    const candidates = new Map<string, ImageCandidate>();
+    for (const [key, item] of disk.candidates ?? []) {
+      candidates.set(key, {
+        id: item.id,
+        path: item.path,
+        prompt: item.prompt,
+        bytes: Buffer.from(item.bytes, "base64"),
+        mime: item.mime,
+        createdAt: item.createdAt,
+      });
+    }
     return {
       texts: new Map(disk.texts ?? []),
       images,
+      candidates,
       events: disk.events ?? [],
       sessions: new Map(disk.sessions ?? []),
       failures: disk.failures ?? 0,
@@ -116,6 +162,17 @@ function storeMemory(state: Memory) {
     images: [...state.images].map(([key, image]) => [
       key,
       { prompt: image.prompt, bytes: image.bytes ? image.bytes.toString("base64") : null, mime: image.mime, updatedAt: image.updatedAt },
+    ]),
+    candidates: [...state.candidates].map(([key, item]) => [
+      key,
+      {
+        id: item.id,
+        path: item.path,
+        prompt: item.prompt,
+        bytes: item.bytes.toString("base64"),
+        mime: item.mime,
+        createdAt: item.createdAt,
+      },
     ]),
     events: state.events,
     sessions: [...state.sessions],
@@ -303,6 +360,105 @@ export async function saveImageBytes(path: string, prompt: string, bytes: Buffer
   );
   const saved = await readImage(path);
   return saved?.updatedAt ?? updatedAt;
+}
+
+export async function countImageCandidates(imagePath: string): Promise<number> {
+  if (useMemory()) {
+    return [...loadMemory().candidates.values()].filter((item) => item.path === imagePath).length;
+  }
+  return withPg(async (db) => {
+    const result = await db.query<{ count: string }>("SELECT count(*)::text AS count FROM template_image_candidate WHERE path = $1", [
+      imagePath,
+    ]);
+    return Number(result.rows[0]?.count ?? 0);
+  });
+}
+
+export async function saveImageCandidate(imagePath: string, prompt: string, bytes: Buffer, mime: string): Promise<ImageCandidateMeta> {
+  const id = randomBytes(16).toString("hex");
+  const createdAt = new Date().toISOString();
+  if (useMemory()) {
+    const state = loadMemory();
+    const count = [...state.candidates.values()].filter((item) => item.path === imagePath).length;
+    if (count >= MAX_IMAGE_CANDIDATES) {
+      throw new Error(`Уже ${MAX_IMAGE_CANDIDATES} вариантов. Сначала замените один из них.`);
+    }
+    state.candidates.set(id, { id, path: imagePath, prompt, bytes, mime, createdAt });
+    storeMemory(state);
+    return { id, path: imagePath, prompt, createdAt };
+  }
+  const count = await countImageCandidates(imagePath);
+  if (count >= MAX_IMAGE_CANDIDATES) {
+    throw new Error(`Уже ${MAX_IMAGE_CANDIDATES} вариантов. Сначала замените один из них.`);
+  }
+  await withPg((db) =>
+    db.query(
+      `INSERT INTO template_image_candidate (id, path, prompt, bytes, mime, created_at)
+       VALUES ($1, $2, $3, $4, $5, now())`,
+      [id, imagePath, prompt, bytes, mime],
+    ),
+  );
+  return { id, path: imagePath, prompt, createdAt };
+}
+
+export async function listImageCandidates(imagePath: string): Promise<ImageCandidateMeta[]> {
+  if (useMemory()) {
+    return [...loadMemory().candidates.values()]
+      .filter((item) => item.path === imagePath)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .map(({ id, path: candidatePath, prompt, createdAt }) => ({ id, path: candidatePath, prompt, createdAt }));
+  }
+  if (!databaseUrl()) return [];
+  try {
+    return await withPg(async (db) => {
+      const result = await db.query<{ id: string; path: string; prompt: string | null; created_at: Date }>(
+        `SELECT id, path, prompt, created_at
+         FROM template_image_candidate
+         WHERE path = $1
+         ORDER BY created_at DESC`,
+        [imagePath],
+      );
+      return result.rows.map((row) => ({
+        id: row.id,
+        path: row.path,
+        prompt: row.prompt ?? "",
+        createdAt: new Date(row.created_at).toISOString(),
+      }));
+    });
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : "candidate list");
+    return [];
+  }
+}
+
+export async function readImageCandidate(id: string): Promise<ImageCandidate | null> {
+  if (!isCandidateId(id)) return null;
+  if (useMemory()) return loadMemory().candidates.get(id) ?? null;
+  if (!databaseUrl()) return null;
+  return withPg(async (db) => {
+    const result = await db.query<{ id: string; path: string; prompt: string | null; bytes: Buffer; mime: string; created_at: Date }>(
+      "SELECT id, path, prompt, bytes, mime, created_at FROM template_image_candidate WHERE id = $1",
+      [id],
+    );
+    const row = result.rows[0];
+    if (!row) return null;
+    return {
+      id: row.id,
+      path: row.path,
+      prompt: row.prompt ?? "",
+      bytes: row.bytes,
+      mime: row.mime,
+      createdAt: new Date(row.created_at).toISOString(),
+    };
+  });
+}
+
+export async function applyImageCandidate(id: string, expectedPath: string): Promise<string> {
+  const candidate = await readImageCandidate(id);
+  if (!candidate || candidate.path !== expectedPath) {
+    throw new Error("Такого варианта нет.");
+  }
+  return saveImageBytes(candidate.path, candidate.prompt, candidate.bytes, candidate.mime);
 }
 
 export async function recordGeneration(row: GenerationRow): Promise<void> {

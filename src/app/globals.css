@@ -3203,18 +3203,101 @@ input {
   gap: 8px;
 }
 
-.mod-photo img {
+.mod-photo-current img,
+.mod-compare img {
   width: 180px;
   height: 240px;
   object-fit: cover;
   border-radius: 12px;
   flex: none;
+  display: block;
 }
 
-.mod-photo div {
+.mod-photo-controls {
   display: grid;
   gap: 8px;
   flex: 1;
+  min-width: 0;
+}
+
+.mod-photo-label {
+  margin: 0 0 8px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--muted);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.mod-photo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.mod-candidates {
+  margin-top: 8px;
+}
+
+.mod-candidate-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.mod-candidate {
+  display: grid;
+  gap: 4px;
+  justify-items: center;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.mod-candidate img {
+  width: 72px;
+  height: 96px;
+  object-fit: cover;
+  border-radius: 10px;
+  display: block;
+}
+
+.mod-candidate.is-selected {
+  border-color: var(--rose-600);
+  color: var(--ink);
+}
+
+.mod-confirm {
+  margin-top: 12px;
+  padding: 14px;
+  border: 1px solid var(--merino-200);
+  border-radius: var(--radius-md);
+  background: var(--merino-100);
+}
+
+.mod-compare {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.mod-compare figure {
+  margin: 0;
+}
+
+.mod-compare figcaption {
+  margin-top: 6px;
+  font-size: 0.85rem;
+  color: var(--muted);
+  text-align: center;
 }
 
 .mod-photos {

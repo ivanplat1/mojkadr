@@ -4,6 +4,7 @@ import test from "node:test";
 import {
   cleanPrompt,
   defaultExamplePrompt,
+  isCandidateId,
   isTemplateImagePath,
   mergeTemplate,
   moderatorSameOrigin,
@@ -87,4 +88,11 @@ test("вход модератора принимает только свой а�
   assert.equal(moderatorSameOrigin({ headers }), false);
   assert.equal(moderatorSameOrigin({ headers: new Headers({ "sec-fetch-site": "same-origin" }) }), true);
   assert.equal(moderatorSameOrigin({ headers: new Headers({ "sec-fetch-site": "cross-site", host: "mojkadr.apps.grok.bot" }) }), false);
+});
+
+test("id варианта фото — только 32 hex-символа", () => {
+  assert.equal(isCandidateId("a".repeat(32)), true);
+  assert.equal(isCandidateId("0123456789abcdef0123456789abcdef"), true);
+  assert.equal(isCandidateId("short"), false);
+  assert.equal(isCandidateId("../images/templates/x.webp"), false);
 });

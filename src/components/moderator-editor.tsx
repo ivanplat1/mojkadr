@@ -6,11 +6,20 @@ import { shotPrompt } from "@/lib/prompts";
 import type { Audience, Template, TemplateKind, TemplateShot } from "@/lib/templates";
 import type { UserStat } from "@/lib/catalog-edit";
 
+type Candidate = {
+  id: string;
+  path: string;
+  prompt: string;
+  createdAt: string;
+  src: string;
+};
+
 type Slot = {
   path: string;
   label: string;
   prompt: string;
   src: string;
+  candidates: Candidate[];
 };
 
 export function ModeratorEditor({
@@ -37,6 +46,11 @@ export function ModeratorEditor({
   const [shots, setShots] = useState(initialShots);
   const [prompts, setPrompts] = useState<Record<string, string>>(Object.fromEntries(slots.map((slot) => [slot.path, slot.prompt])));
   const [sources, setSources] = useState<Record<string, string>>(Object.fromEntries(slots.map((slot) => [slot.path, slot.src])));
+  const [candidatesByPath, setCandidatesByPath] = useState<Record<string, Candidate[]>>(
+    Object.fromEntries(slots.map((slot) => [slot.path, slot.candidates])),
+  );
+  const [selected, setSelected] = useState<Record<string, string>>({});
+  const [confirmPath, setConfirmPath] = useState<string | null>(null);
   const [message, setMessage] = useState("");
   const [pending, setPending] = useState("");
 
@@ -74,24 +88,62 @@ export function ModeratorEditor({
   }
 
   async function generate(path: string) {
-    setPending(path);
+    setPending(`gen:${path}`);
     setMessage("");
+    setConfirmPath(null);
     try {
       const response = await fetch(`/api/moderator/templates/${slug}/image`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ path, prompt: prompts[path] ?? "" }),
       });
-      const payload = (await response.json().catch(() => null)) as { message?: string; version?: string } | null;
-      if (!response.ok || !payload?.version) {
+      const payload = (await response.json().catch(() => null)) as
+        | { message?: string; candidate?: Candidate }
+        | null;
+      if (!response.ok || !payload?.candidate) {
+        setMessage(payload?.message || "Не получилось собрать вариант.");
+        return;
+      }
+      setCandidatesByPath((current) => ({
+        ...current,
+        [path]: [payload.candidate!, ...(current[path] ?? [])],
+      }));
+      setSelected((current) => ({ ...current, [path]: payload.candidate!.id }));
+      setMessage("Новый вариант готов. Можно собрать ещё или заменить текущее фото.");
+    } catch {
+      setMessage("Не получилось собрать вариант.");
+    } finally {
+      setPending("");
+    }
+  }
+
+  async function replace(path: string) {
+    const candidateId = selected[path];
+    if (!candidateId) {
+      setMessage("Сначала выберите вариант.");
+      return;
+    }
+    setPending(`put:${path}`);
+    setMessage("");
+    try {
+      const response = await fetch(`/api/moderator/templates/${slug}/image`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ path, candidateId }),
+      });
+      const payload = (await response.json().catch(() => null)) as
+        | { message?: string; src?: string; candidates?: Candidate[] }
+        | null;
+      if (!response.ok || !payload?.src) {
         setMessage(payload?.message || "Не получилось заменить фото.");
         return;
       }
-      setSources((current) => ({
-        ...current,
-        [path]: `/api/catalog-image?path=${encodeURIComponent(path)}&v=${encodeURIComponent(payload.version ?? "")}`,
-      }));
-      setMessage("Фото шаблона заменено.");
+      setSources((current) => ({ ...current, [path]: payload.src! }));
+      if (payload.candidates) {
+        setCandidatesByPath((current) => ({ ...current, [path]: payload.candidates! }));
+      }
+      setConfirmPath(null);
+      setMessage("Фото шаблона заменено. Собранные варианты сохранены.");
     } catch {
       setMessage("Не получилось заменить фото.");
     } finally {
@@ -135,26 +187,107 @@ export function ModeratorEditor({
 
       <section className="mod-photos">
         <h2>Фото шаблона</h2>
-        <p className="mod-note">Промпт ниже собирает только пример в каталоге. На генерации посетителей он не влияет.</p>
-        {slots.map((slot) => (
-          <article key={slot.path} className="mod-photo">
-            <img src={sources[slot.path] || slot.src} alt={slot.label} />
-            <div>
-              <h3>{slot.label}</h3>
-              <label htmlFor={`prompt-${slot.path}`}>Промпт примера</label>
-              <textarea
-                id={`prompt-${slot.path}`}
-                className="field-input mod-area"
-                value={prompts[slot.path] ?? ""}
-                maxLength={800}
-                onChange={(event) => setPrompts((current) => ({ ...current, [slot.path]: event.target.value }))}
-              />
-              <button className="btn btn-outline" type="button" disabled={pending !== ""} onClick={() => generate(slot.path)}>
-                {pending === slot.path ? "Собираем…" : "Сгенерировать и заменить"}
-              </button>
-            </div>
-          </article>
-        ))}
+        <p className="mod-note">
+          «Сгенерировать» только добавляет вариант. Текущее фото в каталоге меняется после подтверждения «Заменить».
+        </p>
+        {slots.map((slot) => {
+          const candidates = candidatesByPath[slot.path] ?? [];
+          const selectedId = selected[slot.path] ?? candidates[0]?.id ?? "";
+          const selectedCandidate = candidates.find((item) => item.id === selectedId) ?? null;
+          const confirming = confirmPath === slot.path && selectedCandidate;
+
+          return (
+            <article key={slot.path} className="mod-photo">
+              <div className="mod-photo-current">
+                <p className="mod-photo-label">Сейчас в каталоге</p>
+                <img src={sources[slot.path] || slot.src} alt={slot.label} />
+              </div>
+              <div className="mod-photo-controls">
+                <h3>{slot.label}</h3>
+                <label htmlFor={`prompt-${slot.path}`}>Промпт примера</label>
+                <textarea
+                  id={`prompt-${slot.path}`}
+                  className="field-input mod-area"
+                  value={prompts[slot.path] ?? ""}
+                  maxLength={800}
+                  onChange={(event) => setPrompts((current) => ({ ...current, [slot.path]: event.target.value }))}
+                />
+                <div className="mod-photo-actions">
+                  <button
+                    className="btn btn-outline"
+                    type="button"
+                    disabled={pending !== ""}
+                    onClick={() => generate(slot.path)}
+                  >
+                    {pending === `gen:${slot.path}` ? "Собираем…" : "Сгенерировать"}
+                  </button>
+                  <button
+                    className="btn btn-rose"
+                    type="button"
+                    disabled={pending !== "" || !selectedCandidate}
+                    onClick={() => setConfirmPath(slot.path)}
+                  >
+                    Заменить…
+                  </button>
+                </div>
+
+                {candidates.length > 0 ? (
+                  <div className="mod-candidates">
+                    <p className="mod-photo-label">Собранные варианты ({candidates.length})</p>
+                    <ul className="mod-candidate-list">
+                      {candidates.map((item, index) => (
+                        <li key={item.id}>
+                          <button
+                            type="button"
+                            className={`mod-candidate${selectedId === item.id ? " is-selected" : ""}`}
+                            onClick={() => {
+                              setSelected((current) => ({ ...current, [slot.path]: item.id }));
+                              setConfirmPath(null);
+                            }}
+                          >
+                            <img src={item.src} alt={`Вариант ${index + 1}`} />
+                            <span>№{candidates.length - index}</span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : (
+                  <p className="mod-note">Пока нет собранных вариантов — нажмите «Сгенерировать».</p>
+                )}
+
+                {confirming ? (
+                  <div className="mod-confirm" role="group" aria-label="Подтверждение замены">
+                    <p className="mod-photo-label">Подтвердите замену</p>
+                    <div className="mod-compare">
+                      <figure>
+                        <img src={sources[slot.path] || slot.src} alt="Старое фото" />
+                        <figcaption>Старое</figcaption>
+                      </figure>
+                      <figure>
+                        <img src={selectedCandidate.src} alt="Новое фото" />
+                        <figcaption>Новое</figcaption>
+                      </figure>
+                    </div>
+                    <div className="mod-photo-actions">
+                      <button className="btn btn-outline" type="button" disabled={pending !== ""} onClick={() => setConfirmPath(null)}>
+                        Отмена
+                      </button>
+                      <button
+                        className="btn btn-rose"
+                        type="button"
+                        disabled={pending !== ""}
+                        onClick={() => replace(slot.path)}
+                      >
+                        {pending === `put:${slot.path}` ? "Меняем…" : "Да, заменить"}
+                      </button>
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+            </article>
+          );
+        })}
       </section>
 
       <section>
