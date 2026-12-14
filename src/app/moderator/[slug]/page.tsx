@@ -4,8 +4,9 @@ import { notFound, redirect } from "next/navigation";
 
 import { ModeratorEditor } from "@/components/moderator-editor";
 import { ModeratorLogout } from "@/components/moderator-logout";
+import { ModeratorNav } from "@/components/moderator-nav";
 import { defaultExamplePrompt, userStats } from "@/lib/catalog-edit";
-import { listImageCandidates, readGenerationRows, readImage } from "@/lib/catalog-store";
+import { listAvatars, listImageCandidates, readGenerationRows, readImage } from "@/lib/catalog-store";
 import { loadTemplate } from "@/lib/live-catalog";
 import { moderatorSignedIn } from "@/lib/moderator-session";
 import { templateImageSlots } from "@/lib/template-art";
@@ -42,7 +43,14 @@ export default async function ModeratorTemplatePage({ params }: Props) {
       };
     }),
   );
-  const people = userStats(await readGenerationRows(slug));
+  const [people, avatars] = await Promise.all([
+    readGenerationRows(slug).then(userStats),
+    listAvatars(),
+  ]);
+  const avatarItems = avatars.map((item) => ({
+    ...item,
+    src: `/api/moderator/avatars/${encodeURIComponent(item.id)}?v=${encodeURIComponent(item.createdAt)}`,
+  }));
 
   return (
     <div className="container mod-page">
@@ -57,6 +65,7 @@ export default async function ModeratorTemplatePage({ params }: Props) {
           <ModeratorLogout />
         </div>
       </div>
+      <ModeratorNav active="looks" />
       <ModeratorEditor
         slug={template.slug}
         initialTitle={template.title}
@@ -66,6 +75,7 @@ export default async function ModeratorTemplatePage({ params }: Props) {
         audience={template.audience}
         slots={slots}
         people={people}
+        avatars={avatarItems}
       />
     </div>
   );

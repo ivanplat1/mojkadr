@@ -58,6 +58,15 @@ CREATE TABLE IF NOT EXISTS moderator_guard (
   locked_until timestamptz
 );
 INSERT INTO moderator_guard (id) VALUES (true) ON CONFLICT DO NOTHING;
+CREATE TABLE IF NOT EXISTS moderator_avatar (
+  id text PRIMARY KEY,
+  label text NOT NULL DEFAULT '',
+  bytes bytea NOT NULL,
+  mime text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS moderator_avatar_created_idx
+  ON moderator_avatar (created_at DESC);
 `;
 
 export class CatalogUnavailable extends Error {
@@ -87,6 +96,18 @@ export type ImageCandidate = ImageCandidateMeta & {
 };
 
 export const MAX_IMAGE_CANDIDATES = 24;
+export const MAX_AVATARS = 48;
+
+export type AvatarMeta = {
+  id: string;
+  label: string;
+  createdAt: string;
+};
+
+export type AvatarRecord = AvatarMeta & {
+  bytes: Buffer;
+  mime: string;
+};
 
 type TextTimes = { createdAt: string; updatedAt: string };
 
@@ -95,6 +116,7 @@ type Memory = {
   textTimes: Map<string, TextTimes>;
   images: Map<string, ImageRecord>;
   candidates: Map<string, ImageCandidate>;
+  avatars: Map<string, AvatarRecord>;
   events: GenerationRow[];
   sessions: Map<string, string>;
   failures: number;
@@ -111,6 +133,7 @@ function emptyMemory(): Memory {
     textTimes: new Map(),
     images: new Map(),
     candidates: new Map(),
+    avatars: new Map(),
     events: [],
     sessions: new Map(),
     failures: 0,
@@ -125,6 +148,7 @@ function loadMemory(): Memory {
       textTimes?: [string, TextTimes][];
       images?: [string, { prompt: string | null; bytes: string | null; mime: string | null; updatedAt: string }][];
       candidates?: [string, { id: string; path: string; prompt: string; bytes: string; mime: string; createdAt: string }][];
+      avatars?: [string, { id: string; label: string; bytes: string; mime: string; createdAt: string }][];
       events?: GenerationRow[];
       sessions?: [string, string][];
       failures?: number;
@@ -150,11 +174,22 @@ function loadMemory(): Memory {
         createdAt: item.createdAt,
       });
     }
+    const avatars = new Map<string, AvatarRecord>();
+    for (const [key, item] of disk.avatars ?? []) {
+      avatars.set(key, {
+        id: item.id,
+        label: item.label,
+        bytes: Buffer.from(item.bytes, "base64"),
+        mime: item.mime,
+        createdAt: item.createdAt,
+      });
+    }
     return {
       texts: new Map(disk.texts ?? []),
       textTimes: new Map(disk.textTimes ?? []),
       images,
       candidates,
+      avatars,
       events: disk.events ?? [],
       sessions: new Map(disk.sessions ?? []),
       failures: disk.failures ?? 0,
@@ -179,6 +214,16 @@ function storeMemory(state: Memory) {
         id: item.id,
         path: item.path,
         prompt: item.prompt,
+        bytes: item.bytes.toString("base64"),
+        mime: item.mime,
+        createdAt: item.createdAt,
+      },
+    ]),
+    avatars: [...state.avatars].map(([key, item]) => [
+      key,
+      {
+        id: item.id,
+        label: item.label,
         bytes: item.bytes.toString("base64"),
         mime: item.mime,
         createdAt: item.createdAt,
@@ -696,4 +741,103 @@ export async function clearModeratorFailures(): Promise<void> {
     return;
   }
   await withPg((db) => db.query("UPDATE moderator_guard SET failures = 0, locked_until = NULL WHERE id = true"));
+}
+
+function cleanAvatarLabel(value: string): string {
+  const trimmed = value.replace(/\.[^.]+$/, "").trim().slice(0, 60);
+  return trimmed || "Аватар";
+}
+
+export async function countAvatars(): Promise<number> {
+  if (useMemory()) return loadMemory().avatars.size;
+  return withPg(async (db) => {
+    const result = await db.query<{ count: string }>("SELECT count(*)::text AS count FROM moderator_avatar");
+    return Number(result.rows[0]?.count ?? 0);
+  });
+}
+
+export async function listAvatars(): Promise<AvatarMeta[]> {
+  if (useMemory()) {
+    return [...loadMemory().avatars.values()]
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .map(({ id, label, createdAt }) => ({ id, label, createdAt }));
+  }
+  if (!databaseUrl()) return [];
+  try {
+    return await withPg(async (db) => {
+      const result = await db.query<{ id: string; label: string; created_at: Date }>(
+        `SELECT id, label, created_at FROM moderator_avatar ORDER BY created_at DESC`,
+      );
+      return result.rows.map((row) => ({
+        id: row.id,
+        label: row.label,
+        createdAt: new Date(row.created_at).toISOString(),
+      }));
+    });
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : "avatar list");
+    return [];
+  }
+}
+
+export async function saveAvatar(label: string, bytes: Buffer, mime: string): Promise<AvatarMeta> {
+  const id = randomBytes(16).toString("hex");
+  const createdAt = new Date().toISOString();
+  const cleanLabel = cleanAvatarLabel(label);
+  if (useMemory()) {
+    const state = loadMemory();
+    if (state.avatars.size >= MAX_AVATARS) {
+      throw new Error(`Уже ${MAX_AVATARS} аватаров. Удалите лишние перед загрузкой.`);
+    }
+    state.avatars.set(id, { id, label: cleanLabel, bytes, mime, createdAt });
+    storeMemory(state);
+    return { id, label: cleanLabel, createdAt };
+  }
+  const count = await countAvatars();
+  if (count >= MAX_AVATARS) {
+    throw new Error(`Уже ${MAX_AVATARS} аватаров. Удалите лишние перед загрузкой.`);
+  }
+  await withPg((db) =>
+    db.query(
+      `INSERT INTO moderator_avatar (id, label, bytes, mime, created_at)
+       VALUES ($1, $2, $3, $4, now())`,
+      [id, cleanLabel, bytes, mime],
+    ),
+  );
+  return { id, label: cleanLabel, createdAt };
+}
+
+export async function readAvatar(id: string): Promise<AvatarRecord | null> {
+  if (!isCandidateId(id)) return null;
+  if (useMemory()) return loadMemory().avatars.get(id) ?? null;
+  if (!databaseUrl()) return null;
+  return withPg(async (db) => {
+    const result = await db.query<{ id: string; label: string; bytes: Buffer; mime: string; created_at: Date }>(
+      "SELECT id, label, bytes, mime, created_at FROM moderator_avatar WHERE id = $1",
+      [id],
+    );
+    const row = result.rows[0];
+    if (!row) return null;
+    return {
+      id: row.id,
+      label: row.label,
+      bytes: row.bytes,
+      mime: row.mime,
+      createdAt: new Date(row.created_at).toISOString(),
+    };
+  });
+}
+
+export async function deleteAvatar(id: string): Promise<boolean> {
+  if (!isCandidateId(id)) return false;
+  if (useMemory()) {
+    const state = loadMemory();
+    const existed = state.avatars.delete(id);
+    if (existed) storeMemory(state);
+    return existed;
+  }
+  return withPg(async (db) => {
+    const result = await db.query("DELETE FROM moderator_avatar WHERE id = $1", [id]);
+    return (result.rowCount ?? 0) > 0;
+  });
 }

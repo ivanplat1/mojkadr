@@ -106,6 +106,10 @@ export function isCandidateId(value: string): boolean {
   return /^[a-f0-9]{32}$/.test(value);
 }
 
+export function isAvatarId(value: string): boolean {
+  return isCandidateId(value);
+}
+
 export function paintArt(art: TemplateArt, versions: Record<string, string>): TemplateArt {
   const map = (image: string) => {
     const version = versions[image];

@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { ModeratorBrowser, type ModeratorBrowserItem } from "@/components/moderator-browser";
 import { ModeratorLogin } from "@/components/moderator-login";
 import { ModeratorLogout } from "@/components/moderator-logout";
+import { ModeratorNav } from "@/components/moderator-nav";
 import { readAdminPassword } from "@/lib/admin-password";
 import { paintArt, rollupGenerations } from "@/lib/catalog-edit";
 import { catalogDatabaseReady, readGenerationRows, readImageVersions, readLookActivity } from "@/lib/catalog-store";
@@ -77,6 +78,7 @@ export default async function ModeratorPage() {
         </div>
         <ModeratorLogout />
       </div>
+      <ModeratorNav active="looks" />
       <ModeratorBrowser items={items} />
     </div>
   );

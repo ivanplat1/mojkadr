@@ -1,8 +1,14 @@
 import { NextResponse } from "next/server";
 
-import { cleanPrompt, isCandidateId, isTemplateImagePath, moderatorSameOrigin } from "@/lib/catalog-edit";
+import { cleanPrompt, isAvatarId, isCandidateId, isTemplateImagePath, moderatorSameOrigin } from "@/lib/catalog-edit";
 import { generateTemplateCandidate, replaceWithCandidate, type SourcePhoto } from "@/lib/catalog-generate";
-import { CatalogUnavailable, listImageCandidates, MAX_IMAGE_CANDIDATES, readImageCandidate } from "@/lib/catalog-store";
+import {
+  CatalogUnavailable,
+  listImageCandidates,
+  MAX_IMAGE_CANDIDATES,
+  readAvatar,
+  readImageCandidate,
+} from "@/lib/catalog-store";
 import { FalRequestError } from "@/lib/fal";
 import { fileAllowed, MAX_FILE_BYTES, type IncomingFile } from "@/lib/input";
 import { moderatorSignedIn } from "@/lib/moderator-session";
@@ -30,6 +36,14 @@ function mimeOf(file: File): string {
 }
 
 async function readSourceFromForm(form: FormData): Promise<SourcePhoto | undefined | { error: string }> {
+  const avatarId = String(form.get("avatarId") ?? "");
+  if (avatarId) {
+    if (!isAvatarId(avatarId)) return { error: "Выберите аватар из каталога." };
+    const avatar = await readAvatar(avatarId);
+    if (!avatar) return { error: "Такого аватара нет." };
+    return { bytes: avatar.bytes, mime: avatar.mime };
+  }
+
   const raw = form.get("source");
   if (!(raw instanceof File) || raw.size === 0) return undefined;
   const incoming: IncomingFile = { name: raw.name, type: raw.type, size: raw.size };
