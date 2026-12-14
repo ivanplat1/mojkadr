@@ -1,14 +1,21 @@
 import { NextResponse } from "next/server";
 
-import { cleanPrompt, isCandidateId, isTemplateImagePath, moderatorSameOrigin } from "@/lib/catalog-edit";
+import { cleanPrompt, isAvatarId, isCandidateId, isTemplateImagePath, moderatorSameOrigin } from "@/lib/catalog-edit";
 import { generateTemplateCandidate, replaceWithCandidate, type SourcePhoto } from "@/lib/catalog-generate";
-import { CatalogUnavailable, listImageCandidates, MAX_IMAGE_CANDIDATES, readImageCandidate } from "@/lib/catalog-store";
+import {
+  CatalogUnavailable,
+  listImageCandidates,
+  MAX_IMAGE_CANDIDATES,
+  readAvatar,
+  readImageCandidate,
+} from "@/lib/catalog-store";
 import { FalRequestError } from "@/lib/fal";
 import { fileAllowed, MAX_FILE_BYTES, type IncomingFile } from "@/lib/input";
+import { loadTemplate } from "@/lib/live-catalog";
 import { moderatorSignedIn } from "@/lib/moderator-session";
 import { PayloadTooLargeError, readFormDataWithLimit } from "@/lib/security";
 import { templateImageSlots } from "@/lib/template-art";
-import { getTemplate } from "@/lib/templates";
+import type { Template } from "@/lib/templates";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -30,6 +37,14 @@ function mimeOf(file: File): string {
 }
 
 async function readSourceFromForm(form: FormData): Promise<SourcePhoto | undefined | { error: string }> {
+  const avatarId = String(form.get("avatarId") ?? "");
+  if (avatarId) {
+    if (!isAvatarId(avatarId)) return { error: "Выберите аватар из каталога." };
+    const avatar = await readAvatar(avatarId);
+    if (!avatar) return { error: "Такого аватара нет." };
+    return { bytes: avatar.bytes, mime: avatar.mime };
+  }
+
   const raw = form.get("source");
   if (!(raw instanceof File) || raw.size === 0) return undefined;
   const incoming: IncomingFile = { name: raw.name, type: raw.type, size: raw.size };
@@ -45,19 +60,26 @@ async function readSourceFromForm(form: FormData): Promise<SourcePhoto | undefin
   return { bytes, mime: mimeOf(raw) };
 }
 
+async function requireTemplate(slug: string): Promise<Template | NextResponse> {
+  const template = await loadTemplate(slug);
+  if (!template) return NextResponse.json({ message: "Такого образа нет." }, { status: 404 });
+  return template;
+}
+
 export async function GET(request: Request, { params }: Props) {
   if (!(await moderatorSignedIn())) {
     return NextResponse.json({ message: "Нужен вход модератора." }, { status: 401 });
   }
   const slug = (await params).slug;
-  if (!getTemplate(slug)) return NextResponse.json({ message: "Такого образа нет." }, { status: 404 });
+  const template = await requireTemplate(slug);
+  if (template instanceof NextResponse) return template;
 
   const url = new URL(request.url);
   const candidateId = url.searchParams.get("candidate") ?? "";
   if (!isCandidateId(candidateId)) return new NextResponse(null, { status: 404 });
 
   const candidate = await readImageCandidate(candidateId);
-  if (!candidate || !templateImageSlots(slug).some((slot) => slot.path === candidate.path)) {
+  if (!candidate || !templateImageSlots(slug, template).some((slot) => slot.path === candidate.path)) {
     return new NextResponse(null, { status: 404 });
   }
 
@@ -79,7 +101,8 @@ export async function POST(request: Request, { params }: Props) {
     return NextResponse.json({ message: "Нужен вход модератора." }, { status: 401 });
   }
   const slug = (await params).slug;
-  if (!getTemplate(slug)) return NextResponse.json({ message: "Такого образа нет." }, { status: 404 });
+  const template = await requireTemplate(slug);
+  if (template instanceof NextResponse) return template;
 
   let form: FormData;
   try {
@@ -92,7 +115,7 @@ export async function POST(request: Request, { params }: Props) {
   }
 
   const imagePath = String(form.get("path") ?? "");
-  if (!isTemplateImagePath(imagePath) || !templateImageSlots(slug).some((slot) => slot.path === imagePath)) {
+  if (!isTemplateImagePath(imagePath) || !templateImageSlots(slug, template).some((slot) => slot.path === imagePath)) {
     return NextResponse.json({ message: "Это фото шаблона нельзя заменить." }, { status: 400 });
   }
   const prompt = cleanPrompt(String(form.get("prompt") ?? ""));
@@ -135,7 +158,8 @@ export async function PUT(request: Request, { params }: Props) {
     return NextResponse.json({ message: "Нужен вход модератора." }, { status: 401 });
   }
   const slug = (await params).slug;
-  if (!getTemplate(slug)) return NextResponse.json({ message: "Такого образа нет." }, { status: 404 });
+  const template = await requireTemplate(slug);
+  if (template instanceof NextResponse) return template;
 
   let body: unknown;
   try {
@@ -146,7 +170,7 @@ export async function PUT(request: Request, { params }: Props) {
   const record = body && typeof body === "object" ? (body as { path?: unknown; candidateId?: unknown }) : {};
   const imagePath = typeof record.path === "string" ? record.path : "";
   const candidateId = typeof record.candidateId === "string" ? record.candidateId : "";
-  if (!isTemplateImagePath(imagePath) || !templateImageSlots(slug).some((slot) => slot.path === imagePath)) {
+  if (!isTemplateImagePath(imagePath) || !templateImageSlots(slug, template).some((slot) => slot.path === imagePath)) {
     return NextResponse.json({ message: "Это фото шаблона нельзя заменить." }, { status: 400 });
   }
   if (!isCandidateId(candidateId)) {

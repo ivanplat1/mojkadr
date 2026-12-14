@@ -1,11 +1,11 @@
 import { tokenCost } from "@/lib/pricing";
-import { getTemplateArt } from "@/lib/template-art";
+import { artForTemplate } from "@/lib/template-art";
 import { audienceLabel, genderLabel, kindLabel, type Template } from "@/lib/templates";
 import { formatTokens } from "@/lib/words";
 
 /** Text a visitor can read on a catalog card, without the shared «Выбрать» button. */
 export function catalogCardText(template: Template): string {
-  const art = getTemplateArt(template.slug);
+  const art = artForTemplate(template);
   const badge =
     template.kind === "photoshoot" ? `${template.shots.length} фото в наборе` : (art.badge ?? "1 фото");
   return [

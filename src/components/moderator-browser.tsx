@@ -3,15 +3,30 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 
+import { ModeratorCreateLook } from "@/components/moderator-create-look";
 import { ArtCanvas } from "@/components/template-artwork";
 import {
+  defaultSortDir,
   filterModeratorLooks,
   sortModeratorLooks,
   type ModeratorLookItem,
   type ModeratorSort,
+  type ModeratorSortDir,
 } from "@/lib/moderator-catalog";
 import type { ArtPalette } from "@/lib/template-art";
 import { audienceLabel, genderLabel, kindLabel, type Audience, type TemplateKind } from "@/lib/templates";
+
+function SortDirIcon({ direction }: { direction: ModeratorSortDir }) {
+  return (
+    <svg viewBox="0 0 20 20" width="18" height="18" fill="none" aria-hidden="true">
+      {direction === "asc" ? (
+        <path d="M10 4v12M6.5 7.5 10 4l3.5 3.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+      ) : (
+        <path d="M10 16V4M6.5 12.5 10 16l3.5-3.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+      )}
+    </svg>
+  );
+}
 
 function PencilIcon() {
   return (
@@ -72,6 +87,7 @@ export function ModeratorBrowser({ items }: { items: ModeratorBrowserItem[] }) {
   const [gender, setGender] = useState<"male" | "female" | "">("");
   const [trendOnly, setTrendOnly] = useState(false);
   const [sort, setSort] = useState<ModeratorSort>("catalog");
+  const [sortDir, setSortDir] = useState<ModeratorSortDir>(defaultSortDir("catalog"));
 
   const visible = useMemo(() => {
     const filtered = filterModeratorLooks(items, {
@@ -80,17 +96,20 @@ export function ModeratorBrowser({ items }: { items: ModeratorBrowserItem[] }) {
       gender: gender || undefined,
       trend: trendOnly || undefined,
     });
-    return sortModeratorLooks(filtered, sort) as ModeratorBrowserItem[];
-  }, [items, kind, audience, gender, trendOnly, sort]);
+    return sortModeratorLooks(filtered, sort, sortDir) as ModeratorBrowserItem[];
+  }, [items, kind, audience, gender, trendOnly, sort, sortDir]);
 
   const photoCount = items.filter((item) => item.kind === "photo").length;
   const shootCount = items.filter((item) => item.kind === "photoshoot").length;
 
   return (
     <div className="mod-browser">
-      <p className="mod-count">
-        Всего {items.length}: {photoCount} фото · {shootCount} фотосессий · на экране {visible.length}
-      </p>
+      <div className="mod-browser-top">
+        <p className="mod-count">
+          Всего {items.length}: {photoCount} фото · {shootCount} фотосессий · на экране {visible.length}
+        </p>
+        <ModeratorCreateLook />
+      </div>
 
       <div className="catalog-filters mod-filters">
         <div className="filter-group" role="group" aria-label="Формат">
@@ -170,7 +189,11 @@ export function ModeratorBrowser({ items }: { items: ModeratorBrowserItem[] }) {
                 id="mod-sort-select"
                 className="mod-sort-select"
                 value={sort}
-                onChange={(event) => setSort(event.target.value as ModeratorSort)}
+                onChange={(event) => {
+                  const next = event.target.value as ModeratorSort;
+                  setSort(next);
+                  setSortDir(defaultSortDir(next));
+                }}
               >
                 <option value="catalog">По каталогу</option>
                 <option value="jobs">По генерациям</option>
@@ -183,6 +206,15 @@ export function ModeratorBrowser({ items }: { items: ModeratorBrowserItem[] }) {
               </svg>
             </span>
           </label>
+          <button
+            type="button"
+            className="mod-sort-dir"
+            aria-label={sortDir === "asc" ? "Сейчас по возрастанию. Переключить на убывание" : "Сейчас по убыванию. Переключить на возрастание"}
+            title={sortDir === "asc" ? "По возрастанию" : "По убыванию"}
+            onClick={() => setSortDir((current) => (current === "asc" ? "desc" : "asc"))}
+          >
+            <SortDirIcon direction={sortDir} />
+          </button>
         </div>
       </div>
 

@@ -18,9 +18,15 @@ export type ModeratorLookItem = {
 };
 
 export type ModeratorSort = "catalog" | "jobs" | "users" | "added" | "changed";
+export type ModeratorSortDir = "asc" | "desc";
 
 export function emptyLookStat(): LookStat {
   return { jobs: 0, photos: 0, users: 0, guestJobs: 0, guestPhotos: 0 };
+}
+
+/** Default direction for each sort key (matches previous fixed behaviour). */
+export function defaultSortDir(sort: ModeratorSort): ModeratorSortDir {
+  return sort === "catalog" ? "asc" : "desc";
 }
 
 export function filterModeratorLooks(
@@ -47,29 +53,36 @@ function timeValue(value: string | null, fallback: number): number {
   return Number.isFinite(parsed) ? parsed : fallback;
 }
 
-export function sortModeratorLooks(items: ModeratorLookItem[], sort: ModeratorSort): ModeratorLookItem[] {
+export function sortModeratorLooks(
+  items: ModeratorLookItem[],
+  sort: ModeratorSort,
+  direction: ModeratorSortDir = defaultSortDir(sort),
+): ModeratorLookItem[] {
   const copy = [...items];
+  const dir = direction === "asc" ? 1 : -1;
   copy.sort((a, b) => {
+    let primary = 0;
     switch (sort) {
       case "jobs":
-        return b.jobs - a.jobs || a.catalogIndex - b.catalogIndex;
+        primary = a.jobs - b.jobs;
+        break;
       case "users":
-        return b.users - a.users || a.catalogIndex - b.catalogIndex;
+        primary = a.users - b.users;
+        break;
       case "added":
         // Looks without a DB timestamp fall back to catalog order (later in file = newer).
-        return (
-          timeValue(b.addedAt, 1_000_000 + b.catalogIndex) - timeValue(a.addedAt, 1_000_000 + a.catalogIndex) ||
-          a.catalogIndex - b.catalogIndex
-        );
+        primary =
+          timeValue(a.addedAt, 1_000_000 + a.catalogIndex) - timeValue(b.addedAt, 1_000_000 + b.catalogIndex);
+        break;
       case "changed":
-        return (
-          timeValue(b.changedAt, b.catalogIndex) - timeValue(a.changedAt, a.catalogIndex) ||
-          a.catalogIndex - b.catalogIndex
-        );
+        primary = timeValue(a.changedAt, a.catalogIndex) - timeValue(b.changedAt, b.catalogIndex);
+        break;
       case "catalog":
       default:
-        return a.catalogIndex - b.catalogIndex;
+        primary = a.catalogIndex - b.catalogIndex;
+        break;
     }
+    return dir * primary || a.catalogIndex - b.catalogIndex;
   });
   return copy;
 }

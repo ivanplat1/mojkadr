@@ -12,7 +12,7 @@ import { PACKS, formatRub, rubForTokens } from "@/lib/pricing";
 import { paintArt } from "@/lib/catalog-edit";
 import { readImageVersions } from "@/lib/catalog-store";
 import { loadTemplates } from "@/lib/live-catalog";
-import { getTemplateArt as catalogArt } from "@/lib/template-art";
+import { artForTemplate, getTemplateArt as catalogArt } from "@/lib/template-art";
 import { audienceLabel } from "@/lib/templates";
 import { readViewer } from "@/lib/viewer";
 import { formatTokens } from "@/lib/words";
@@ -127,7 +127,7 @@ export default async function HomePage() {
         <div className="hero-marquee" aria-label="Главные тренды">
           <div className="hero-marquee-track">
             {marqueeTemplates.map((template, index) => {
-              const art = getTemplateArt(template.slug);
+              const art = paintArt(artForTemplate(template), imageVersions);
               return (
                 <Link
                   key={`${template.slug}-${index}`}

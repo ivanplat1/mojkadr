@@ -4,8 +4,9 @@ import { notFound, redirect } from "next/navigation";
 
 import { ModeratorEditor } from "@/components/moderator-editor";
 import { ModeratorLogout } from "@/components/moderator-logout";
+import { ModeratorNav } from "@/components/moderator-nav";
 import { defaultExamplePrompt, userStats } from "@/lib/catalog-edit";
-import { listImageCandidates, readGenerationRows, readImage } from "@/lib/catalog-store";
+import { listAvatars, listImageCandidates, readGenerationRows, readImage } from "@/lib/catalog-store";
 import { loadTemplate } from "@/lib/live-catalog";
 import { moderatorSignedIn } from "@/lib/moderator-session";
 import { templateImageSlots } from "@/lib/template-art";
@@ -25,16 +26,19 @@ export default async function ModeratorTemplatePage({ params }: Props) {
   const template = await loadTemplate(slug);
   if (!template) notFound();
 
+  const imageSlots = templateImageSlots(slug, template);
   const slots = await Promise.all(
-    templateImageSlots(slug).map(async (slot) => {
+    imageSlots.map(async (slot) => {
       const [image, candidates] = await Promise.all([readImage(slot.path), listImageCandidates(slot.path)]);
-      const shotIndex = templateImageSlots(slug).findIndex((item) => item.path === slot.path);
+      const shotIndex = imageSlots.findIndex((item) => item.path === slot.path);
       const shot = template.shots[shotIndex] ?? template.shots[0];
       return {
         path: slot.path,
         label: slot.label,
         prompt: image?.prompt || defaultExamplePrompt(template, shot),
-        src: image?.bytes ? `/api/catalog-image?path=${encodeURIComponent(slot.path)}&v=${encodeURIComponent(image.updatedAt)}` : slot.path,
+        src: image?.bytes
+          ? `/api/catalog-image?path=${encodeURIComponent(slot.path)}&v=${encodeURIComponent(image.updatedAt)}`
+          : "",
         candidates: candidates.map((item) => ({
           ...item,
           src: `/api/moderator/templates/${encodeURIComponent(slug)}/image?candidate=${encodeURIComponent(item.id)}&v=${encodeURIComponent(item.createdAt)}`,
@@ -42,7 +46,14 @@ export default async function ModeratorTemplatePage({ params }: Props) {
       };
     }),
   );
-  const people = userStats(await readGenerationRows(slug));
+  const [people, avatars] = await Promise.all([
+    readGenerationRows(slug).then(userStats),
+    listAvatars(),
+  ]);
+  const avatarItems = avatars.map((item) => ({
+    ...item,
+    src: `/api/moderator/avatars/${encodeURIComponent(item.id)}?v=${encodeURIComponent(item.createdAt)}`,
+  }));
 
   return (
     <div className="container mod-page">
@@ -57,6 +68,7 @@ export default async function ModeratorTemplatePage({ params }: Props) {
           <ModeratorLogout />
         </div>
       </div>
+      <ModeratorNav active="looks" />
       <ModeratorEditor
         slug={template.slug}
         initialTitle={template.title}
@@ -66,6 +78,7 @@ export default async function ModeratorTemplatePage({ params }: Props) {
         audience={template.audience}
         slots={slots}
         people={people}
+        avatars={avatarItems}
       />
     </div>
   );

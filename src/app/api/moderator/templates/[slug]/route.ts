@@ -2,8 +2,8 @@ import { NextResponse } from "next/server";
 
 import { moderatorSameOrigin, parseTemplateEdit } from "@/lib/catalog-edit";
 import { CatalogUnavailable, saveTemplateText } from "@/lib/catalog-store";
+import { loadTemplate } from "@/lib/live-catalog";
 import { moderatorSignedIn } from "@/lib/moderator-session";
-import { getTemplate } from "@/lib/templates";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +17,7 @@ export async function PATCH(request: Request, { params }: Props) {
     return NextResponse.json({ message: "Нужен вход модератора." }, { status: 401 });
   }
   const slug = (await params).slug;
-  const base = getTemplate(slug);
+  const base = await loadTemplate(slug);
   if (!base) return NextResponse.json({ message: "Такого образа нет." }, { status: 404 });
 
   let body: unknown;

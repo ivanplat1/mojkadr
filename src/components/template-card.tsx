@@ -3,12 +3,12 @@ import Link from "next/link";
 import { ArtCanvas } from "@/components/template-artwork";
 import { paintArt } from "@/lib/catalog-edit";
 import { tokenCost } from "@/lib/pricing";
-import { getTemplateArt } from "@/lib/template-art";
+import { artForTemplate } from "@/lib/template-art";
 import { audienceLabel, genderLabel, kindLabel, type Template } from "@/lib/templates";
 import { formatTokens } from "@/lib/words";
 
 export function TemplateCard({ template, imageVersions = {} }: { template: Template; imageVersions?: Record<string, string> }) {
-  const art = paintArt(getTemplateArt(template.slug), imageVersions);
+  const art = paintArt(artForTemplate(template), imageVersions);
   const cost = tokenCost(template.kind);
 
   return (

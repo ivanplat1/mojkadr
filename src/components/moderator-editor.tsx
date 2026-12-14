@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 
+import { PhotoViewer, type ViewerPhoto } from "@/components/photo-viewer";
 import { shotPrompt } from "@/lib/prompts";
 import type { Audience, Template, TemplateKind, TemplateShot } from "@/lib/templates";
 import type { UserStat } from "@/lib/catalog-edit";
@@ -22,6 +23,18 @@ type Slot = {
   candidates: Candidate[];
 };
 
+type AvatarItem = {
+  id: string;
+  label: string;
+  createdAt: string;
+  src: string;
+};
+
+type SourceChoice = {
+  file: File | null;
+  avatarId: string | null;
+};
+
 const SOURCE_ACCEPT = ".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp";
 
 function SourcePicker({
@@ -29,23 +42,63 @@ function SourcePicker({
   label,
   file,
   preview,
+  avatarId,
+  avatars,
   disabled,
-  onPick,
+  onPickFile,
+  onPickAvatar,
   onClear,
+  onOpenPreview,
 }: {
   id: string;
   label: string;
   file: File | null;
   preview: string | null;
+  avatarId: string | null;
+  avatars: AvatarItem[];
   disabled: boolean;
-  onPick: (file: File | null) => void;
+  onPickFile: (file: File | null) => void;
+  onPickAvatar: (id: string | null) => void;
   onClear: () => void;
+  onOpenPreview?: () => void;
 }) {
+  const selectedAvatar = avatarId ? avatars.find((item) => item.id === avatarId) ?? null : null;
+  const activePreview = selectedAvatar?.src ?? preview;
+  const activeCaption = selectedAvatar?.label ?? file?.name ?? null;
+  const hasSource = Boolean(selectedAvatar || file);
+
   return (
     <div className="mod-source">
-      <label className="mod-photo-label" htmlFor={id}>
-        {label}
-      </label>
+      <p className="mod-photo-label">{label}</p>
+      {avatars.length > 0 ? (
+        <div className="mod-avatar-pick">
+          <p className="mod-note">Из каталога аватаров</p>
+          <ul className="mod-avatar-pick-list">
+            {avatars.map((item) => (
+              <li key={item.id}>
+                <button
+                  type="button"
+                  className={`mod-avatar-pick-item${avatarId === item.id ? " is-selected" : ""}`}
+                  disabled={disabled}
+                  onClick={() => onPickAvatar(avatarId === item.id ? null : item.id)}
+                  aria-pressed={avatarId === item.id}
+                  aria-label={`Аватар «${item.label}»`}
+                >
+                  <img src={item.src} alt="" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : (
+        <p className="mod-note">
+          Каталог аватаров пуст —{" "}
+          <a className="mod-inline-link" href="/moderator/avatars">
+            загрузите на вкладке «Аватары»
+          </a>
+          .
+        </p>
+      )}
       <div className="mod-source-row">
         <label className="mod-source-pick">
           <input
@@ -53,23 +106,30 @@ function SourcePicker({
             type="file"
             accept={SOURCE_ACCEPT}
             disabled={disabled}
-            onChange={(event) => onPick(event.target.files?.[0] ?? null)}
+            onChange={(event) => onPickFile(event.target.files?.[0] ?? null)}
           />
-          <span className="btn btn-outline">{file ? "Сменить исходное" : "Приложить исходное фото"}</span>
+          <span className="btn btn-outline">{file ? "Сменить разовое фото" : "Или разовое фото"}</span>
         </label>
-        {file ? (
+        {hasSource ? (
           <button className="btn btn-ghost" type="button" disabled={disabled} onClick={onClear}>
             Убрать
           </button>
         ) : null}
       </div>
-      {preview ? (
+      {activePreview ? (
         <figure className="mod-source-preview">
-          <img src={preview} alt="Исходное фото" />
-          <figcaption>{file?.name}</figcaption>
+          <button
+            type="button"
+            className="photo-open"
+            onClick={onOpenPreview}
+            aria-label="Открыть исходное фото"
+          >
+            <img src={activePreview} alt="Исходное фото" />
+          </button>
+          <figcaption>{activeCaption}</figcaption>
         </figure>
       ) : (
-        <p className="mod-note">Без файла генерация идёт от текущего фото шаблона. JPG, PNG или WEBP до 8 МБ.</p>
+        <p className="mod-note">Без исходника генерация идёт от текущего фото шаблона. JPG, PNG или WEBP до 8 МБ.</p>
       )}
     </div>
   );
@@ -84,6 +144,7 @@ export function ModeratorEditor({
   audience,
   slots,
   people,
+  avatars,
 }: {
   slug: string;
   initialTitle: string;
@@ -93,6 +154,7 @@ export function ModeratorEditor({
   audience: Audience;
   slots: Slot[];
   people: UserStat[];
+  avatars: AvatarItem[];
 }) {
   const [title, setTitle] = useState(initialTitle);
   const [summary, setSummary] = useState(initialSummary);
@@ -104,10 +166,11 @@ export function ModeratorEditor({
   );
   const [selected, setSelected] = useState<Record<string, string>>({});
   const [confirmPath, setConfirmPath] = useState<string | null>(null);
-  const [slotSource, setSlotSource] = useState<Record<string, File | null>>({});
-  const [shootSource, setShootSource] = useState<File | null>(null);
+  const [slotSource, setSlotSource] = useState<Record<string, SourceChoice>>({});
+  const [shootSource, setShootSource] = useState<SourceChoice>({ file: null, avatarId: null });
   const [message, setMessage] = useState("");
   const [pending, setPending] = useState("");
+  const [viewer, setViewer] = useState<{ photos: ViewerPhoto[]; index: number } | null>(null);
 
   const draft = {
     slug,
@@ -132,11 +195,14 @@ export function ModeratorEditor({
   const isShoot = kind === "photoshoot";
   const singleSlot = slots[0];
 
-  const shootPreview = useMemo(() => (shootSource ? URL.createObjectURL(shootSource) : null), [shootSource]);
+  const shootPreview = useMemo(
+    () => (shootSource.file ? URL.createObjectURL(shootSource.file) : null),
+    [shootSource.file],
+  );
   const slotPreviews = useMemo(() => {
     const map: Record<string, string> = {};
-    for (const [path, file] of Object.entries(slotSource)) {
-      if (file) map[path] = URL.createObjectURL(file);
+    for (const [path, choice] of Object.entries(slotSource)) {
+      if (choice.file) map[path] = URL.createObjectURL(choice.file);
     }
     return map;
   }, [slotSource]);
@@ -157,9 +223,74 @@ export function ModeratorEditor({
     return slots[index] ?? slots[index % slots.length];
   }
 
-  function sourceForPath(path: string): File | null {
+  function sourceChoiceForPath(path: string): SourceChoice {
     if (isShoot) return shootSource;
-    return slotSource[path] ?? null;
+    return slotSource[path] ?? { file: null, avatarId: null };
+  }
+
+  function hasSourceChoice(choice: SourceChoice): boolean {
+    return Boolean(choice.avatarId || choice.file);
+  }
+
+  function previewForChoice(choice: SourceChoice, filePreview: string | null): string | null {
+    if (choice.avatarId) {
+      return avatars.find((item) => item.id === choice.avatarId)?.src ?? null;
+    }
+    return filePreview;
+  }
+
+  function photoSrc(path: string, fallback: string): string {
+    return sources[path] || fallback || "";
+  }
+
+  function PhotoThumb({
+    src,
+    alt,
+    onOpen,
+    openLabel,
+  }: {
+    src: string;
+    alt: string;
+    onOpen?: () => void;
+    openLabel?: string;
+  }) {
+    if (!src) {
+      return <div className="mod-photo-empty" aria-label={`${alt} — фото ещё нет`}>Нет фото</div>;
+    }
+    if (!onOpen) {
+      return <img src={src} alt={alt} />;
+    }
+    return (
+      <button type="button" className="photo-open" onClick={onOpen} aria-label={openLabel || `Открыть фото «${alt}»`}>
+        <img src={src} alt={alt} />
+      </button>
+    );
+  }
+
+  function openViewer(photos: ViewerPhoto[], index: number) {
+    if (photos.length === 0) return;
+    setViewer({ photos, index: Math.max(0, Math.min(index, photos.length - 1)) });
+  }
+
+  function catalogPhotos(): ViewerPhoto[] {
+    return uniqueSlots
+      .map((slot) => ({
+        src: photoSrc(slot.path, slot.src),
+        alt: slot.label,
+      }))
+      .filter((item) => item.src);
+  }
+
+  function slotPhotos(slot: Slot): ViewerPhoto[] {
+    const currentSrc = photoSrc(slot.path, slot.src);
+    const current: ViewerPhoto[] = currentSrc
+      ? [{ src: currentSrc, alt: `${slot.label} · сейчас` }]
+      : [];
+    const variants = (candidatesByPath[slot.path] ?? []).map((item, index, list) => ({
+      src: item.src,
+      alt: `${slot.label} · вариант ${list.length - index}`,
+    }));
+    return [...current, ...variants];
   }
 
   async function save(event: React.FormEvent) {
@@ -181,11 +312,12 @@ export function ModeratorEditor({
     }
   }
 
-  async function generateOne(path: string, source: File | null): Promise<Candidate | { error: string }> {
+  async function generateOne(path: string, choice: SourceChoice): Promise<Candidate | { error: string }> {
     const data = new FormData();
     data.set("path", path);
     data.set("prompt", prompts[path] ?? "");
-    if (source) data.set("source", source, source.name);
+    if (choice.avatarId) data.set("avatarId", choice.avatarId);
+    else if (choice.file) data.set("source", choice.file, choice.file.name);
     const response = await fetch(`/api/moderator/templates/${slug}/image`, {
       method: "POST",
       body: data,
@@ -202,7 +334,8 @@ export function ModeratorEditor({
     setMessage("");
     setConfirmPath(null);
     try {
-      const result = await generateOne(path, sourceForPath(path));
+      const choice = sourceChoiceForPath(path);
+      const result = await generateOne(path, choice);
       if ("error" in result) {
         setMessage(result.error);
         return;
@@ -212,7 +345,11 @@ export function ModeratorEditor({
         [path]: [result, ...(current[path] ?? [])],
       }));
       setSelected((current) => ({ ...current, [path]: result.id }));
-      setMessage(sourceForPath(path) ? "Новый вариант по исходному фото готов." : "Новый вариант готов. Можно собрать ещё или заменить текущее фото.");
+      setMessage(
+        hasSourceChoice(choice)
+          ? "Новый вариант по исходному фото готов."
+          : "Новый вариант готов. Можно собрать ещё или заменить текущее фото.",
+      );
     } catch {
       setMessage("Не получилось собрать вариант.");
     } finally {
@@ -242,7 +379,7 @@ export function ModeratorEditor({
         done += 1;
       }
       setMessage(
-        shootSource
+        hasSourceChoice(shootSource)
           ? `Готово: ${done} вариантов по одному исходному фото. Замените кадры по одному с подтверждением.`
           : `Готово: ${done} вариантов. Замените кадры по одному с подтверждением.`,
       );
@@ -322,7 +459,17 @@ export function ModeratorEditor({
                   </div>
                   {shotSlot ? (
                     <figure className="mod-shot-preview">
-                      <img src={sources[shotSlot.path] || shotSlot.src} alt={shot.title || shotSlot.label} />
+                      <PhotoThumb
+                        src={photoSrc(shotSlot.path, shotSlot.src)}
+                        alt={shot.title || shotSlot.label}
+                        openLabel={`Открыть фото «${shot.title || shotSlot.label}»`}
+                        onOpen={() => {
+                          const photos = catalogPhotos().filter((item) => item.src);
+                          if (photos.length === 0) return;
+                          const index = uniqueSlots.findIndex((slot) => slot.path === shotSlot.path);
+                          openViewer(photos, index >= 0 ? index : 0);
+                        }}
+                      />
                       <figcaption>{shotSlot.label}</figcaption>
                     </figure>
                   ) : null}
@@ -340,7 +487,16 @@ export function ModeratorEditor({
         {isSingle && singleSlot ? (
           <figure className="mod-text-preview">
             <figcaption className="mod-photo-label">Текущее фото</figcaption>
-            <img src={sources[singleSlot.path] || singleSlot.src} alt={title || singleSlot.label} />
+            <PhotoThumb
+              src={photoSrc(singleSlot.path, singleSlot.src)}
+              alt={title || singleSlot.label}
+              openLabel={`Открыть фото «${title || singleSlot.label}»`}
+              onOpen={() => {
+                const photos = catalogPhotos().filter((item) => item.src);
+                if (photos.length === 0) return;
+                openViewer(photos, 0);
+              }}
+            />
           </figure>
         ) : null}
       </form>
@@ -349,7 +505,7 @@ export function ModeratorEditor({
         <h2>Фото шаблона</h2>
         <p className="mod-note">
           «Сгенерировать» только добавляет вариант. Текущее фото в каталоге меняется после подтверждения «Заменить».
-          Можно приложить своё исходное фото лица или сцены.
+          Исходник можно взять из каталога аватаров или приложить разово.
         </p>
 
         {isShoot ? (
@@ -357,11 +513,23 @@ export function ModeratorEditor({
             <SourcePicker
               id="mod-shoot-source"
               label="Одно исходное фото для всей фотосессии"
-              file={shootSource}
+              file={shootSource.file}
               preview={shootPreview}
+              avatarId={shootSource.avatarId}
+              avatars={avatars}
               disabled={pending !== ""}
-              onPick={setShootSource}
-              onClear={() => setShootSource(null)}
+              onPickFile={(file) => setShootSource({ file, avatarId: null })}
+              onPickAvatar={(id) => setShootSource({ file: null, avatarId: id })}
+              onClear={() => setShootSource({ file: null, avatarId: null })}
+              onOpenPreview={() => {
+                const preview = previewForChoice(shootSource, shootPreview);
+                if (!preview) return;
+                const alt =
+                  avatars.find((item) => item.id === shootSource.avatarId)?.label ||
+                  shootSource.file?.name ||
+                  "Исходное фото";
+                openViewer([{ src: preview, alt }], 0);
+              }}
             />
             <div className="mod-photo-actions">
               <button className="btn btn-outline" type="button" disabled={pending !== ""} onClick={generateAllShoot}>
@@ -381,7 +549,16 @@ export function ModeratorEditor({
             <article key={slot.path} className="mod-photo">
               <div className="mod-photo-current">
                 <p className="mod-photo-label">Сейчас в каталоге</p>
-                <img src={sources[slot.path] || slot.src} alt={slot.label} />
+                <PhotoThumb
+                  src={photoSrc(slot.path, slot.src)}
+                  alt={slot.label}
+                  openLabel={`Открыть фото «${slot.label}»`}
+                  onOpen={() => {
+                    const photos = slotPhotos(slot).filter((item) => item.src);
+                    if (photos.length === 0) return;
+                    openViewer(photos, 0);
+                  }}
+                />
               </div>
               <div className="mod-photo-controls">
                 <h3>{slot.label}</h3>
@@ -398,16 +575,39 @@ export function ModeratorEditor({
                   <SourcePicker
                     id={`source-${slot.path}`}
                     label="Исходное фото для генерации"
-                    file={slotSource[slot.path] ?? null}
+                    file={slotSource[slot.path]?.file ?? null}
                     preview={slotPreviews[slot.path] ?? null}
+                    avatarId={slotSource[slot.path]?.avatarId ?? null}
+                    avatars={avatars}
                     disabled={pending !== ""}
-                    onPick={(file) => setSlotSource((current) => ({ ...current, [slot.path]: file }))}
-                    onClear={() => setSlotSource((current) => ({ ...current, [slot.path]: null }))}
+                    onPickFile={(file) =>
+                      setSlotSource((current) => ({ ...current, [slot.path]: { file, avatarId: null } }))
+                    }
+                    onPickAvatar={(id) =>
+                      setSlotSource((current) => ({ ...current, [slot.path]: { file: null, avatarId: id } }))
+                    }
+                    onClear={() =>
+                      setSlotSource((current) => ({ ...current, [slot.path]: { file: null, avatarId: null } }))
+                    }
+                    onOpenPreview={() => {
+                      const choice = slotSource[slot.path] ?? { file: null, avatarId: null };
+                      const preview = previewForChoice(choice, slotPreviews[slot.path] ?? null);
+                      if (!preview) return;
+                      const alt =
+                        avatars.find((item) => item.id === choice.avatarId)?.label ||
+                        choice.file?.name ||
+                        "Исходное фото";
+                      openViewer([{ src: preview, alt }], 0);
+                    }}
                   />
                 ) : (
                   <p className="mod-note">
-                    {shootSource
-                      ? `Для генерации этого кадра будет использовано общее исходное фото «${shootSource.name}».`
+                    {hasSourceChoice(shootSource)
+                      ? `Для генерации этого кадра будет использовано общее исходное фото «${
+                          avatars.find((item) => item.id === shootSource.avatarId)?.label ||
+                          shootSource.file?.name ||
+                          "исходник"
+                        }».`
                       : "Общее исходное фото задаётся выше — одно на всю фотосессию."}
                   </p>
                 )}
@@ -437,17 +637,26 @@ export function ModeratorEditor({
                     <ul className="mod-candidate-list">
                       {candidates.map((item, index) => (
                         <li key={item.id}>
-                          <button
-                            type="button"
-                            className={`mod-candidate${selectedId === item.id ? " is-selected" : ""}`}
-                            onClick={() => {
-                              setSelected((current) => ({ ...current, [slot.path]: item.id }));
-                              setConfirmPath(null);
-                            }}
-                          >
-                            <img src={item.src} alt={`Вариант ${index + 1}`} />
-                            <span>№{candidates.length - index}</span>
-                          </button>
+                          <div className={`mod-candidate${selectedId === item.id ? " is-selected" : ""}`}>
+                            <button
+                              type="button"
+                              className="photo-open"
+                              onClick={() => openViewer(slotPhotos(slot), index + 1)}
+                              aria-label={`Открыть вариант ${candidates.length - index}`}
+                            >
+                              <img src={item.src} alt={`Вариант ${candidates.length - index}`} />
+                            </button>
+                            <button
+                              type="button"
+                              className="mod-candidate-pick"
+                              onClick={() => {
+                                setSelected((current) => ({ ...current, [slot.path]: item.id }));
+                                setConfirmPath(null);
+                              }}
+                            >
+                              №{candidates.length - index}
+                            </button>
+                          </div>
                         </li>
                       ))}
                     </ul>
@@ -461,11 +670,41 @@ export function ModeratorEditor({
                     <p className="mod-photo-label">Подтвердите замену</p>
                     <div className="mod-compare">
                       <figure>
-                        <img src={sources[slot.path] || slot.src} alt="Старое фото" />
+                        <button
+                          type="button"
+                          className="photo-open"
+                          onClick={() =>
+                            openViewer(
+                              [
+                                { src: sources[slot.path] || slot.src, alt: "Старое фото" },
+                                { src: selectedCandidate.src, alt: "Новое фото" },
+                              ],
+                              0,
+                            )
+                          }
+                          aria-label="Открыть старое фото"
+                        >
+                          <img src={sources[slot.path] || slot.src} alt="Старое фото" />
+                        </button>
                         <figcaption>Старое</figcaption>
                       </figure>
                       <figure>
-                        <img src={selectedCandidate.src} alt="Новое фото" />
+                        <button
+                          type="button"
+                          className="photo-open"
+                          onClick={() =>
+                            openViewer(
+                              [
+                                { src: sources[slot.path] || slot.src, alt: "Старое фото" },
+                                { src: selectedCandidate.src, alt: "Новое фото" },
+                              ],
+                              1,
+                            )
+                          }
+                          aria-label="Открыть новое фото"
+                        >
+                          <img src={selectedCandidate.src} alt="Новое фото" />
+                        </button>
                         <figcaption>Новое</figcaption>
                       </figure>
                     </div>
@@ -499,6 +738,15 @@ export function ModeratorEditor({
         ) : null}
       </section>
       {message ? <p className="mod-note">{message}</p> : null}
+      {viewer ? (
+        <PhotoViewer
+          photos={viewer.photos}
+          index={viewer.index}
+          mark="none"
+          onIndex={(index) => setViewer((current) => (current ? { ...current, index } : current))}
+          onClose={() => setViewer(null)}
+        />
+      ) : null}
     </div>
   );
 }

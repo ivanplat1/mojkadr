@@ -1,3 +1,5 @@
+import type { Template } from "./templates";
+
 export type ArtPalette = {
   bgFrom: string;
   bgVia: string;
@@ -1249,9 +1251,26 @@ export const TEMPLATE_ART: Record<string, TemplateArt> = {
   ),
 };
 
-export function templateImageSlots(slug: string): { path: string; label: string }[] {
-  const art = TEMPLATE_ART[slug];
-  if (!art) return [];
+export function customTemplateImagePath(slug: string, frame?: number): string {
+  if (frame === undefined || frame < 1) return `/images/templates/${slug}.webp`;
+  return `/images/templates/${slug}-${frame}.webp`;
+}
+
+function synthesizeArt(template: Template): TemplateArt {
+  if (template.kind === "photoshoot") {
+    const frames = template.shots.map((_, index) => customTemplateImagePath(template.slug, index + 1));
+    while (frames.length < 3) {
+      frames.push(frames[0] ?? customTemplateImagePath(template.slug, 1));
+    }
+    const moods = template.shots.map((shot) => shot.title || "Кадр");
+    while (moods.length < 3) moods.push(moods[0] ?? template.title);
+    return series(frames, moods, "#e8d5c4", "#c89f85", "#6f4a3c", "#fff2e0", "#C2562E");
+  }
+  const image = customTemplateImagePath(template.slug);
+  return look(image, template.title || "Новый образ", "#e8d5c4", "#c89f85", "#6f4a3c", "#fff2e0", "#C2562E", "window");
+}
+
+function slotsFromArt(art: TemplateArt): { path: string; label: string }[] {
   const slots: { path: string; label: string }[] = [];
   const add = (path: string | undefined, label: string) => {
     if (!path || !path.startsWith("/images/templates/") || slots.some((slot) => slot.path === path)) return;
@@ -1266,7 +1285,19 @@ export function templateImageSlots(slug: string): { path: string; label: string 
   return slots;
 }
 
-export function getTemplateArt(slug: string): TemplateArt {
+export function templateImageSlots(slug: string, template?: Template): { path: string; label: string }[] {
+  if (template) return slotsFromArt(artForTemplate(template));
+  const art = TEMPLATE_ART[slug];
+  if (!art) return [];
+  return slotsFromArt(art);
+}
+
+export function artForTemplate(template: Template): TemplateArt {
+  return TEMPLATE_ART[template.slug] ?? synthesizeArt(template);
+}
+
+export function getTemplateArt(slug: string, template?: Template): TemplateArt {
+  if (template) return artForTemplate(template);
   return (
     TEMPLATE_ART[slug] ?? {
       main: defaultPalette,

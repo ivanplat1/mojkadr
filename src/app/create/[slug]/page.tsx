@@ -10,7 +10,7 @@ import { tokenCost } from "@/lib/pricing";
 import { paintArt } from "@/lib/catalog-edit";
 import { readImageVersions } from "@/lib/catalog-store";
 import { loadTemplate } from "@/lib/live-catalog";
-import { getTemplateArt } from "@/lib/template-art";
+import { artForTemplate } from "@/lib/template-art";
 import { audienceLabel, genderLabel, kindLabel } from "@/lib/templates";
 import { readViewer } from "@/lib/viewer";
 import { formatTokens } from "@/lib/words";
@@ -31,7 +31,7 @@ export default async function CreatePage({ params, searchParams }: Props) {
 
   const requested = (await searchParams).mode;
   const viewer = await readViewer();
-  const art = paintArt(getTemplateArt(template.slug), await readImageVersions());
+  const art = paintArt(artForTemplate(template), await readImageVersions());
 
   const intent: "trial" | "set" | "photo" =
     template.kind === "photoshoot" && requested === "trial"

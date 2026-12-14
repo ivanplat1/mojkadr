@@ -5,7 +5,7 @@ import { useState } from "react";
 
 import { ArtCanvas } from "@/components/template-artwork";
 import { paintArt } from "@/lib/catalog-edit";
-import { getTemplateArt } from "@/lib/template-art";
+import { artForTemplate } from "@/lib/template-art";
 import { audienceLabel, type Audience, type Template } from "@/lib/templates";
 
 type FilterValue = "all" | Audience;
@@ -41,7 +41,7 @@ export function HomeLooksTabs({ items, imageVersions = {} }: { items: Template[]
 
       <div className="photo-grid">
         {filtered.map((template) => {
-          const art = paintArt(getTemplateArt(template.slug), imageVersions);
+          const art = paintArt(artForTemplate(template), imageVersions);
           return (
             <Link key={template.slug} href={`/templates/${template.slug}`} className="photo-card">
               <ArtCanvas palette={art.main} id={`tab-${template.slug}`} label={template.title} />

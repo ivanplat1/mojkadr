@@ -1,3 +1,5 @@
+"use client";
+
 import { useId } from "react";
 
 import type { ArtPalette } from "@/lib/template-art";
@@ -46,6 +48,9 @@ export function ArtCanvas({
         fetchPriority={priority ? "high" : undefined}
         className="art-canvas-img"
         style={{ objectPosition: palette.imagePosition ?? "center 25%" }}
+        onError={(event) => {
+          event.currentTarget.style.display = "none";
+        }}
       />
       {!compact ? <span className="art-canvas-scrim" aria-hidden="true" /> : null}
     </div>
