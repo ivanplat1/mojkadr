@@ -6,6 +6,7 @@ import { ModeratorLogout } from "@/components/moderator-logout";
 import { ModeratorNav } from "@/components/moderator-nav";
 import { listAvatars, MAX_AVATARS } from "@/lib/catalog-store";
 import { moderatorSignedIn } from "@/lib/moderator-session";
+import { ensureSeedAvatars } from "@/lib/seed-avatars";
 
 export const metadata: Metadata = {
   title: "Аватары модератора",
@@ -17,6 +18,7 @@ export const dynamic = "force-dynamic";
 export default async function ModeratorAvatarsPage() {
   if (!(await moderatorSignedIn())) redirect("/moderator");
 
+  await ensureSeedAvatars();
   const avatars = await listAvatars();
   const items = avatars.map((item) => ({
     ...item,

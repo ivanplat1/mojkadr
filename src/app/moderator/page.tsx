@@ -10,6 +10,7 @@ import { catalogDatabaseReady, readGenerationRows, readImageVersions, readLookAc
 import { loadTemplates } from "@/lib/live-catalog";
 import { emptyLookStat } from "@/lib/moderator-catalog";
 import { moderatorSignedIn } from "@/lib/moderator-session";
+import { ensureSeedAvatars } from "@/lib/seed-avatars";
 import { artForTemplate, templateImageSlots } from "@/lib/template-art";
 
 export const metadata: Metadata = {
@@ -40,6 +41,7 @@ export default async function ModeratorPage() {
     );
   }
 
+  await ensureSeedAvatars();
   const [templates, versions, rows] = await Promise.all([loadTemplates(), readImageVersions(), readGenerationRows()]);
   const stats = rollupGenerations(rows);
   const pathsBySlug = new Map(

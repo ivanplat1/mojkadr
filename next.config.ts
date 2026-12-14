@@ -11,6 +11,11 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
   serverExternalPackages: ["pg"],
+  outputFileTracingIncludes: {
+    "/moderator": ["./seed/avatars/**/*"],
+    "/moderator/**": ["./seed/avatars/**/*"],
+    "/api/moderator/**": ["./seed/avatars/**/*"],
+  },
   async headers() {
     return [
       {

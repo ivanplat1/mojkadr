@@ -820,6 +820,29 @@ export async function listAvatars(): Promise<AvatarMeta[]> {
   }
 }
 
+/** Insert a catalog avatar only when this id is not already stored. Never updates an existing row. */
+export async function insertAvatarIfAbsent(id: string, label: string, bytes: Buffer, mime: string): Promise<boolean> {
+  if (!isCandidateId(id) || !bytes.length) return false;
+  const cleanLabel = cleanAvatarLabel(label);
+  const createdAt = new Date().toISOString();
+  if (useMemory()) {
+    const state = loadMemory();
+    if (state.avatars.has(id)) return false;
+    state.avatars.set(id, { id, label: cleanLabel, bytes, mime, createdAt });
+    storeMemory(state);
+    return true;
+  }
+  const result = await withPg((db) =>
+    db.query(
+      `INSERT INTO moderator_avatar (id, label, bytes, mime, created_at)
+       VALUES ($1, $2, $3, $4, now())
+       ON CONFLICT (id) DO NOTHING`,
+      [id, cleanLabel, bytes, mime],
+    ),
+  );
+  return (result.rowCount ?? 0) > 0;
+}
+
 export async function saveAvatar(label: string, bytes: Buffer, mime: string): Promise<AvatarMeta> {
   const id = randomBytes(16).toString("hex");
   const createdAt = new Date().toISOString();

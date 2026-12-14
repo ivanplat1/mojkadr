@@ -9,6 +9,7 @@ import {
 } from "@/lib/catalog-store";
 import { fileAllowed, MAX_FILE_BYTES, type IncomingFile } from "@/lib/input";
 import { moderatorSignedIn } from "@/lib/moderator-session";
+import { ensureSeedAvatars } from "@/lib/seed-avatars";
 import { PayloadTooLargeError, readFormDataWithLimit } from "@/lib/security";
 
 export const dynamic = "force-dynamic";
@@ -32,6 +33,7 @@ export async function GET() {
     return NextResponse.json({ message: "Нужен вход модератора." }, { status: 401 });
   }
   try {
+    await ensureSeedAvatars();
     const avatars = await listAvatars();
     return NextResponse.json({
       ok: true,

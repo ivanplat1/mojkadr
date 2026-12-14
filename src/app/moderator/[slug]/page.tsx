@@ -9,6 +9,7 @@ import { defaultExamplePrompt, userStats } from "@/lib/catalog-edit";
 import { listAvatars, listImageCandidates, readGenerationRows, readImage } from "@/lib/catalog-store";
 import { loadTemplate } from "@/lib/live-catalog";
 import { moderatorSignedIn } from "@/lib/moderator-session";
+import { ensureSeedAvatars } from "@/lib/seed-avatars";
 import { templateImageSlots } from "@/lib/template-art";
 
 export const metadata: Metadata = {
@@ -46,6 +47,7 @@ export default async function ModeratorTemplatePage({ params }: Props) {
       };
     }),
   );
+  await ensureSeedAvatars();
   const [people, avatars] = await Promise.all([
     readGenerationRows(slug).then(userStats),
     listAvatars(),
