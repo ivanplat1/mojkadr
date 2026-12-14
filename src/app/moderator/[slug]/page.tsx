@@ -48,12 +48,14 @@ export default async function ModeratorTemplatePage({ params }: Props) {
     <div className="container mod-page">
       <div className="mod-head">
         <div>
-          <p className="page-eyebrow">
-            <Link href="/moderator">Модератор</Link>
-          </p>
           <h1 className="page-title">{template.title}</h1>
         </div>
-        <ModeratorLogout />
+        <div className="mod-head-actions">
+          <Link className="btn btn-outline" href="/moderator">
+            ← К образам
+          </Link>
+          <ModeratorLogout />
+        </div>
       </div>
       <ModeratorEditor
         slug={template.slug}

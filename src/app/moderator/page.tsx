@@ -1,15 +1,15 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 
+import { ModeratorBrowser, type ModeratorBrowserItem } from "@/components/moderator-browser";
 import { ModeratorLogin } from "@/components/moderator-login";
 import { ModeratorLogout } from "@/components/moderator-logout";
-import { ArtCanvas } from "@/components/template-artwork";
 import { readAdminPassword } from "@/lib/admin-password";
-import { paintArt, rollupGenerations, type LookStat } from "@/lib/catalog-edit";
-import { catalogDatabaseReady, readGenerationRows, readImageVersions } from "@/lib/catalog-store";
+import { paintArt, rollupGenerations } from "@/lib/catalog-edit";
+import { catalogDatabaseReady, readGenerationRows, readImageVersions, readLookActivity } from "@/lib/catalog-store";
 import { loadTemplates } from "@/lib/live-catalog";
+import { emptyLookStat } from "@/lib/moderator-catalog";
 import { moderatorSignedIn } from "@/lib/moderator-session";
-import { getTemplateArt } from "@/lib/template-art";
+import { getTemplateArt, templateImageSlots } from "@/lib/template-art";
 
 export const metadata: Metadata = {
   title: "Модератор",
@@ -17,29 +17,6 @@ export const metadata: Metadata = {
 };
 
 export const dynamic = "force-dynamic";
-
-const emptyStat: LookStat = { jobs: 0, photos: 0, users: 0, guestJobs: 0, guestPhotos: 0 };
-
-function PencilIcon() {
-  return (
-    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" aria-hidden="true">
-      <path
-        d="M12 20h9"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
 
 export default async function ModeratorPage() {
   const signedIn = await moderatorSignedIn();
@@ -64,42 +41,43 @@ export default async function ModeratorPage() {
 
   const [templates, versions, rows] = await Promise.all([loadTemplates(), readImageVersions(), readGenerationRows()]);
   const stats = rollupGenerations(rows);
+  const pathsBySlug = new Map(templates.map((template) => [template.slug, templateImageSlots(template.slug).map((slot) => slot.path)]));
+  const activity = await readLookActivity(pathsBySlug);
+
+  const items: ModeratorBrowserItem[] = templates.map((template, catalogIndex) => {
+    const stat = stats.get(template.slug) ?? emptyLookStat();
+    const art = paintArt(getTemplateArt(template.slug), versions);
+    const lookActivity = activity.get(template.slug) ?? { addedAt: null, changedAt: null };
+    return {
+      slug: template.slug,
+      title: template.title,
+      kind: template.kind,
+      audience: template.audience,
+      gender: template.gender,
+      trend: Boolean(template.trend),
+      shotCount: template.shots.length,
+      catalogIndex,
+      jobs: stat.jobs,
+      users: stat.users,
+      photos: stat.photos,
+      addedAt: lookActivity.addedAt,
+      changedAt: lookActivity.changedAt,
+      main: art.main,
+      sideTop: art.sideTop,
+      sideBottom: art.sideBottom,
+    };
+  });
 
   return (
     <div className="container mod-page">
       <div className="mod-head">
         <div>
           <h1 className="page-title">Образы</h1>
-          <p className="page-lede">Счётчик считает готовые кадры с этой версии. Более ранние генерации сюда не попали.</p>
+          <p className="page-lede">Все образы каталога, включая фотосессии. Счётчик — только с этой версии.</p>
         </div>
         <ModeratorLogout />
       </div>
-      <ul className="mod-grid">
-        {templates.map((template) => {
-          const stat = stats.get(template.slug) ?? emptyStat;
-          const art = paintArt(getTemplateArt(template.slug), versions);
-          const popularity = `${stat.jobs} ген. · ${stat.users} чел · ${stat.photos} фото`;
-          return (
-            <li key={template.slug} className="mod-tile">
-              <div className="mod-tile-media">
-                <ArtCanvas palette={art.main} id={`mod-${template.slug}`} compact />
-              </div>
-              <div className="mod-tile-foot">
-                <div className="mod-tile-copy">
-                  <h2>{template.title}</h2>
-                  <p title={popularity}>{popularity}</p>
-                  <span className={template.trend ? "mod-tile-trend is-on" : "mod-tile-trend"}>
-                    {template.trend ? "Тренд" : "Не тренд"}
-                  </span>
-                </div>
-                <Link className="mod-tile-edit" href={`/moderator/${template.slug}`} aria-label={`Править «${template.title}»`}>
-                  <PencilIcon />
-                </Link>
-              </div>
-            </li>
-          );
-        })}
-      </ul>
+      <ModeratorBrowser items={items} />
     </div>
   );
 }

@@ -13,7 +13,8 @@ import {
   rollupGenerations,
   userStats,
 } from "../src/lib/catalog-edit.ts";
-import { getTemplate } from "../src/lib/templates.ts";
+import { filterModeratorLooks, sortModeratorLooks, type ModeratorLookItem } from "../src/lib/moderator-catalog.ts";
+import { getTemplate, templates } from "../src/lib/templates.ts";
 import { getTemplateArt } from "../src/lib/template-art.ts";
 
 const base = getTemplate("svet-u-okna");
@@ -95,4 +96,48 @@ test("id варианта фото — только 32 hex-символа", () =
   assert.equal(isCandidateId("0123456789abcdef0123456789abcdef"), true);
   assert.equal(isCandidateId("short"), false);
   assert.equal(isCandidateId("../images/templates/x.webp"), false);
+});
+
+test("в модераторе есть и фото, и фотосессии", () => {
+  assert.ok(templates.some((item) => item.kind === "photo"));
+  assert.ok(templates.some((item) => item.kind === "photoshoot"));
+  assert.equal(templates.length, templates.filter((item) => item.kind === "photo" || item.kind === "photoshoot").length);
+});
+
+test("фильтр и сортировка модератора отличают фотосессии и генерации", () => {
+  const rows: ModeratorLookItem[] = [
+    {
+      slug: "a",
+      title: "A",
+      kind: "photo",
+      audience: "self",
+      trend: false,
+      shotCount: 1,
+      catalogIndex: 0,
+      jobs: 1,
+      users: 1,
+      photos: 1,
+      addedAt: "2026-01-01T00:00:00.000Z",
+      changedAt: "2026-01-02T00:00:00.000Z",
+    },
+    {
+      slug: "b",
+      title: "B",
+      kind: "photoshoot",
+      audience: "self",
+      trend: true,
+      shotCount: 6,
+      catalogIndex: 1,
+      jobs: 5,
+      users: 3,
+      photos: 12,
+      addedAt: "2026-02-01T00:00:00.000Z",
+      changedAt: "2026-02-03T00:00:00.000Z",
+    },
+  ];
+  assert.equal(filterModeratorLooks(rows, { kind: "photoshoot" }).map((item) => item.slug).join(), "b");
+  assert.equal(sortModeratorLooks(rows, "jobs").map((item) => item.slug).join(), "b,a");
+  assert.equal(sortModeratorLooks(rows, "users").map((item) => item.slug).join(), "b,a");
+  assert.equal(sortModeratorLooks(rows, "added").map((item) => item.slug).join(), "b,a");
+  assert.equal(sortModeratorLooks(rows, "changed").map((item) => item.slug).join(), "b,a");
 });

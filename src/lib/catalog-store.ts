@@ -16,8 +16,11 @@ CREATE TABLE IF NOT EXISTS template_text (
   title text,
   summary text,
   shots jsonb NOT NULL DEFAULT '[]'::jsonb,
+  created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
+ALTER TABLE template_text ADD COLUMN IF NOT EXISTS created_at timestamptz;
+UPDATE template_text SET created_at = COALESCE(created_at, updated_at, now()) WHERE created_at IS NULL;
 CREATE TABLE IF NOT EXISTS template_image (
   path text PRIMARY KEY,
   prompt text,
@@ -85,8 +88,11 @@ export type ImageCandidate = ImageCandidateMeta & {
 
 export const MAX_IMAGE_CANDIDATES = 24;
 
+type TextTimes = { createdAt: string; updatedAt: string };
+
 type Memory = {
   texts: Map<string, TextOverride>;
+  textTimes: Map<string, TextTimes>;
   images: Map<string, ImageRecord>;
   candidates: Map<string, ImageCandidate>;
   events: GenerationRow[];
@@ -102,6 +108,7 @@ function memoryFile(): string {
 function emptyMemory(): Memory {
   return {
     texts: new Map(),
+    textTimes: new Map(),
     images: new Map(),
     candidates: new Map(),
     events: [],
@@ -115,6 +122,7 @@ function loadMemory(): Memory {
   try {
     const disk = JSON.parse(fs.readFileSync(memoryFile(), "utf8")) as {
       texts?: [string, TextOverride][];
+      textTimes?: [string, TextTimes][];
       images?: [string, { prompt: string | null; bytes: string | null; mime: string | null; updatedAt: string }][];
       candidates?: [string, { id: string; path: string; prompt: string; bytes: string; mime: string; createdAt: string }][];
       events?: GenerationRow[];
@@ -144,6 +152,7 @@ function loadMemory(): Memory {
     }
     return {
       texts: new Map(disk.texts ?? []),
+      textTimes: new Map(disk.textTimes ?? []),
       images,
       candidates,
       events: disk.events ?? [],
@@ -159,6 +168,7 @@ function loadMemory(): Memory {
 function storeMemory(state: Memory) {
   const payload = {
     texts: [...state.texts],
+    textTimes: [...state.textTimes],
     images: [...state.images].map(([key, image]) => [
       key,
       { prompt: image.prompt, bytes: image.bytes ? image.bytes.toString("base64") : null, mime: image.mime, updatedAt: image.updatedAt },
@@ -261,19 +271,81 @@ export async function readTextOverrides(): Promise<Map<string, TextOverride>> {
 export async function saveTemplateText(slug: string, edit: TextOverride): Promise<void> {
   if (useMemory()) {
     const state = loadMemory();
+    const now = new Date().toISOString();
+    const prev = state.textTimes.get(slug);
     state.texts.set(slug, edit);
+    state.textTimes.set(slug, { createdAt: prev?.createdAt ?? now, updatedAt: now });
     storeMemory(state);
     return;
   }
   await withPg((db) =>
     db.query(
-      `INSERT INTO template_text (slug, title, summary, shots, updated_at)
-       VALUES ($1, $2, $3, $4::jsonb, now())
+      `INSERT INTO template_text (slug, title, summary, shots, created_at, updated_at)
+       VALUES ($1, $2, $3, $4::jsonb, now(), now())
        ON CONFLICT (slug) DO UPDATE
        SET title = EXCLUDED.title, summary = EXCLUDED.summary, shots = EXCLUDED.shots, updated_at = now()`,
       [slug, edit.title, edit.summary, JSON.stringify(edit.shots)],
     ),
   );
+}
+
+export type LookActivity = {
+  addedAt: string | null;
+  changedAt: string | null;
+};
+
+/** Earliest/latest known edits for looks (text + live images). Untouched looks stay null. */
+export async function readLookActivity(pathsBySlug: Map<string, string[]>): Promise<Map<string, LookActivity>> {
+  const activity = new Map<string, LookActivity>();
+  for (const slug of pathsBySlug.keys()) activity.set(slug, { addedAt: null, changedAt: null });
+
+  const touch = (slug: string, at: string) => {
+    const current = activity.get(slug) ?? { addedAt: null, changedAt: null };
+    if (!current.addedAt || at < current.addedAt) current.addedAt = at;
+    if (!current.changedAt || at > current.changedAt) current.changedAt = at;
+    activity.set(slug, current);
+  };
+
+  const pathToSlug = new Map<string, string>();
+  for (const [slug, paths] of pathsBySlug) {
+    for (const imagePath of paths) pathToSlug.set(imagePath, slug);
+  }
+
+  if (useMemory()) {
+    const state = loadMemory();
+    for (const [slug, times] of state.textTimes) {
+      touch(slug, times.createdAt);
+      touch(slug, times.updatedAt);
+    }
+    for (const [imagePath, image] of state.images) {
+      const slug = pathToSlug.get(imagePath);
+      if (slug && image.updatedAt) touch(slug, image.updatedAt);
+    }
+    return activity;
+  }
+
+  if (!databaseUrl()) return activity;
+  try {
+    await withPg(async (db) => {
+      const texts = await db.query<{ slug: string; created_at: Date | null; updated_at: Date }>(
+        "SELECT slug, created_at, updated_at FROM template_text",
+      );
+      for (const row of texts.rows) {
+        if (row.created_at) touch(row.slug, new Date(row.created_at).toISOString());
+        touch(row.slug, new Date(row.updated_at).toISOString());
+      }
+      const images = await db.query<{ path: string; updated_at: Date }>(
+        "SELECT path, updated_at FROM template_image WHERE bytes IS NOT NULL",
+      );
+      for (const row of images.rows) {
+        const slug = pathToSlug.get(row.path);
+        if (slug) touch(slug, new Date(row.updated_at).toISOString());
+      }
+    });
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : "look activity");
+  }
+  return activity;
 }
 
 export async function readImageVersions(): Promise<Record<string, string>> {

@@ -1,0 +1,213 @@
+"use client";
+
+import Link from "next/link";
+import { useMemo, useState } from "react";
+
+import { ArtCanvas } from "@/components/template-artwork";
+import {
+  filterModeratorLooks,
+  sortModeratorLooks,
+  type ModeratorLookItem,
+  type ModeratorSort,
+} from "@/lib/moderator-catalog";
+import type { ArtPalette } from "@/lib/template-art";
+import { audienceLabel, genderLabel, kindLabel, type Audience, type TemplateKind } from "@/lib/templates";
+
+function PencilIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" aria-hidden="true">
+      <path d="M12 20h9" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+      <path
+        d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function formatWhen(value: string | null): string {
+  if (!value) return "—";
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return "—";
+  return date.toLocaleString("ru-RU", { day: "numeric", month: "short", year: "numeric" });
+}
+
+function LookMedia({
+  item,
+}: {
+  item: ModeratorLookItem & { main: ArtPalette; sideTop: ArtPalette; sideBottom: ArtPalette };
+}) {
+  if (item.kind === "photoshoot") {
+    return (
+      <div className="collage-frame mod-tile-collage">
+        <div className="collage-main">
+          <ArtCanvas palette={item.main} id={`mod-${item.slug}-m`} compact />
+        </div>
+        <div className="collage-side">
+          <div className="collage-thumb">
+            <ArtCanvas palette={item.sideTop} id={`mod-${item.slug}-t`} compact />
+          </div>
+          <div className="collage-thumb">
+            <ArtCanvas palette={item.sideBottom} id={`mod-${item.slug}-b`} compact />
+          </div>
+        </div>
+      </div>
+    );
+  }
+  return <ArtCanvas palette={item.main} id={`mod-${item.slug}`} compact />;
+}
+
+export type ModeratorBrowserItem = ModeratorLookItem & {
+  main: ArtPalette;
+  sideTop: ArtPalette;
+  sideBottom: ArtPalette;
+};
+
+export function ModeratorBrowser({ items }: { items: ModeratorBrowserItem[] }) {
+  const [kind, setKind] = useState<TemplateKind | "">("");
+  const [audience, setAudience] = useState<Audience | "">("");
+  const [gender, setGender] = useState<"male" | "female" | "">("");
+  const [trendOnly, setTrendOnly] = useState(false);
+  const [sort, setSort] = useState<ModeratorSort>("catalog");
+
+  const visible = useMemo(() => {
+    const filtered = filterModeratorLooks(items, {
+      kind: kind || undefined,
+      audience: audience || undefined,
+      gender: gender || undefined,
+      trend: trendOnly || undefined,
+    });
+    return sortModeratorLooks(filtered, sort) as ModeratorBrowserItem[];
+  }, [items, kind, audience, gender, trendOnly, sort]);
+
+  const photoCount = items.filter((item) => item.kind === "photo").length;
+  const shootCount = items.filter((item) => item.kind === "photoshoot").length;
+
+  return (
+    <div className="mod-browser">
+      <p className="mod-count">
+        Всего {items.length}: {photoCount} фото · {shootCount} фотосессий · на экране {visible.length}
+      </p>
+
+      <div className="catalog-filters mod-filters">
+        <div className="filter-group" role="group" aria-label="Формат">
+          {(
+            [
+              { id: "", label: "Все форматы" },
+              { id: "photo", label: "Одно фото" },
+              { id: "photoshoot", label: "Фотосессии" },
+            ] as const
+          ).map((item) => (
+            <button
+              key={item.label}
+              type="button"
+              className={`tab-pill${kind === item.id ? " is-active" : ""}`}
+              aria-pressed={kind === item.id}
+              onClick={() => setKind(item.id)}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="filter-group" role="group" aria-label="Сценарий">
+          <button
+            type="button"
+            className={`tab-pill${trendOnly ? " is-active" : ""}`}
+            aria-pressed={trendOnly}
+            onClick={() => setTrendOnly((value) => !value)}
+          >
+            Тренды
+          </button>
+          {(
+            [
+              { id: "", label: "Все сценарии" },
+              { id: "self", label: "Для себя" },
+              { id: "couple", label: "Парные" },
+              { id: "family", label: "Семейные" },
+            ] as const
+          ).map((item) => (
+            <button
+              key={item.label}
+              type="button"
+              className={`tab-pill${audience === item.id ? " is-active" : ""}`}
+              aria-pressed={audience === item.id}
+              onClick={() => setAudience(item.id)}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="filter-group" role="group" aria-label="Пол">
+          {(
+            [
+              { id: "", label: "Все" },
+              { id: "male", label: "Мужские" },
+              { id: "female", label: "Женские" },
+            ] as const
+          ).map((item) => (
+            <button
+              key={item.label}
+              type="button"
+              className={`tab-pill${gender === item.id ? " is-active" : ""}`}
+              aria-pressed={gender === item.id}
+              onClick={() => setGender(item.id)}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+
+        <label className="mod-sort">
+          <span>Сортировка</span>
+          <select className="field-input" value={sort} onChange={(event) => setSort(event.target.value as ModeratorSort)}>
+            <option value="catalog">По каталогу</option>
+            <option value="jobs">По генерациям</option>
+            <option value="users">По пользователям</option>
+            <option value="added">По дате добавления</option>
+            <option value="changed">По последнему изменению</option>
+          </select>
+        </label>
+      </div>
+
+      {visible.length === 0 ? <p className="mod-note">Нет образов по этому фильтру.</p> : null}
+
+      <ul className="mod-grid">
+        {visible.map((item) => {
+          const popularity = `${item.jobs} ген. · ${item.users} чел · ${item.photos} фото`;
+          const kindText = item.kind === "photoshoot" ? `${kindLabel.photoshoot} · ${item.shotCount} кадр.` : kindLabel.photo;
+          return (
+            <li key={item.slug} className="mod-tile">
+              <div className="mod-tile-media">
+                <LookMedia item={item} />
+                <span className={`mod-tile-badge${item.kind === "photoshoot" ? " is-shoot" : ""}`}>{kindText}</span>
+              </div>
+              <div className="mod-tile-foot">
+                <div className="mod-tile-copy">
+                  <h2>{item.title}</h2>
+                  <p title={popularity}>{popularity}</p>
+                  <p className="mod-tile-meta">
+                    {audienceLabel[item.audience]}
+                    {item.gender ? ` · ${genderLabel[item.gender]}` : ""}
+                    {" · "}
+                    <span className={item.trend ? "mod-tile-trend is-on" : "mod-tile-trend"}>{item.trend ? "Тренд" : "Не тренд"}</span>
+                  </p>
+                  <p className="mod-tile-dates" title={`Добавлен: ${formatWhen(item.addedAt)}; изменён: ${formatWhen(item.changedAt)}`}>
+                    доб. {formatWhen(item.addedAt)} · изм. {formatWhen(item.changedAt)}
+                  </p>
+                </div>
+                <Link className="mod-tile-edit" href={`/moderator/${item.slug}`} aria-label={`Править «${item.title}»`}>
+                  <PencilIcon />
+                </Link>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
