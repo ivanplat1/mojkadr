@@ -3522,6 +3522,62 @@ input {
   margin-top: 28px;
 }
 
+.mod-shoot-source,
+.mod-source {
+  display: grid;
+  gap: 10px;
+  margin: 16px 0;
+  padding: 14px;
+  border: 1px solid var(--merino-200);
+  border-radius: var(--radius-md);
+  background: var(--merino-100);
+}
+
+.mod-source-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.mod-source-pick {
+  position: relative;
+  display: inline-flex;
+  cursor: pointer;
+}
+
+.mod-source-pick input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.mod-source-preview {
+  margin: 0;
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+
+.mod-source-preview img {
+  width: 120px;
+  height: 160px;
+  object-fit: cover;
+  border-radius: 12px;
+  display: block;
+  box-shadow: var(--shadow-sm);
+}
+
+.mod-source-preview figcaption {
+  font-size: 0.78rem;
+  color: var(--muted);
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .mod-people {
   padding-left: 18px;
 }

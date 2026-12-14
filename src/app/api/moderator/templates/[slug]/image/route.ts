@@ -1,19 +1,48 @@
 import { NextResponse } from "next/server";
 
 import { cleanPrompt, isCandidateId, isTemplateImagePath, moderatorSameOrigin } from "@/lib/catalog-edit";
-import { generateTemplateCandidate, replaceWithCandidate } from "@/lib/catalog-generate";
+import { generateTemplateCandidate, replaceWithCandidate, type SourcePhoto } from "@/lib/catalog-generate";
 import { CatalogUnavailable, listImageCandidates, MAX_IMAGE_CANDIDATES, readImageCandidate } from "@/lib/catalog-store";
 import { FalRequestError } from "@/lib/fal";
+import { fileAllowed, MAX_FILE_BYTES, type IncomingFile } from "@/lib/input";
 import { moderatorSignedIn } from "@/lib/moderator-session";
+import { PayloadTooLargeError, readFormDataWithLimit } from "@/lib/security";
 import { templateImageSlots } from "@/lib/template-art";
 import { getTemplate } from "@/lib/templates";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 120;
 
 type Props = { params: Promise<{ slug: string }> };
 
+const MAX_REQUEST_BYTES = MAX_FILE_BYTES + 256 * 1024;
+
 function candidateSrc(slug: string, id: string, createdAt: string): string {
   return `/api/moderator/templates/${encodeURIComponent(slug)}/image?candidate=${encodeURIComponent(id)}&v=${encodeURIComponent(createdAt)}`;
+}
+
+function mimeOf(file: File): string {
+  if (file.type === "image/png" || file.type === "image/webp" || file.type === "image/jpeg") return file.type;
+  const name = file.name.toLowerCase();
+  if (name.endsWith(".png")) return "image/png";
+  if (name.endsWith(".webp")) return "image/webp";
+  return "image/jpeg";
+}
+
+async function readSourceFromForm(form: FormData): Promise<SourcePhoto | undefined | { error: string }> {
+  const raw = form.get("source");
+  if (!(raw instanceof File) || raw.size === 0) return undefined;
+  const incoming: IncomingFile = { name: raw.name, type: raw.type, size: raw.size };
+  if (!fileAllowed(incoming)) {
+    return { error: "Подойдут JPG, PNG или WEBP, каждое фото до 8 МБ." };
+  }
+  const name = raw.name.toLowerCase();
+  if (name.endsWith(".heic") || name.endsWith(".heif") || raw.type === "image/heic" || raw.type === "image/heif") {
+    return { error: "Для модератора пока подойдут JPG, PNG или WEBP." };
+  }
+  const bytes = Buffer.from(await raw.arrayBuffer());
+  if (!bytes.length) return { error: "Не получилось прочитать исходное фото." };
+  return { bytes, mime: mimeOf(raw) };
 }
 
 export async function GET(request: Request, { params }: Props) {
@@ -52,22 +81,30 @@ export async function POST(request: Request, { params }: Props) {
   const slug = (await params).slug;
   if (!getTemplate(slug)) return NextResponse.json({ message: "Такого образа нет." }, { status: 404 });
 
-  let body: unknown;
+  let form: FormData;
   try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ message: "Не получилось прочитать промпт." }, { status: 400 });
+    form = await readFormDataWithLimit(request, MAX_REQUEST_BYTES);
+  } catch (error) {
+    if (error instanceof PayloadTooLargeError) {
+      return NextResponse.json({ message: "Слишком большой запрос. Фото должно быть не больше 8 МБ." }, { status: 413 });
+    }
+    return NextResponse.json({ message: "Не получилось прочитать форму." }, { status: 400 });
   }
-  const record = body && typeof body === "object" ? (body as { path?: unknown; prompt?: unknown }) : {};
-  const imagePath = typeof record.path === "string" ? record.path : "";
+
+  const imagePath = String(form.get("path") ?? "");
   if (!isTemplateImagePath(imagePath) || !templateImageSlots(slug).some((slot) => slot.path === imagePath)) {
     return NextResponse.json({ message: "Это фото шаблона нельзя заменить." }, { status: 400 });
   }
-  const prompt = cleanPrompt(record.prompt);
+  const prompt = cleanPrompt(String(form.get("prompt") ?? ""));
   if (typeof prompt !== "string") return NextResponse.json({ message: prompt.error }, { status: 400 });
 
+  const source = await readSourceFromForm(form);
+  if (source && "error" in source) {
+    return NextResponse.json({ message: source.error }, { status: 400 });
+  }
+
   try {
-    const candidate = await generateTemplateCandidate(imagePath, prompt);
+    const candidate = await generateTemplateCandidate(imagePath, prompt, source);
     return NextResponse.json({
       ok: true,
       candidate: {

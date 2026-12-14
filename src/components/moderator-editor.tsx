@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { shotPrompt } from "@/lib/prompts";
 import type { Audience, Template, TemplateKind, TemplateShot } from "@/lib/templates";
@@ -21,6 +21,59 @@ type Slot = {
   src: string;
   candidates: Candidate[];
 };
+
+const SOURCE_ACCEPT = ".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp";
+
+function SourcePicker({
+  id,
+  label,
+  file,
+  preview,
+  disabled,
+  onPick,
+  onClear,
+}: {
+  id: string;
+  label: string;
+  file: File | null;
+  preview: string | null;
+  disabled: boolean;
+  onPick: (file: File | null) => void;
+  onClear: () => void;
+}) {
+  return (
+    <div className="mod-source">
+      <label className="mod-photo-label" htmlFor={id}>
+        {label}
+      </label>
+      <div className="mod-source-row">
+        <label className="mod-source-pick">
+          <input
+            id={id}
+            type="file"
+            accept={SOURCE_ACCEPT}
+            disabled={disabled}
+            onChange={(event) => onPick(event.target.files?.[0] ?? null)}
+          />
+          <span className="btn btn-outline">{file ? "Сменить исходное" : "Приложить исходное фото"}</span>
+        </label>
+        {file ? (
+          <button className="btn btn-ghost" type="button" disabled={disabled} onClick={onClear}>
+            Убрать
+          </button>
+        ) : null}
+      </div>
+      {preview ? (
+        <figure className="mod-source-preview">
+          <img src={preview} alt="Исходное фото" />
+          <figcaption>{file?.name}</figcaption>
+        </figure>
+      ) : (
+        <p className="mod-note">Без файла генерация идёт от текущего фото шаблона. JPG, PNG или WEBP до 8 МБ.</p>
+      )}
+    </div>
+  );
+}
 
 export function ModeratorEditor({
   slug,
@@ -51,6 +104,8 @@ export function ModeratorEditor({
   );
   const [selected, setSelected] = useState<Record<string, string>>({});
   const [confirmPath, setConfirmPath] = useState<string | null>(null);
+  const [slotSource, setSlotSource] = useState<Record<string, File | null>>({});
+  const [shootSource, setShootSource] = useState<File | null>(null);
   const [message, setMessage] = useState("");
   const [pending, setPending] = useState("");
 
@@ -64,8 +119,47 @@ export function ModeratorEditor({
     shots,
   } as Template;
 
+  const uniqueSlots = useMemo(() => {
+    const seen = new Set<string>();
+    return slots.filter((slot) => {
+      if (seen.has(slot.path)) return false;
+      seen.add(slot.path);
+      return true;
+    });
+  }, [slots]);
+
+  const isSingle = kind === "photo";
+  const isShoot = kind === "photoshoot";
+  const singleSlot = slots[0];
+
+  const shootPreview = useMemo(() => (shootSource ? URL.createObjectURL(shootSource) : null), [shootSource]);
+  const slotPreviews = useMemo(() => {
+    const map: Record<string, string> = {};
+    for (const [path, file] of Object.entries(slotSource)) {
+      if (file) map[path] = URL.createObjectURL(file);
+    }
+    return map;
+  }, [slotSource]);
+
+  useEffect(() => {
+    return () => {
+      if (shootPreview) URL.revokeObjectURL(shootPreview);
+      for (const url of Object.values(slotPreviews)) URL.revokeObjectURL(url);
+    };
+  }, [shootPreview, slotPreviews]);
+
   function updateShot(id: string, field: "title" | "note", value: string) {
     setShots((current) => current.map((shot) => (shot.id === id ? { ...shot, [field]: value } : shot)));
+  }
+
+  function slotForShot(index: number): Slot | undefined {
+    if (slots.length === 0) return undefined;
+    return slots[index] ?? slots[index % slots.length];
+  }
+
+  function sourceForPath(path: string): File | null {
+    if (isShoot) return shootSource;
+    return slotSource[path] ?? null;
   }
 
   async function save(event: React.FormEvent) {
@@ -87,31 +181,73 @@ export function ModeratorEditor({
     }
   }
 
+  async function generateOne(path: string, source: File | null): Promise<Candidate | { error: string }> {
+    const data = new FormData();
+    data.set("path", path);
+    data.set("prompt", prompts[path] ?? "");
+    if (source) data.set("source", source, source.name);
+    const response = await fetch(`/api/moderator/templates/${slug}/image`, {
+      method: "POST",
+      body: data,
+    });
+    const payload = (await response.json().catch(() => null)) as { message?: string; candidate?: Candidate } | null;
+    if (!response.ok || !payload?.candidate) {
+      return { error: payload?.message || "Не получилось собрать вариант." };
+    }
+    return payload.candidate;
+  }
+
   async function generate(path: string) {
     setPending(`gen:${path}`);
     setMessage("");
     setConfirmPath(null);
     try {
-      const response = await fetch(`/api/moderator/templates/${slug}/image`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ path, prompt: prompts[path] ?? "" }),
-      });
-      const payload = (await response.json().catch(() => null)) as
-        | { message?: string; candidate?: Candidate }
-        | null;
-      if (!response.ok || !payload?.candidate) {
-        setMessage(payload?.message || "Не получилось собрать вариант.");
+      const result = await generateOne(path, sourceForPath(path));
+      if ("error" in result) {
+        setMessage(result.error);
         return;
       }
       setCandidatesByPath((current) => ({
         ...current,
-        [path]: [payload.candidate!, ...(current[path] ?? [])],
+        [path]: [result, ...(current[path] ?? [])],
       }));
-      setSelected((current) => ({ ...current, [path]: payload.candidate!.id }));
-      setMessage("Новый вариант готов. Можно собрать ещё или заменить текущее фото.");
+      setSelected((current) => ({ ...current, [path]: result.id }));
+      setMessage(sourceForPath(path) ? "Новый вариант по исходному фото готов." : "Новый вариант готов. Можно собрать ещё или заменить текущее фото.");
     } catch {
       setMessage("Не получилось собрать вариант.");
+    } finally {
+      setPending("");
+    }
+  }
+
+  async function generateAllShoot() {
+    if (!isShoot || uniqueSlots.length === 0) return;
+    setPending("gen:all");
+    setMessage("");
+    setConfirmPath(null);
+    let done = 0;
+    try {
+      for (const slot of uniqueSlots) {
+        setMessage(`Собираем кадры… ${done + 1} из ${uniqueSlots.length}`);
+        const result = await generateOne(slot.path, shootSource);
+        if ("error" in result) {
+          setMessage(result.error);
+          return;
+        }
+        setCandidatesByPath((current) => ({
+          ...current,
+          [slot.path]: [result, ...(current[slot.path] ?? [])],
+        }));
+        setSelected((current) => ({ ...current, [slot.path]: result.id }));
+        done += 1;
+      }
+      setMessage(
+        shootSource
+          ? `Готово: ${done} вариантов по одному исходному фото. Замените кадры по одному с подтверждением.`
+          : `Готово: ${done} вариантов. Замените кадры по одному с подтверждением.`,
+      );
+    } catch {
+      setMessage("Не получилось собрать варианты фотосессии.");
     } finally {
       setPending("");
     }
@@ -149,14 +285,6 @@ export function ModeratorEditor({
     } finally {
       setPending("");
     }
-  }
-
-  const isSingle = kind === "photo";
-  const singleSlot = slots[0];
-
-  function slotForShot(index: number): Slot | undefined {
-    if (slots.length === 0) return undefined;
-    return slots[index] ?? slots[index % slots.length];
   }
 
   return (
@@ -221,8 +349,29 @@ export function ModeratorEditor({
         <h2>Фото шаблона</h2>
         <p className="mod-note">
           «Сгенерировать» только добавляет вариант. Текущее фото в каталоге меняется после подтверждения «Заменить».
+          Можно приложить своё исходное фото лица или сцены.
         </p>
-        {slots.map((slot) => {
+
+        {isShoot ? (
+          <div className="mod-shoot-source">
+            <SourcePicker
+              id="mod-shoot-source"
+              label="Одно исходное фото для всей фотосессии"
+              file={shootSource}
+              preview={shootPreview}
+              disabled={pending !== ""}
+              onPick={setShootSource}
+              onClear={() => setShootSource(null)}
+            />
+            <div className="mod-photo-actions">
+              <button className="btn btn-outline" type="button" disabled={pending !== ""} onClick={generateAllShoot}>
+                {pending === "gen:all" ? "Собираем все кадры…" : `Сгенерировать все кадры (${uniqueSlots.length})`}
+              </button>
+            </div>
+          </div>
+        ) : null}
+
+        {uniqueSlots.map((slot) => {
           const candidates = candidatesByPath[slot.path] ?? [];
           const selectedId = selected[slot.path] ?? candidates[0]?.id ?? "";
           const selectedCandidate = candidates.find((item) => item.id === selectedId) ?? null;
@@ -244,6 +393,25 @@ export function ModeratorEditor({
                   maxLength={800}
                   onChange={(event) => setPrompts((current) => ({ ...current, [slot.path]: event.target.value }))}
                 />
+
+                {isSingle ? (
+                  <SourcePicker
+                    id={`source-${slot.path}`}
+                    label="Исходное фото для генерации"
+                    file={slotSource[slot.path] ?? null}
+                    preview={slotPreviews[slot.path] ?? null}
+                    disabled={pending !== ""}
+                    onPick={(file) => setSlotSource((current) => ({ ...current, [slot.path]: file }))}
+                    onClear={() => setSlotSource((current) => ({ ...current, [slot.path]: null }))}
+                  />
+                ) : (
+                  <p className="mod-note">
+                    {shootSource
+                      ? `Для генерации этого кадра будет использовано общее исходное фото «${shootSource.name}».`
+                      : "Общее исходное фото задаётся выше — одно на всю фотосессию."}
+                  </p>
+                )}
+
                 <div className="mod-photo-actions">
                   <button
                     className="btn btn-outline"
@@ -305,12 +473,7 @@ export function ModeratorEditor({
                       <button className="btn btn-outline" type="button" disabled={pending !== ""} onClick={() => setConfirmPath(null)}>
                         Отмена
                       </button>
-                      <button
-                        className="btn btn-rose"
-                        type="button"
-                        disabled={pending !== ""}
-                        onClick={() => replace(slot.path)}
-                      >
+                      <button className="btn btn-rose" type="button" disabled={pending !== ""} onClick={() => replace(slot.path)}>
                         {pending === `put:${slot.path}` ? "Меняем…" : "Да, заменить"}
                       </button>
                     </div>

@@ -15,9 +15,16 @@ import {
   type ImageCandidateMeta,
 } from "./catalog-store";
 import { FalRequestError, checkFalShot, submitFalShot, uploadFalSource } from "./fal";
+import { MAX_FILE_BYTES } from "./input";
 import { readProviderConfig } from "./provider-config";
 
 const MAX_BYTES = 1_500_000;
+const MAX_SOURCE_EDGE = 1600;
+
+export type SourcePhoto = {
+  bytes: Buffer;
+  mime: string;
+};
 
 function publicFile(imagePath: string): Buffer {
   if (!isTemplateImagePath(imagePath)) throw new FalRequestError("Это фото шаблона нельзя заменить.");
@@ -27,12 +34,29 @@ function publicFile(imagePath: string): Buffer {
   return fs.readFileSync(full);
 }
 
-async function sourceForPath(imagePath: string): Promise<{ bytes: Buffer; mime: string }> {
+async function sourceForPath(imagePath: string): Promise<SourcePhoto> {
   const current = await readImage(imagePath);
   if (current?.bytes && current.bytes.length > 0) {
     return { bytes: current.bytes, mime: current.mime && current.bytes ? current.mime : "image/webp" };
   }
   return { bytes: publicFile(imagePath), mime: "image/webp" };
+}
+
+export async function normalizeSourcePhoto(source: SourcePhoto): Promise<SourcePhoto> {
+  if (!source.bytes.length || source.bytes.length > MAX_FILE_BYTES) {
+    throw new FalRequestError("Подойдёт JPG, PNG или WEBP до 8 МБ.");
+  }
+  try {
+    const jpeg = await sharp(source.bytes)
+      .rotate()
+      .resize({ width: MAX_SOURCE_EDGE, height: MAX_SOURCE_EDGE, fit: "inside", withoutEnlargement: true })
+      .jpeg({ quality: 88 })
+      .toBuffer();
+    if (!jpeg.length) throw new Error("empty");
+    return { bytes: jpeg, mime: "image/jpeg" };
+  } catch {
+    throw new FalRequestError("Не получилось прочитать исходное фото.");
+  }
 }
 
 async function toCatalogWebp(bytes: Buffer): Promise<Buffer> {
@@ -45,12 +69,11 @@ async function toCatalogWebp(bytes: Buffer): Promise<Buffer> {
   return webp;
 }
 
-async function renderCandidateBytes(imagePath: string, prompt: string): Promise<Buffer> {
+async function renderCandidateBytes(imagePath: string, prompt: string, sourceOverride?: SourcePhoto): Promise<Buffer> {
   const provider = readProviderConfig();
-  const source = await sourceForPath(imagePath);
+  const source = sourceOverride ? await normalizeSourcePhoto(sourceOverride) : await sourceForPath(imagePath);
 
   if (provider.provider === "mock") {
-    // Local preview without FAL: slight re-encode so each generate yields a new file.
     return toCatalogWebp(
       await sharp(source.bytes)
         .modulate({ brightness: 1 + (randomInt(0, 8) - 4) / 100, saturation: 1 + (randomInt(0, 6) - 3) / 100 })
@@ -88,9 +111,13 @@ async function renderCandidateBytes(imagePath: string, prompt: string): Promise<
 }
 
 /** Generate a new candidate without touching the live catalog photo. */
-export async function generateTemplateCandidate(imagePath: string, prompt: string): Promise<ImageCandidateMeta> {
+export async function generateTemplateCandidate(
+  imagePath: string,
+  prompt: string,
+  sourceOverride?: SourcePhoto,
+): Promise<ImageCandidateMeta> {
   await saveImagePrompt(imagePath, prompt);
-  const webp = await renderCandidateBytes(imagePath, prompt);
+  const webp = await renderCandidateBytes(imagePath, prompt, sourceOverride);
   return saveImageCandidate(imagePath, prompt, webp, "image/webp");
 }
 
