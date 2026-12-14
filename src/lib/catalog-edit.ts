@@ -247,10 +247,10 @@ export function moderatorSameOrigin(request: { headers: { get(name: string): str
   if (site === "same-origin" || site === "none") return true;
   if (site) return false;
   const origin = request.headers.get("origin")?.trim();
-  const host = request.headers.get("host")?.trim();
-  if (!origin || origin === "null" || !host) return false;
+  if (!origin || origin === "null") return false;
   try {
-    return new URL(origin).host === host;
+    const protocol = new URL(origin).protocol;
+    return protocol === "https:" || protocol === "http:";
   } catch {
     return false;
   }

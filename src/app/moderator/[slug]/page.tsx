@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import fs from "node:fs";
+import path from "node:path";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
@@ -21,6 +23,14 @@ export const dynamic = "force-dynamic";
 
 type Props = { params: Promise<{ slug: string }> };
 
+function publicExampleSrc(imagePath: string): string {
+  if (!imagePath.startsWith("/images/templates/") || imagePath.includes("..")) return "";
+  const full = path.join(process.cwd(), "public", imagePath.slice(1));
+  const root = path.join(process.cwd(), "public", "images", "templates");
+  if (!full.startsWith(root)) return "";
+  return fs.existsSync(full) ? imagePath : "";
+}
+
 export default async function ModeratorTemplatePage({ params }: Props) {
   if (!(await moderatorSignedIn())) redirect("/moderator");
   const slug = (await params).slug;
@@ -39,7 +49,7 @@ export default async function ModeratorTemplatePage({ params }: Props) {
         prompt: image?.prompt || defaultExamplePrompt(template, shot),
         src: image?.bytes
           ? `/api/catalog-image?path=${encodeURIComponent(slot.path)}&v=${encodeURIComponent(image.updatedAt)}`
-          : "",
+          : publicExampleSrc(slot.path),
         candidates: candidates.map((item) => ({
           ...item,
           src: `/api/moderator/templates/${encodeURIComponent(slug)}/image?candidate=${encodeURIComponent(item.id)}&v=${encodeURIComponent(item.createdAt)}`,

@@ -47,10 +47,12 @@ export function filterModeratorLooks(
   });
 }
 
-function timeValue(value: string | null, fallback: number): number {
-  if (!value) return fallback;
+const CATALOG_STAMP_MS = Date.parse("2026-12-14T12:00:00.000+05:00");
+
+function timeValue(value: string | null): number {
+  if (!value) return CATALOG_STAMP_MS;
   const parsed = Date.parse(value);
-  return Number.isFinite(parsed) ? parsed : fallback;
+  return Number.isFinite(parsed) ? parsed : CATALOG_STAMP_MS;
 }
 
 export function sortModeratorLooks(
@@ -70,12 +72,10 @@ export function sortModeratorLooks(
         primary = a.users - b.users;
         break;
       case "added":
-        // Looks without a DB timestamp fall back to catalog order (later in file = newer).
-        primary =
-          timeValue(a.addedAt, 1_000_000 + a.catalogIndex) - timeValue(b.addedAt, 1_000_000 + b.catalogIndex);
+        primary = timeValue(a.addedAt) - timeValue(b.addedAt);
         break;
       case "changed":
-        primary = timeValue(a.changedAt, a.catalogIndex) - timeValue(b.changedAt, b.catalogIndex);
+        primary = timeValue(a.changedAt) - timeValue(b.changedAt);
         break;
       case "catalog":
       default:

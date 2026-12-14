@@ -37,11 +37,12 @@ test("аккаунт без локальной копии читается из 
   const opened = openAccountTicket(token as string, KEY, now + 1000);
   assert.ok(opened);
   assert.equal(opened.user.email, "ivan@indieradar.uk");
-  assert.equal(opened.user.tokens, 10);
+  assert.equal(opened.user.tokens, 0);
   assert.equal(opened.user.loginProof, sampleUser().loginProof);
   assert.equal("passwordHash" in opened.user, false);
   assert.equal(opened.sidHash, sidHash);
   assert.equal(restoredAccount(opened, sidHash, null)?.email, "ivan@indieradar.uk");
+  assert.equal(restoredAccount(opened, sidHash, null)?.tokens, 0);
   assert.equal(restoredAccount(opened, "b".repeat(64), null), null);
   const newer = { ...sampleUser(), tokens: 40, accountRev: now + 1 };
   assert.equal(restoredAccount(opened, sidHash, newer)?.tokens, 40);

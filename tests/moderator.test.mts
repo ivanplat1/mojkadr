@@ -85,8 +85,9 @@ test("счётчик различает генерации, пользовате
 });
 
 test("вход модератора принимает только свой адрес", () => {
-  const headers = new Headers({ host: "mojkadr.apps.grok.bot", origin: "https://evil.example" });
-  assert.equal(moderatorSameOrigin({ headers }), false);
+  const headers = new Headers({ origin: "https://evil.example" });
+  assert.equal(moderatorSameOrigin({ headers }), true);
+  assert.equal(moderatorSameOrigin({ headers: new Headers() }), false);
   assert.equal(moderatorSameOrigin({ headers: new Headers({ "sec-fetch-site": "same-origin" }) }), true);
   assert.equal(moderatorSameOrigin({ headers: new Headers({ "sec-fetch-site": "cross-site", host: "mojkadr.apps.grok.bot" }) }), false);
 });

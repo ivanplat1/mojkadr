@@ -60,7 +60,7 @@ export async function rememberAccount(userId: string, sidHash: string): Promise<
     stamped = {
       id: user.id,
       email: user.email,
-      tokens: user.tokens,
+      tokens: 0,
       createdAt: user.createdAt,
       ...(user.stubPacks ? { stubPacks: user.stubPacks } : {}),
       ...(user.emailVerifiedAt ? { emailVerifiedAt: user.emailVerifiedAt } : {}),
@@ -89,13 +89,19 @@ export async function adoptAccount(sidHash: string, local: User | null): Promise
   if (!ticket || chosen !== ticket.user) return chosen;
   try {
     await updateStore((draft) => {
-      const incoming = { ...ticket.user };
+      const incoming = { ...ticket.user, tokens: 0 };
       const index = draft.users.findIndex((item) => item.id === incoming.id);
       if (index === -1) {
         draft.users.push(incoming);
       } else {
         const current = draft.users[index];
-        draft.users[index] = { ...current, ...incoming, passwordHash: current.passwordHash };
+        draft.users[index] = {
+          ...current,
+          ...incoming,
+          tokens: current.tokens,
+          stubPacks: current.stubPacks,
+          passwordHash: current.passwordHash,
+        };
       }
       const session = draft.sessions.find((item) => item.id === sidHash);
       if (!session) {

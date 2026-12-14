@@ -364,7 +364,22 @@ export type LookActivity = {
   changedAt: string | null;
 };
 
-/** Earliest/latest known edits for looks (text + live images). Untouched looks stay null. */
+/** Noon in Asia/Almaty on 14 Dec 2026, so the calendar day stays the 14th. */
+const CATALOG_STAMP = "2026-12-14T12:00:00.000+05:00";
+
+function withCatalogStamp(activity: Map<string, LookActivity>): Map<string, LookActivity> {
+  const stampMs = Date.parse(CATALOG_STAMP);
+  for (const [slug, current] of activity) {
+    const changedMs = current.changedAt ? Date.parse(current.changedAt) : Number.NaN;
+    activity.set(slug, {
+      addedAt: CATALOG_STAMP,
+      changedAt: Number.isFinite(changedMs) && changedMs > stampMs ? current.changedAt : CATALOG_STAMP,
+    });
+  }
+  return activity;
+}
+
+/** Earliest/latest known edits for looks (text + live images). Untouched looks use the catalog stamp. */
 export async function readLookActivity(pathsBySlug: Map<string, string[]>): Promise<Map<string, LookActivity>> {
   const activity = new Map<string, LookActivity>();
   for (const slug of pathsBySlug.keys()) activity.set(slug, { addedAt: null, changedAt: null });
@@ -395,10 +410,10 @@ export async function readLookActivity(pathsBySlug: Map<string, string[]>): Prom
       const slug = pathToSlug.get(imagePath);
       if (slug && image.updatedAt) touch(slug, image.updatedAt);
     }
-    return activity;
+    return withCatalogStamp(activity);
   }
 
-  if (!databaseUrl()) return activity;
+  if (!databaseUrl()) return withCatalogStamp(activity);
   try {
     await withPg(async (db) => {
       const texts = await db.query<{ slug: string; created_at: Date | null; updated_at: Date }>(
@@ -430,7 +445,7 @@ export async function readLookActivity(pathsBySlug: Map<string, string[]>): Prom
   } catch (error) {
     console.error(error instanceof Error ? error.message : "look activity");
   }
-  return activity;
+  return withCatalogStamp(activity);
 }
 
 export async function readImageVersions(): Promise<Record<string, string>> {

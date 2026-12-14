@@ -101,22 +101,7 @@ export function assertSameOrigin(request: Request): boolean {
   }
 }
 
-export function clientKey(request: Request, fallbackSidHash: string | null): string {
-  const cfIp = request.headers.get("cf-connecting-ip")?.trim();
-  const flyIp = request.headers.get("fly-client-ip")?.trim();
-  const vercelIp = request.headers.get("x-vercel-forwarded-for")?.split(",").at(-1)?.trim();
-  const xffParts = request.headers
-    .get("x-forwarded-for")
-    ?.split(",")
-    .map((part) => part.trim())
-    .filter(Boolean);
-  // Use the rightmost X-Forwarded-For entry appended by the hosting edge proxy,
-  // never the client-controlled leftmost entry.
-  const proxyAppendedIp = xffParts && xffParts.length > 0 ? xffParts[xffParts.length - 1] : undefined;
-  const realIp = request.headers.get("x-real-ip")?.trim();
-
-  const ip = cfIp || flyIp || vercelIp || proxyAppendedIp || realIp;
-  if (ip) return `ip:${ip.slice(0, 64)}`;
+export function clientKey(_request: Request, fallbackSidHash: string | null): string {
   if (fallbackSidHash) return `sid:${fallbackSidHash.slice(0, 64)}`;
   return "anon";
 }

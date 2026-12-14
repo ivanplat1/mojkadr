@@ -133,6 +133,7 @@ export function sealAccountTicket(ticket: AccountTicket, secret: string, now = D
   if (typeof ticket.rev !== "number" || !Number.isInteger(ticket.rev) || ticket.rev < 0) return null;
   const user = userOf(ticket.user);
   if (!user) return null;
+  user.tokens = 0;
   user.accountRev = ticket.rev;
   const payload = Buffer.from(
     JSON.stringify({
@@ -153,14 +154,18 @@ export function sealAccountTicket(ticket: AccountTicket, secret: string, now = D
  * The signed account wins only when it belongs to this session and is newer than the local row.
  * A different session, or a newer local copy, leaves the local user in place.
  */
-export function restoredAccount<T extends { accountRev?: number }>(
+export function restoredAccount<T extends { accountRev?: number; tokens?: number }>(
   ticket: AccountTicket | null,
   sidHash: string,
   local: T | null,
 ): T | AccountUser | null {
   if (!ticket || ticket.sidHash !== sidHash) return local;
   if (local && (local.accountRev ?? 0) >= ticket.rev) return local;
-  return ticket.user;
+  if (local) {
+    const tokens = typeof local.tokens === "number" ? local.tokens : 0;
+    return { ...ticket.user, ...local, tokens, accountRev: Math.max(local.accountRev ?? 0, ticket.rev) };
+  }
+  return { ...ticket.user, tokens: 0 };
 }
 
 export function openAccountTicket(token: string, secret: string, now = Date.now()): AccountTicket | null {
