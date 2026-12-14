@@ -3139,6 +3139,7 @@ input {
   top: 24px;
 }
 
+.mod-text-preview .photo-open,
 .mod-text-preview img {
   width: 100%;
   aspect-ratio: 3 / 4;
@@ -3146,6 +3147,16 @@ input {
   border-radius: 16px;
   display: block;
   box-shadow: var(--shadow-sm);
+}
+
+.mod-text-preview .photo-open {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.mod-text-preview .photo-open img {
+  box-shadow: none;
 }
 
 .mod-grid {
@@ -3406,6 +3417,7 @@ input {
   gap: 6px;
 }
 
+.mod-shot-preview .photo-open,
 .mod-shot-preview img {
   width: 100%;
   aspect-ratio: 3 / 4;
@@ -3415,13 +3427,25 @@ input {
   box-shadow: var(--shadow-sm);
 }
 
+.mod-shot-preview .photo-open {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.mod-shot-preview .photo-open img {
+  box-shadow: none;
+}
+
 .mod-shot-preview figcaption {
   font-size: 0.78rem;
   color: var(--muted);
   text-align: center;
 }
 
+.mod-photo-current .photo-open,
 .mod-photo-current img,
+.mod-compare .photo-open,
 .mod-compare img {
   width: 180px;
   height: 240px;
@@ -3429,6 +3453,19 @@ input {
   border-radius: 12px;
   flex: none;
   display: block;
+}
+
+.mod-photo-current .photo-open,
+.mod-compare .photo-open {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.mod-photo-current .photo-open img,
+.mod-compare .photo-open img {
+  width: 100%;
+  height: 100%;
 }
 
 .mod-photo-controls {
@@ -3470,13 +3507,19 @@ input {
   display: grid;
   gap: 4px;
   justify-items: center;
-  padding: 0;
+  padding: 2px;
   border: 2px solid transparent;
   border-radius: 12px;
   background: transparent;
   color: var(--muted);
   font-size: 0.75rem;
-  cursor: pointer;
+}
+
+.mod-candidate .photo-open {
+  width: 72px;
+  height: 96px;
+  border-radius: 10px;
+  overflow: hidden;
 }
 
 .mod-candidate img {
@@ -3485,6 +3528,19 @@ input {
   object-fit: cover;
   border-radius: 10px;
   display: block;
+}
+
+.mod-candidate-pick {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.mod-candidate-pick:hover {
+  color: var(--ink);
 }
 
 .mod-candidate.is-selected {
@@ -3560,6 +3616,7 @@ input {
   justify-items: start;
 }
 
+.mod-source-preview .photo-open,
 .mod-source-preview img {
   width: 120px;
   height: 160px;
@@ -3567,6 +3624,18 @@ input {
   border-radius: 12px;
   display: block;
   box-shadow: var(--shadow-sm);
+}
+
+.mod-source-preview .photo-open {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.mod-source-preview .photo-open img {
+  box-shadow: none;
+  width: 100%;
+  height: 100%;
 }
 
 .mod-source-preview figcaption {

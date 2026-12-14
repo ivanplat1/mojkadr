@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 
+import { PhotoViewer, type ViewerPhoto } from "@/components/photo-viewer";
 import { shotPrompt } from "@/lib/prompts";
 import type { Audience, Template, TemplateKind, TemplateShot } from "@/lib/templates";
 import type { UserStat } from "@/lib/catalog-edit";
@@ -32,6 +33,7 @@ function SourcePicker({
   disabled,
   onPick,
   onClear,
+  onOpenPreview,
 }: {
   id: string;
   label: string;
@@ -40,6 +42,7 @@ function SourcePicker({
   disabled: boolean;
   onPick: (file: File | null) => void;
   onClear: () => void;
+  onOpenPreview?: () => void;
 }) {
   return (
     <div className="mod-source">
@@ -65,7 +68,14 @@ function SourcePicker({
       </div>
       {preview ? (
         <figure className="mod-source-preview">
-          <img src={preview} alt="Исходное фото" />
+          <button
+            type="button"
+            className="photo-open"
+            onClick={onOpenPreview}
+            aria-label="Открыть исходное фото"
+          >
+            <img src={preview} alt="Исходное фото" />
+          </button>
           <figcaption>{file?.name}</figcaption>
         </figure>
       ) : (
@@ -108,6 +118,7 @@ export function ModeratorEditor({
   const [shootSource, setShootSource] = useState<File | null>(null);
   const [message, setMessage] = useState("");
   const [pending, setPending] = useState("");
+  const [viewer, setViewer] = useState<{ photos: ViewerPhoto[]; index: number } | null>(null);
 
   const draft = {
     slug,
@@ -160,6 +171,30 @@ export function ModeratorEditor({
   function sourceForPath(path: string): File | null {
     if (isShoot) return shootSource;
     return slotSource[path] ?? null;
+  }
+
+  function openViewer(photos: ViewerPhoto[], index: number) {
+    if (photos.length === 0) return;
+    setViewer({ photos, index: Math.max(0, Math.min(index, photos.length - 1)) });
+  }
+
+  function catalogPhotos(): ViewerPhoto[] {
+    return uniqueSlots.map((slot) => ({
+      src: sources[slot.path] || slot.src,
+      alt: slot.label,
+    }));
+  }
+
+  function slotPhotos(slot: Slot): ViewerPhoto[] {
+    const current: ViewerPhoto = {
+      src: sources[slot.path] || slot.src,
+      alt: `${slot.label} · сейчас`,
+    };
+    const variants = (candidatesByPath[slot.path] ?? []).map((item, index, list) => ({
+      src: item.src,
+      alt: `${slot.label} · вариант ${list.length - index}`,
+    }));
+    return [current, ...variants];
   }
 
   async function save(event: React.FormEvent) {
@@ -322,7 +357,18 @@ export function ModeratorEditor({
                   </div>
                   {shotSlot ? (
                     <figure className="mod-shot-preview">
-                      <img src={sources[shotSlot.path] || shotSlot.src} alt={shot.title || shotSlot.label} />
+                      <button
+                        type="button"
+                        className="photo-open"
+                        onClick={() => {
+                          const photos = catalogPhotos();
+                          const index = uniqueSlots.findIndex((slot) => slot.path === shotSlot.path);
+                          openViewer(photos, index >= 0 ? index : 0);
+                        }}
+                        aria-label={`Открыть фото «${shot.title || shotSlot.label}»`}
+                      >
+                        <img src={sources[shotSlot.path] || shotSlot.src} alt={shot.title || shotSlot.label} />
+                      </button>
                       <figcaption>{shotSlot.label}</figcaption>
                     </figure>
                   ) : null}
@@ -340,7 +386,14 @@ export function ModeratorEditor({
         {isSingle && singleSlot ? (
           <figure className="mod-text-preview">
             <figcaption className="mod-photo-label">Текущее фото</figcaption>
-            <img src={sources[singleSlot.path] || singleSlot.src} alt={title || singleSlot.label} />
+            <button
+              type="button"
+              className="photo-open"
+              onClick={() => openViewer(catalogPhotos(), 0)}
+              aria-label={`Открыть фото «${title || singleSlot.label}»`}
+            >
+              <img src={sources[singleSlot.path] || singleSlot.src} alt={title || singleSlot.label} />
+            </button>
           </figure>
         ) : null}
       </form>
@@ -362,6 +415,10 @@ export function ModeratorEditor({
               disabled={pending !== ""}
               onPick={setShootSource}
               onClear={() => setShootSource(null)}
+              onOpenPreview={() => {
+                if (!shootPreview) return;
+                openViewer([{ src: shootPreview, alt: shootSource?.name || "Исходное фото" }], 0);
+              }}
             />
             <div className="mod-photo-actions">
               <button className="btn btn-outline" type="button" disabled={pending !== ""} onClick={generateAllShoot}>
@@ -381,7 +438,14 @@ export function ModeratorEditor({
             <article key={slot.path} className="mod-photo">
               <div className="mod-photo-current">
                 <p className="mod-photo-label">Сейчас в каталоге</p>
-                <img src={sources[slot.path] || slot.src} alt={slot.label} />
+                <button
+                  type="button"
+                  className="photo-open"
+                  onClick={() => openViewer(slotPhotos(slot), 0)}
+                  aria-label={`Открыть фото «${slot.label}»`}
+                >
+                  <img src={sources[slot.path] || slot.src} alt={slot.label} />
+                </button>
               </div>
               <div className="mod-photo-controls">
                 <h3>{slot.label}</h3>
@@ -403,6 +467,14 @@ export function ModeratorEditor({
                     disabled={pending !== ""}
                     onPick={(file) => setSlotSource((current) => ({ ...current, [slot.path]: file }))}
                     onClear={() => setSlotSource((current) => ({ ...current, [slot.path]: null }))}
+                    onOpenPreview={() => {
+                      const preview = slotPreviews[slot.path];
+                      if (!preview) return;
+                      openViewer(
+                        [{ src: preview, alt: slotSource[slot.path]?.name || "Исходное фото" }],
+                        0,
+                      );
+                    }}
                   />
                 ) : (
                   <p className="mod-note">
@@ -437,17 +509,26 @@ export function ModeratorEditor({
                     <ul className="mod-candidate-list">
                       {candidates.map((item, index) => (
                         <li key={item.id}>
-                          <button
-                            type="button"
-                            className={`mod-candidate${selectedId === item.id ? " is-selected" : ""}`}
-                            onClick={() => {
-                              setSelected((current) => ({ ...current, [slot.path]: item.id }));
-                              setConfirmPath(null);
-                            }}
-                          >
-                            <img src={item.src} alt={`Вариант ${index + 1}`} />
-                            <span>№{candidates.length - index}</span>
-                          </button>
+                          <div className={`mod-candidate${selectedId === item.id ? " is-selected" : ""}`}>
+                            <button
+                              type="button"
+                              className="photo-open"
+                              onClick={() => openViewer(slotPhotos(slot), index + 1)}
+                              aria-label={`Открыть вариант ${candidates.length - index}`}
+                            >
+                              <img src={item.src} alt={`Вариант ${candidates.length - index}`} />
+                            </button>
+                            <button
+                              type="button"
+                              className="mod-candidate-pick"
+                              onClick={() => {
+                                setSelected((current) => ({ ...current, [slot.path]: item.id }));
+                                setConfirmPath(null);
+                              }}
+                            >
+                              №{candidates.length - index}
+                            </button>
+                          </div>
                         </li>
                       ))}
                     </ul>
@@ -461,11 +542,41 @@ export function ModeratorEditor({
                     <p className="mod-photo-label">Подтвердите замену</p>
                     <div className="mod-compare">
                       <figure>
-                        <img src={sources[slot.path] || slot.src} alt="Старое фото" />
+                        <button
+                          type="button"
+                          className="photo-open"
+                          onClick={() =>
+                            openViewer(
+                              [
+                                { src: sources[slot.path] || slot.src, alt: "Старое фото" },
+                                { src: selectedCandidate.src, alt: "Новое фото" },
+                              ],
+                              0,
+                            )
+                          }
+                          aria-label="Открыть старое фото"
+                        >
+                          <img src={sources[slot.path] || slot.src} alt="Старое фото" />
+                        </button>
                         <figcaption>Старое</figcaption>
                       </figure>
                       <figure>
-                        <img src={selectedCandidate.src} alt="Новое фото" />
+                        <button
+                          type="button"
+                          className="photo-open"
+                          onClick={() =>
+                            openViewer(
+                              [
+                                { src: sources[slot.path] || slot.src, alt: "Старое фото" },
+                                { src: selectedCandidate.src, alt: "Новое фото" },
+                              ],
+                              1,
+                            )
+                          }
+                          aria-label="Открыть новое фото"
+                        >
+                          <img src={selectedCandidate.src} alt="Новое фото" />
+                        </button>
                         <figcaption>Новое</figcaption>
                       </figure>
                     </div>
@@ -499,6 +610,15 @@ export function ModeratorEditor({
         ) : null}
       </section>
       {message ? <p className="mod-note">{message}</p> : null}
+      {viewer ? (
+        <PhotoViewer
+          photos={viewer.photos}
+          index={viewer.index}
+          mark="none"
+          onIndex={(index) => setViewer((current) => (current ? { ...current, index } : current))}
+          onClose={() => setViewer(null)}
+        />
+      ) : null}
     </div>
   );
 }
