@@ -8,7 +8,7 @@ import path from "node:path";
 import { Pool } from "pg";
 
 import { isCandidateId, type GenerationRow, type TextOverride } from "./catalog-edit";
-import type { TemplateShot } from "./templates";
+import type { Audience, Gender, Template, TemplateKind, TemplateShot } from "./templates";
 
 const SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS template_text (
@@ -67,6 +67,20 @@ CREATE TABLE IF NOT EXISTS moderator_avatar (
 );
 CREATE INDEX IF NOT EXISTS moderator_avatar_created_idx
   ON moderator_avatar (created_at DESC);
+CREATE TABLE IF NOT EXISTS custom_template (
+  slug text PRIMARY KEY,
+  title text NOT NULL,
+  summary text NOT NULL,
+  kind text NOT NULL,
+  audience text NOT NULL,
+  gender text,
+  trend boolean NOT NULL DEFAULT false,
+  shots jsonb NOT NULL DEFAULT '[]'::jsonb,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS custom_template_created_idx
+  ON custom_template (created_at DESC);
 `;
 
 export class CatalogUnavailable extends Error {
@@ -111,12 +125,19 @@ export type AvatarRecord = AvatarMeta & {
 
 type TextTimes = { createdAt: string; updatedAt: string };
 
+type CustomTemplateRow = {
+  template: Template;
+  createdAt: string;
+  updatedAt: string;
+};
+
 type Memory = {
   texts: Map<string, TextOverride>;
   textTimes: Map<string, TextTimes>;
   images: Map<string, ImageRecord>;
   candidates: Map<string, ImageCandidate>;
   avatars: Map<string, AvatarRecord>;
+  customs: Map<string, CustomTemplateRow>;
   events: GenerationRow[];
   sessions: Map<string, string>;
   failures: number;
@@ -134,6 +155,7 @@ function emptyMemory(): Memory {
     images: new Map(),
     candidates: new Map(),
     avatars: new Map(),
+    customs: new Map(),
     events: [],
     sessions: new Map(),
     failures: 0,
@@ -149,6 +171,7 @@ function loadMemory(): Memory {
       images?: [string, { prompt: string | null; bytes: string | null; mime: string | null; updatedAt: string }][];
       candidates?: [string, { id: string; path: string; prompt: string; bytes: string; mime: string; createdAt: string }][];
       avatars?: [string, { id: string; label: string; bytes: string; mime: string; createdAt: string }][];
+      customs?: [string, CustomTemplateRow][];
       events?: GenerationRow[];
       sessions?: [string, string][];
       failures?: number;
@@ -190,6 +213,7 @@ function loadMemory(): Memory {
       images,
       candidates,
       avatars,
+      customs: new Map(disk.customs ?? []),
       events: disk.events ?? [],
       sessions: new Map(disk.sessions ?? []),
       failures: disk.failures ?? 0,
@@ -229,6 +253,7 @@ function storeMemory(state: Memory) {
         createdAt: item.createdAt,
       },
     ]),
+    customs: [...state.customs],
     events: state.events,
     sessions: [...state.sessions],
     failures: state.failures,
@@ -362,6 +387,10 @@ export async function readLookActivity(pathsBySlug: Map<string, string[]>): Prom
       touch(slug, times.createdAt);
       touch(slug, times.updatedAt);
     }
+    for (const [slug, custom] of state.customs) {
+      touch(slug, custom.createdAt);
+      touch(slug, custom.updatedAt);
+    }
     for (const [imagePath, image] of state.images) {
       const slug = pathToSlug.get(imagePath);
       if (slug && image.updatedAt) touch(slug, image.updatedAt);
@@ -378,6 +407,17 @@ export async function readLookActivity(pathsBySlug: Map<string, string[]>): Prom
       for (const row of texts.rows) {
         if (row.created_at) touch(row.slug, new Date(row.created_at).toISOString());
         touch(row.slug, new Date(row.updated_at).toISOString());
+      }
+      try {
+        const customs = await db.query<{ slug: string; created_at: Date; updated_at: Date }>(
+          "SELECT slug, created_at, updated_at FROM custom_template",
+        );
+        for (const row of customs.rows) {
+          touch(row.slug, new Date(row.created_at).toISOString());
+          touch(row.slug, new Date(row.updated_at).toISOString());
+        }
+      } catch (error) {
+        console.error(error instanceof Error ? error.message : "custom activity");
       }
       const images = await db.query<{ path: string; updated_at: Date }>(
         "SELECT path, updated_at FROM template_image WHERE bytes IS NOT NULL",
@@ -840,4 +880,155 @@ export async function deleteAvatar(id: string): Promise<boolean> {
     const result = await db.query("DELETE FROM moderator_avatar WHERE id = $1", [id]);
     return (result.rowCount ?? 0) > 0;
   });
+}
+
+function asKind(value: string): TemplateKind | null {
+  return value === "photo" || value === "photoshoot" ? value : null;
+}
+
+function asAudience(value: string): Audience | null {
+  return value === "self" || value === "couple" || value === "family" ? value : null;
+}
+
+function asGender(value: string | null): Gender | undefined {
+  return value === "male" || value === "female" ? value : undefined;
+}
+
+function rowToCustomTemplate(row: {
+  slug: string;
+  title: string;
+  summary: string;
+  kind: string;
+  audience: string;
+  gender: string | null;
+  trend: boolean;
+  shots: unknown;
+}): Template | null {
+  const kind = asKind(row.kind);
+  const audience = asAudience(row.audience);
+  if (!kind || !audience) return null;
+  const shots = asShots(row.shots);
+  if (shots.length === 0) return null;
+  const input =
+    audience === "couple"
+      ? { min: 2, max: 2, hint: "Два фото: вы и второй человек. Оба кадра анфас, лицо не закрыто." }
+      : audience === "family"
+        ? {
+            min: 2,
+            max: 4,
+            hint: "От двух до четырёх фотографий лиц, которые будут в кадре. Если среди них несовершеннолетний, загрузку подтверждает отметка о согласии изображённых лиц.",
+          }
+        : { min: 1, max: 1, hint: "Одно своё фото анфас, где лицо хорошо видно. JPG, PNG, WEBP или HEIC." };
+  const gender = audience === "self" ? asGender(row.gender) : undefined;
+  return {
+    slug: row.slug,
+    title: row.title,
+    summary: row.summary,
+    kind,
+    audience,
+    input,
+    shots,
+    ...(row.trend ? { trend: true } : {}),
+    ...(gender ? { gender } : {}),
+  };
+}
+
+export async function listCustomTemplates(): Promise<Template[]> {
+  if (useMemory()) {
+    return [...loadMemory().customs.values()]
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+      .map((item) => item.template);
+  }
+  if (!databaseUrl()) return [];
+  try {
+    return await withPg(async (db) => {
+      const result = await db.query<{
+        slug: string;
+        title: string;
+        summary: string;
+        kind: string;
+        audience: string;
+        gender: string | null;
+        trend: boolean;
+        shots: unknown;
+      }>("SELECT slug, title, summary, kind, audience, gender, trend, shots FROM custom_template ORDER BY created_at ASC");
+      return result.rows.map(rowToCustomTemplate).filter((item): item is Template => Boolean(item));
+    });
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : "custom list");
+    return [];
+  }
+}
+
+export async function readCustomTemplate(slug: string): Promise<Template | null> {
+  if (useMemory()) return loadMemory().customs.get(slug)?.template ?? null;
+  if (!databaseUrl()) return null;
+  try {
+    return await withPg(async (db) => {
+      const result = await db.query<{
+        slug: string;
+        title: string;
+        summary: string;
+        kind: string;
+        audience: string;
+        gender: string | null;
+        trend: boolean;
+        shots: unknown;
+      }>("SELECT slug, title, summary, kind, audience, gender, trend, shots FROM custom_template WHERE slug = $1", [slug]);
+      const row = result.rows[0];
+      return row ? rowToCustomTemplate(row) : null;
+    });
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : "custom read");
+    return null;
+  }
+}
+
+export async function customTemplateExists(slug: string): Promise<boolean> {
+  if (useMemory()) return loadMemory().customs.has(slug);
+  if (!databaseUrl()) return false;
+  return withPg(async (db) => {
+    const result = await db.query("SELECT 1 FROM custom_template WHERE slug = $1 LIMIT 1", [slug]);
+    return result.rows.length > 0;
+  });
+}
+
+export async function saveCustomTemplate(template: Template): Promise<void> {
+  const now = new Date().toISOString();
+  if (useMemory()) {
+    const state = loadMemory();
+    const prev = state.customs.get(template.slug);
+    state.customs.set(template.slug, {
+      template,
+      createdAt: prev?.createdAt ?? now,
+      updatedAt: now,
+    });
+    storeMemory(state);
+    return;
+  }
+  await withPg((db) =>
+    db.query(
+      `INSERT INTO custom_template (slug, title, summary, kind, audience, gender, trend, shots, created_at, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, now(), now())
+       ON CONFLICT (slug) DO UPDATE
+       SET title = EXCLUDED.title,
+           summary = EXCLUDED.summary,
+           kind = EXCLUDED.kind,
+           audience = EXCLUDED.audience,
+           gender = EXCLUDED.gender,
+           trend = EXCLUDED.trend,
+           shots = EXCLUDED.shots,
+           updated_at = now()`,
+      [
+        template.slug,
+        template.title,
+        template.summary,
+        template.kind,
+        template.audience,
+        template.gender ?? null,
+        Boolean(template.trend),
+        JSON.stringify(template.shots),
+      ],
+    ),
+  );
 }

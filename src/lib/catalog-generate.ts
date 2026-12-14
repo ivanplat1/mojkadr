@@ -39,7 +39,12 @@ async function sourceForPath(imagePath: string): Promise<SourcePhoto> {
   if (current?.bytes && current.bytes.length > 0) {
     return { bytes: current.bytes, mime: current.mime && current.bytes ? current.mime : "image/webp" };
   }
-  return { bytes: publicFile(imagePath), mime: "image/webp" };
+  try {
+    return { bytes: publicFile(imagePath), mime: "image/webp" };
+  } catch {
+    // Custom looks may not have a file in /public yet — fall back to a stock face.
+    return { bytes: publicFile("/images/templates/svet-u-okna.webp"), mime: "image/webp" };
+  }
 }
 
 export async function normalizeSourcePhoto(source: SourcePhoto): Promise<SourcePhoto> {

@@ -1,10 +1,10 @@
-import { templates } from "@/lib/templates";
+import { loadTemplates } from "@/lib/live-catalog";
 import { readViewer } from "@/lib/viewer";
 
 import { HeaderNav } from "./header-nav";
 
 export async function SiteHeader() {
-  const viewer = await readViewer();
+  const [viewer, templates] = await Promise.all([readViewer(), loadTemplates()]);
   const counts = {
     all: templates.length,
     photo: templates.filter((item) => item.kind === "photo").length,

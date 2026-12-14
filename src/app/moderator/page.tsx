@@ -10,7 +10,7 @@ import { catalogDatabaseReady, readGenerationRows, readImageVersions, readLookAc
 import { loadTemplates } from "@/lib/live-catalog";
 import { emptyLookStat } from "@/lib/moderator-catalog";
 import { moderatorSignedIn } from "@/lib/moderator-session";
-import { getTemplateArt, templateImageSlots } from "@/lib/template-art";
+import { artForTemplate, templateImageSlots } from "@/lib/template-art";
 
 export const metadata: Metadata = {
   title: "Модератор",
@@ -42,12 +42,14 @@ export default async function ModeratorPage() {
 
   const [templates, versions, rows] = await Promise.all([loadTemplates(), readImageVersions(), readGenerationRows()]);
   const stats = rollupGenerations(rows);
-  const pathsBySlug = new Map(templates.map((template) => [template.slug, templateImageSlots(template.slug).map((slot) => slot.path)]));
+  const pathsBySlug = new Map(
+    templates.map((template) => [template.slug, templateImageSlots(template.slug, template).map((slot) => slot.path)]),
+  );
   const activity = await readLookActivity(pathsBySlug);
 
   const items: ModeratorBrowserItem[] = templates.map((template, catalogIndex) => {
     const stat = stats.get(template.slug) ?? emptyLookStat();
-    const art = paintArt(getTemplateArt(template.slug), versions);
+    const art = paintArt(artForTemplate(template), versions);
     const lookActivity = activity.get(template.slug) ?? { addedAt: null, changedAt: null };
     return {
       slug: template.slug,

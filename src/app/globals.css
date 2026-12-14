@@ -3264,9 +3264,67 @@ input {
   margin-bottom: 18px;
 }
 
+.mod-browser-top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.mod-browser-top .mod-count {
+  margin: 0;
+}
+
+.mod-create {
+  display: grid;
+  gap: 12px;
+  justify-items: end;
+}
+
+.mod-create-form {
+  width: min(100%, 560px);
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  justify-self: stretch;
+}
+
+.mod-create-form h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.mod-create-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.mod-create-form label {
+  display: grid;
+  gap: 6px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.mod-create-check {
+  display: flex !important;
+  align-items: center;
+  gap: 8px;
+  font-weight: 500 !important;
+  color: var(--ink) !important;
+}
+
 .mod-sort-bar {
   display: flex;
   align-items: center;
+  gap: 8px;
   padding-top: 10px;
   border-top: 1px solid var(--merino-100);
 }
@@ -3317,6 +3375,28 @@ input {
   transform: translateY(-50%);
   pointer-events: none;
   color: var(--muted);
+}
+
+.mod-sort-dir {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--merino-200);
+  background: var(--merino-100);
+  color: var(--ink);
+  cursor: pointer;
+  transition: border-color 0.18s ease, background-color 0.18s ease;
+}
+
+.mod-sort-dir:hover,
+.mod-sort-dir:focus {
+  background: var(--surface);
+  border-color: var(--rose-500);
+  outline: none;
 }
 
 .mod-tile-meta,
@@ -3476,6 +3556,7 @@ input {
 
 .mod-photo-current .photo-open,
 .mod-photo-current img,
+.mod-photo-empty,
 .mod-compare .photo-open,
 .mod-compare img {
   width: 180px;
@@ -3484,6 +3565,23 @@ input {
   border-radius: 12px;
   flex: none;
   display: block;
+}
+
+.mod-photo-empty {
+  display: grid;
+  place-items: center;
+  background: var(--merino-100);
+  color: var(--muted);
+  font-size: 0.85rem;
+  text-align: center;
+  padding: 12px;
+}
+
+.mod-shot-preview .mod-photo-empty,
+.mod-text-preview .mod-photo-empty {
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  height: auto;
 }
 
 .mod-photo-current .photo-open,

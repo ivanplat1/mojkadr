@@ -67,6 +67,53 @@ export function mergeTemplate(base: Template, override: TextOverride | undefined
   };
 }
 
+export type CreateTemplateInput = {
+  title: string;
+  summary: string;
+  kind: Template["kind"];
+  audience: Template["audience"];
+  gender?: Template["gender"];
+  trend: boolean;
+  shotCount: number;
+  slug?: string;
+};
+
+export function parseCreateTemplate(body: unknown): CreateTemplateInput | { error: string } {
+  if (!body || typeof body !== "object") return { error: "Не получилось прочитать форму." };
+  const record = body as Record<string, unknown>;
+  const title = typeof record.title === "string" ? cleanLine(record.title, TITLE_MAX) : "";
+  const summary = typeof record.summary === "string" ? cleanLine(record.summary, SUMMARY_MAX) : "";
+  if (!title) return { error: "Название не должно быть пустым." };
+  if (!summary) return { error: "Короткое описание не должно быть пустым." };
+  const kind = record.kind === "photo" || record.kind === "photoshoot" ? record.kind : null;
+  if (!kind) return { error: "Выберите формат: одно фото или фотосессия." };
+  const audience = record.audience === "self" || record.audience === "couple" || record.audience === "family" ? record.audience : null;
+  if (!audience) return { error: "Выберите аудиторию." };
+  const gender =
+    record.gender === "male" || record.gender === "female" ? record.gender : record.gender === "" || record.gender == null ? undefined : null;
+  if (gender === null) return { error: "Выберите пол или оставьте пустым." };
+  if (audience !== "self" && gender) return { error: "Пол задаётся только для образов «для себя»." };
+  const trend = Boolean(record.trend);
+  const shotCountRaw = typeof record.shotCount === "number" ? record.shotCount : Number(record.shotCount);
+  const shotCount = kind === "photo" ? 1 : Math.floor(shotCountRaw);
+  if (kind === "photoshoot" && (!Number.isFinite(shotCount) || shotCount < 2 || shotCount > 8)) {
+    return { error: "В фотосессии нужно от 2 до 8 кадров." };
+  }
+  const slug = typeof record.slug === "string" ? record.slug.trim().toLowerCase() : undefined;
+  return { title, summary, kind, audience, gender, trend, shotCount, slug };
+}
+
+export function buildCreatedShots(kind: Template["kind"], shotCount: number): TemplateShot[] {
+  if (kind === "photo") {
+    return [{ id: "main", title: "Главный кадр", note: "Основной портрет по этому образу." }];
+  }
+  return Array.from({ length: shotCount }, (_, index) => ({
+    id: `shot-${index + 1}`,
+    title: `Кадр ${index + 1}`,
+    note: `Описание кадра ${index + 1} для этого образа.`,
+  }));
+}
+
 export function parseTemplateEdit(base: Template, body: unknown): TemplateEdit | { error: string } {
   if (!body || typeof body !== "object") return { error: "Не получилось прочитать правку." };
   const record = body as { title?: unknown; summary?: unknown; shots?: unknown };

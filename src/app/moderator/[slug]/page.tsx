@@ -26,16 +26,19 @@ export default async function ModeratorTemplatePage({ params }: Props) {
   const template = await loadTemplate(slug);
   if (!template) notFound();
 
+  const imageSlots = templateImageSlots(slug, template);
   const slots = await Promise.all(
-    templateImageSlots(slug).map(async (slot) => {
+    imageSlots.map(async (slot) => {
       const [image, candidates] = await Promise.all([readImage(slot.path), listImageCandidates(slot.path)]);
-      const shotIndex = templateImageSlots(slug).findIndex((item) => item.path === slot.path);
+      const shotIndex = imageSlots.findIndex((item) => item.path === slot.path);
       const shot = template.shots[shotIndex] ?? template.shots[0];
       return {
         path: slot.path,
         label: slot.label,
         prompt: image?.prompt || defaultExamplePrompt(template, shot),
-        src: image?.bytes ? `/api/catalog-image?path=${encodeURIComponent(slot.path)}&v=${encodeURIComponent(image.updatedAt)}` : slot.path,
+        src: image?.bytes
+          ? `/api/catalog-image?path=${encodeURIComponent(slot.path)}&v=${encodeURIComponent(image.updatedAt)}`
+          : "",
         candidates: candidates.map((item) => ({
           ...item,
           src: `/api/moderator/templates/${encodeURIComponent(slug)}/image?candidate=${encodeURIComponent(item.id)}&v=${encodeURIComponent(item.createdAt)}`,

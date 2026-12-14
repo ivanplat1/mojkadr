@@ -239,28 +239,58 @@ export function ModeratorEditor({
     return filePreview;
   }
 
+  function photoSrc(path: string, fallback: string): string {
+    return sources[path] || fallback || "";
+  }
+
+  function PhotoThumb({
+    src,
+    alt,
+    onOpen,
+    openLabel,
+  }: {
+    src: string;
+    alt: string;
+    onOpen?: () => void;
+    openLabel?: string;
+  }) {
+    if (!src) {
+      return <div className="mod-photo-empty" aria-label={`${alt} — фото ещё нет`}>Нет фото</div>;
+    }
+    if (!onOpen) {
+      return <img src={src} alt={alt} />;
+    }
+    return (
+      <button type="button" className="photo-open" onClick={onOpen} aria-label={openLabel || `Открыть фото «${alt}»`}>
+        <img src={src} alt={alt} />
+      </button>
+    );
+  }
+
   function openViewer(photos: ViewerPhoto[], index: number) {
     if (photos.length === 0) return;
     setViewer({ photos, index: Math.max(0, Math.min(index, photos.length - 1)) });
   }
 
   function catalogPhotos(): ViewerPhoto[] {
-    return uniqueSlots.map((slot) => ({
-      src: sources[slot.path] || slot.src,
-      alt: slot.label,
-    }));
+    return uniqueSlots
+      .map((slot) => ({
+        src: photoSrc(slot.path, slot.src),
+        alt: slot.label,
+      }))
+      .filter((item) => item.src);
   }
 
   function slotPhotos(slot: Slot): ViewerPhoto[] {
-    const current: ViewerPhoto = {
-      src: sources[slot.path] || slot.src,
-      alt: `${slot.label} · сейчас`,
-    };
+    const currentSrc = photoSrc(slot.path, slot.src);
+    const current: ViewerPhoto[] = currentSrc
+      ? [{ src: currentSrc, alt: `${slot.label} · сейчас` }]
+      : [];
     const variants = (candidatesByPath[slot.path] ?? []).map((item, index, list) => ({
       src: item.src,
       alt: `${slot.label} · вариант ${list.length - index}`,
     }));
-    return [current, ...variants];
+    return [...current, ...variants];
   }
 
   async function save(event: React.FormEvent) {
@@ -429,18 +459,17 @@ export function ModeratorEditor({
                   </div>
                   {shotSlot ? (
                     <figure className="mod-shot-preview">
-                      <button
-                        type="button"
-                        className="photo-open"
-                        onClick={() => {
-                          const photos = catalogPhotos();
+                      <PhotoThumb
+                        src={photoSrc(shotSlot.path, shotSlot.src)}
+                        alt={shot.title || shotSlot.label}
+                        openLabel={`Открыть фото «${shot.title || shotSlot.label}»`}
+                        onOpen={() => {
+                          const photos = catalogPhotos().filter((item) => item.src);
+                          if (photos.length === 0) return;
                           const index = uniqueSlots.findIndex((slot) => slot.path === shotSlot.path);
                           openViewer(photos, index >= 0 ? index : 0);
                         }}
-                        aria-label={`Открыть фото «${shot.title || shotSlot.label}»`}
-                      >
-                        <img src={sources[shotSlot.path] || shotSlot.src} alt={shot.title || shotSlot.label} />
-                      </button>
+                      />
                       <figcaption>{shotSlot.label}</figcaption>
                     </figure>
                   ) : null}
@@ -458,14 +487,16 @@ export function ModeratorEditor({
         {isSingle && singleSlot ? (
           <figure className="mod-text-preview">
             <figcaption className="mod-photo-label">Текущее фото</figcaption>
-            <button
-              type="button"
-              className="photo-open"
-              onClick={() => openViewer(catalogPhotos(), 0)}
-              aria-label={`Открыть фото «${title || singleSlot.label}»`}
-            >
-              <img src={sources[singleSlot.path] || singleSlot.src} alt={title || singleSlot.label} />
-            </button>
+            <PhotoThumb
+              src={photoSrc(singleSlot.path, singleSlot.src)}
+              alt={title || singleSlot.label}
+              openLabel={`Открыть фото «${title || singleSlot.label}»`}
+              onOpen={() => {
+                const photos = catalogPhotos().filter((item) => item.src);
+                if (photos.length === 0) return;
+                openViewer(photos, 0);
+              }}
+            />
           </figure>
         ) : null}
       </form>
@@ -518,14 +549,16 @@ export function ModeratorEditor({
             <article key={slot.path} className="mod-photo">
               <div className="mod-photo-current">
                 <p className="mod-photo-label">Сейчас в каталоге</p>
-                <button
-                  type="button"
-                  className="photo-open"
-                  onClick={() => openViewer(slotPhotos(slot), 0)}
-                  aria-label={`Открыть фото «${slot.label}»`}
-                >
-                  <img src={sources[slot.path] || slot.src} alt={slot.label} />
-                </button>
+                <PhotoThumb
+                  src={photoSrc(slot.path, slot.src)}
+                  alt={slot.label}
+                  openLabel={`Открыть фото «${slot.label}»`}
+                  onOpen={() => {
+                    const photos = slotPhotos(slot).filter((item) => item.src);
+                    if (photos.length === 0) return;
+                    openViewer(photos, 0);
+                  }}
+                />
               </div>
               <div className="mod-photo-controls">
                 <h3>{slot.label}</h3>
