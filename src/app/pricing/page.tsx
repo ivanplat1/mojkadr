@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { StubCheckout } from "@/components/stub-checkout";
-import { TOKENS } from "@/lib/policy";
+import { PHOTOSHOOT_SHOTS_MAX, PHOTOSHOOT_SHOTS_MIN, TOKENS } from "@/lib/policy";
 import { PACKS, formatRub, rubForTokens } from "@/lib/pricing";
 import { readViewer } from "@/lib/viewer";
 import { formatTokens } from "@/lib/words";
@@ -23,8 +23,10 @@ export default async function PricingPage() {
         <p className="page-eyebrow">Без подписок · 2 пакета токенов</p>
         <h1 className="page-title">Тарифы и токены</h1>
         <p className="page-lede">
-          Одно фото стоит {formatTokens(TOKENS.photo)}, фотосессия из шести кадров — {formatTokens(TOKENS.photoshoot)}.
-          Pro-качество на Nano Banana Pro стоит {formatTokens(TOKENS.photoPro)} за фото и {formatTokens(TOKENS.photoshootPro)} за набор.
+          Одно фото стоит {formatTokens(TOKENS.photo)}. Фотосессия — от {PHOTOSHOOT_SHOTS_MIN} до {PHOTOSHOOT_SHOTS_MAX}{" "}
+          кадров, по {formatTokens(TOKENS.photo)} за кадр; шесть кадров по умолчанию стоят {formatTokens(TOKENS.photoshoot)}.
+          Pro-качество удваивает цену кадра: {formatTokens(TOKENS.photoPro)} за фото и {formatTokens(TOKENS.photoPro)} за
+          каждый кадр набора.
           Пакет «Старт» за 499 ₽ даёт 20 фото (24,95 ₽ за кадр), пакет «Максимум» за 990 ₽ — 50 фото (19,80 ₽ за кадр).
           После подтверждения почты начисляется {TOKENS.welcome} бесплатных токенов — одно фото, не набор.
           Карта не подключена: заглушка выдаёт каждый пакет один раз на весь сервис, если пароль верный.
@@ -75,7 +77,7 @@ export default async function PricingPage() {
         <h3>Попробуйте сервис до покупки пакета</h3>
         <p className="muted" style={{ maxWidth: 680 }}>
           {viewer.user
-            ? `Вы вошли как ${viewer.user.email}, сейчас на балансе ${formatTokens(viewer.user.tokens)}. Выбирайте любой готовый образ или фотосессию из 6 кадров.`
+            ? `Вы вошли как ${viewer.user.email}, сейчас на балансе ${formatTokens(viewer.user.tokens)}. Выбирайте любой готовый образ или фотосессию от ${PHOTOSHOOT_SHOTS_MIN} до ${PHOTOSHOOT_SHOTS_MAX} кадров.`
             : `Выберите любой образ из каталога и соберите первый кадр бесплатно. После подтверждения почты снимем водяной знак и начислим ${formatTokens(TOKENS.welcome)}.`}
         </p>
         <div className="action-bar" style={{ marginBottom: 0 }}>

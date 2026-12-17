@@ -6,11 +6,16 @@ import { canAccessJob } from "../src/lib/ownership.ts";
 import { hashPassword, hashSessionId, verifyPassword } from "../src/lib/password.ts";
 import { PACKS, rubForTokens } from "../src/lib/pricing.ts";
 import {
+  PHOTOSHOOT_SHOTS_MAX,
+  PHOTOSHOOT_SHOTS_MIN,
   SHOTS_IN_SET,
   TOKENS,
   attachSessionJobs,
   decideEdit,
   decideStart,
+  parseBuyerShotCount,
+  photoshootShotList,
+  photoshootTokenCost,
   TRIAL_REUSE_CHECK_DISABLED,
 } from "../src/lib/policy.ts";
 import { filterTemplates, templates } from "../src/lib/templates.ts";
@@ -73,6 +78,56 @@ test("приветственных токенов не хватает на на�
     assert.equal(decision.required, 60);
     assert.equal(decision.balance, TOKENS.welcome);
   }
+});
+
+test("покупатель выбирает от 3 до 10 кадров, по умолчанию шесть", () => {
+  assert.equal(photoshootTokenCost(SHOTS_IN_SET), TOKENS.photoshoot);
+  assert.equal(photoshootTokenCost(SHOTS_IN_SET, true), TOKENS.photoshootPro);
+  assert.equal(parseBuyerShotCount(null), SHOTS_IN_SET);
+  assert.equal(parseBuyerShotCount(""), SHOTS_IN_SET);
+  assert.equal(parseBuyerShotCount("3"), PHOTOSHOOT_SHOTS_MIN);
+  assert.equal(parseBuyerShotCount("10"), PHOTOSHOOT_SHOTS_MAX);
+  assert.equal(parseBuyerShotCount("2"), null);
+  assert.equal(parseBuyerShotCount("11"), null);
+  assert.equal(parseBuyerShotCount("6 кадров"), null);
+
+  const three = decideStart("photoshoot", { isAuthenticated: true, tokens: 30, trialUsed: true }, false, 3);
+  assert.equal(three.ok, true);
+  if (three.ok) {
+    assert.equal(three.shotCount, 3);
+    assert.equal(three.tokensToCharge, 30);
+    assert.equal(three.watermark, false);
+  }
+  const ten = decideStart("photoshoot", { isAuthenticated: true, tokens: 200, trialUsed: true }, true, 10);
+  assert.equal(ten.ok, true);
+  if (ten.ok) {
+    assert.equal(ten.shotCount, 10);
+    assert.equal(ten.tokensToCharge, 200);
+  }
+  const short = decideStart("photoshoot", { isAuthenticated: true, tokens: TOKENS.welcome, trialUsed: true }, false, 3);
+  assert.equal(short.ok, false);
+  if (!short.ok) {
+    assert.equal(short.reason, "not_enough_tokens");
+    assert.equal(short.required, 30);
+  }
+  const low = decideStart("photoshoot", { isAuthenticated: true, tokens: 200, trialUsed: true }, false, 2);
+  assert.equal(low.ok, false);
+  if (!low.ok) assert.equal(low.reason, "shot_count");
+
+  const shots = [
+    { id: "a", title: "Один" },
+    { id: "b", title: "Два" },
+    { id: "c", title: "Три" },
+  ];
+  assert.deepEqual(
+    photoshootShotList(shots, 3).map((shot) => shot.title),
+    ["Один", "Два", "Три"],
+  );
+  const extra = photoshootShotList(shots, 4);
+  assert.equal(extra[3]?.id, "a");
+  assert.equal(extra[3]?.title, "Один · 4");
+  assert.equal(photoshootShotList(shots, 2).length, 0);
+  assert.equal(photoshootShotList([], 6).length, 0);
 });
 
 test("набор списывает 60 токенов и шесть кадров без знака", () => {

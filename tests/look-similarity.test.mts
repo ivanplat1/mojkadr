@@ -34,6 +34,25 @@ const home: LookRecord = record({
   source: "catalog",
 });
 
+test("число кадров вне 3–10 приводится к границам диапазона", () => {
+  const low = createLookFingerprint({
+    title: "Короткий сюжет",
+    summary: "Описание для проверки нижней границы.",
+    kind: "photoshoot",
+    audience: "self",
+    shotCount: 2,
+  });
+  const high = createLookFingerprint({
+    title: "Короткий сюжет",
+    summary: "Описание для проверки верхней границы.",
+    kind: "photoshoot",
+    audience: "self",
+    shotCount: 12,
+  });
+  assert.equal(low.shotCount, 3);
+  assert.equal(high.shotCount, 10);
+});
+
 test("одинаковое название совпадает без регистра, ё и лишних знаков", () => {
   assert.equal(titlesMatch("  СВЕТ   у окна. ", "Свет у окна"), true);
   assert.equal(titlesMatch("Ёлка", "елка"), true);

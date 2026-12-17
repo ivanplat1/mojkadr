@@ -35,7 +35,7 @@ export default async function GalleryPage() {
             meta: [
               formatWhen(job.createdAt),
               job.status === "queued" ? "· собирается" : job.status === "failed" ? "· не собралось" : job.watermark ? "· водяной знак" : "· без знака",
-              job.mode === "paid_photoshoot" ? "· 6 фото" : job.shots.filter((shot) => shot.ready || shot.resultUrl).length > 1
+              job.mode === "paid_photoshoot" ? `· ${job.shots.length} фото` : job.shots.filter((shot) => shot.ready || shot.resultUrl).length > 1
                 ? `· ${job.shots.filter((shot) => shot.ready || shot.resultUrl).length} фото`
                 : "",
             ].filter(Boolean),

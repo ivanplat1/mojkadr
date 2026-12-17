@@ -9,13 +9,50 @@ export const TOKENS = {
   photo: 10,
   /** Nano Banana Pro is $0.15 per frame, against $0.08 for Nano Banana 2. */
   photoPro: 20,
+  /** Default photoshoot: SHOTS_IN_SET frames at the single-photo price. */
   photoshoot: 60,
   photoshootPro: 120,
   welcome: 10,
   freeEdits: 2,
 } as const;
 
+/** Default photoshoot length. The buyer can choose any count in the range below. */
 export const SHOTS_IN_SET = 6;
+export const PHOTOSHOOT_SHOTS_MIN = 3;
+export const PHOTOSHOOT_SHOTS_MAX = 10;
+
+export function photoshootRangeMessage(): string {
+  return `В фотосессии нужно от ${PHOTOSHOOT_SHOTS_MIN} до ${PHOTOSHOOT_SHOTS_MAX} кадров.`;
+}
+
+export function isPhotoshootShotCount(value: number): boolean {
+  return Number.isInteger(value) && value >= PHOTOSHOOT_SHOTS_MIN && value <= PHOTOSHOOT_SHOTS_MAX;
+}
+
+export function photoshootTokenCost(shotCount: number, pro = false): number {
+  return (pro ? TOKENS.photoPro : TOKENS.photo) * shotCount;
+}
+
+/**
+ * Empty value keeps the default of 6. Any other value must be an integer from 3 to 10.
+ */
+export function parseBuyerShotCount(raw: unknown): number | null {
+  if (raw == null || raw === "") return SHOTS_IN_SET;
+  if (typeof raw !== "string" && typeof raw !== "number") return null;
+  const text = String(raw).trim();
+  if (!/^\d{1,2}$/.test(text)) return null;
+  const count = Number(text);
+  return isPhotoshootShotCount(count) ? count : null;
+}
+
+export function photoshootShotList<T extends { title: string }>(shots: readonly T[], count: number): T[] {
+  if (!isPhotoshootShotCount(count) || shots.length === 0) return [];
+  return Array.from({ length: count }, (_, index) => {
+    if (index < shots.length) return shots[index];
+    const base = shots[index % shots.length];
+    return { ...base, title: `${base.title} · ${index + 1}` };
+  });
+}
 
 export type JobMode = "trial_photo" | "paid_photo" | "paid_photoshoot";
 
@@ -36,7 +73,7 @@ export type StartDecision =
     }
   | {
       ok: false;
-      reason: "need_account" | "trial_used" | "free_frames_closed" | "not_enough_tokens";
+      reason: "need_account" | "trial_used" | "free_frames_closed" | "not_enough_tokens" | "shot_count";
       required?: number;
       balance?: number;
     };
@@ -45,8 +82,8 @@ export function decideStart(
   intent: "single" | "photoshoot",
   viewer: ViewerState,
   pro = false,
+  shotCount = SHOTS_IN_SET,
 ): StartDecision {
-  const setCost = pro ? TOKENS.photoshootPro : TOKENS.photoshoot;
   const photoCost = pro ? TOKENS.photoPro : TOKENS.photo;
 
   if (pro && !viewer.isAuthenticated) {
@@ -57,6 +94,10 @@ export function decideStart(
     if (!viewer.isAuthenticated) {
       return { ok: false, reason: "need_account" };
     }
+    if (!isPhotoshootShotCount(shotCount)) {
+      return { ok: false, reason: "shot_count" };
+    }
+    const setCost = photoshootTokenCost(shotCount, pro);
     if (viewer.tokens < setCost) {
       return {
         ok: false,
@@ -70,7 +111,7 @@ export function decideStart(
       mode: "paid_photoshoot",
       tokensToCharge: setCost,
       watermark: false,
-      shotCount: SHOTS_IN_SET,
+      shotCount,
     };
   }
 

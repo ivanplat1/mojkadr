@@ -11,6 +11,7 @@ import {
   type LookRecord,
   type SimilarLookView,
 } from "@/lib/look-similarity";
+import { PHOTOSHOOT_SHOTS_MAX, PHOTOSHOOT_SHOTS_MIN, SHOTS_IN_SET } from "@/lib/policy";
 import { audienceLabel, genderLabel, kindLabel, type Audience, type TemplateKind } from "@/lib/templates";
 
 const SHOWN_MATCHES = 4;
@@ -60,7 +61,7 @@ export function ModeratorCreateLook({
   const [audience, setAudience] = useState<Audience>("self");
   const [gender, setGender] = useState<"male" | "female" | "">("female");
   const [trend, setTrend] = useState(false);
-  const [shotCount, setShotCount] = useState(4);
+  const [shotCount, setShotCount] = useState(SHOTS_IN_SET);
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
   const [remote, setRemote] = useState<{ key: string; matches: SimilarLookView[] } | null>(null);
@@ -100,7 +101,7 @@ export function ModeratorCreateLook({
     setAudience("self");
     setGender("female");
     setTrend(false);
-    setShotCount(4);
+    setShotCount(SHOTS_IN_SET);
     setMessage("");
     setRemote(null);
     setConfirmed(false);
@@ -277,11 +278,14 @@ export function ModeratorCreateLook({
                 id="mod-create-shots"
                 className="field-input"
                 type="number"
-                min={2}
-                max={8}
+                min={PHOTOSHOOT_SHOTS_MIN}
+                max={PHOTOSHOOT_SHOTS_MAX}
                 value={shotCount}
                 onChange={(event) => setShotCount(Number(event.target.value))}
               />
+              <span className="mod-note">
+                От {PHOTOSHOOT_SHOTS_MIN} до {PHOTOSHOOT_SHOTS_MAX}. По умолчанию {SHOTS_IN_SET}.
+              </span>
             </label>
           ) : null}
 
