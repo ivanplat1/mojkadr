@@ -2,14 +2,37 @@ import { NextResponse } from "next/server";
 
 import { buildCreatedShots, moderatorSameOrigin, parseCreateTemplate } from "@/lib/catalog-edit";
 import { CatalogUnavailable, saveCustomTemplate } from "@/lib/catalog-store";
-import { loadTemplate } from "@/lib/live-catalog";
+import { loadTemplate, loadTemplates } from "@/lib/live-catalog";
+import {
+  createLookFingerprint,
+  decideLookCreate,
+  duplicateTitleMessage,
+  similarLookMessage,
+  toLookRecord,
+  type SimilarLookView,
+} from "@/lib/look-similarity";
 import { moderatorSignedIn } from "@/lib/moderator-session";
 import { slugifyTitle } from "@/lib/slugify";
-import type { Template } from "@/lib/templates";
+import { getTemplate, type Template } from "@/lib/templates";
 
 export const dynamic = "force-dynamic";
 
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+function publicMatch(match: SimilarLookView) {
+  return {
+    slug: match.slug,
+    title: match.title,
+    summary: match.summary,
+    kind: match.kind,
+    audience: match.audience,
+    gender: match.gender ?? null,
+    shotCount: match.shotCount,
+    source: match.source,
+    percent: match.percent,
+    exactTitle: match.exactTitle,
+  };
+}
 
 async function uniqueSlug(base: string): Promise<string | { error: string }> {
   const root = base.slice(0, 48).replace(/-$/g, "") || "obraz";
@@ -39,6 +62,30 @@ export async function POST(request: Request) {
 
   const parsed = parseCreateTemplate(body);
   if ("error" in parsed) return NextResponse.json({ message: parsed.error }, { status: 400 });
+
+  const confirmSimilar =
+    body !== null && typeof body === "object" && (body as { confirmSimilar?: unknown }).confirmSimilar === true;
+  const catalog = await loadTemplates();
+  const decision = decideLookCreate(
+    createLookFingerprint(parsed),
+    catalog.map((template) => toLookRecord(template, getTemplate(template.slug) ? "catalog" : "moderator")),
+    confirmSimilar,
+  );
+  if (!decision.ok) {
+    const closest = decision.matches[0];
+    const message =
+      decision.code === "duplicate_title"
+        ? duplicateTitleMessage(closest?.title ?? parsed.title)
+        : similarLookMessage(closest?.title ?? parsed.title, closest?.percent ?? 0);
+    return NextResponse.json(
+      {
+        message,
+        code: decision.code,
+        matches: decision.matches.map(publicMatch),
+      },
+      { status: 409 },
+    );
+  }
 
   const requested = parsed.slug?.trim() ? slugifyTitle(parsed.slug) : slugifyTitle(parsed.title);
   const slugResult = await uniqueSlug(requested);

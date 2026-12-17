@@ -12,6 +12,7 @@ import { emptyLookStat } from "@/lib/moderator-catalog";
 import { moderatorSignedIn } from "@/lib/moderator-session";
 import { ensureSeedAvatars } from "@/lib/seed-avatars";
 import { artForTemplate, templateImageSlots } from "@/lib/template-art";
+import { getTemplate } from "@/lib/templates";
 
 export const metadata: Metadata = {
   title: "Модератор",
@@ -56,6 +57,8 @@ export default async function ModeratorPage() {
     return {
       slug: template.slug,
       title: template.title,
+      summary: template.summary,
+      source: getTemplate(template.slug) ? "catalog" : "moderator",
       kind: template.kind,
       audience: template.audience,
       gender: template.gender,
