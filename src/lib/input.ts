@@ -19,6 +19,89 @@ export function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
 }
 
+const GMAIL_DOMAINS = new Set(["gmail.com", "googlemail.com"]);
+
+/**
+ * Yandex Mail domains. This repo did not already list them.
+ * `.` and `-` in the local part are the same character on each domain.
+ * Domains are not folded into each other: ivan@yandex.ru and ivan@ya.ru stay distinct.
+ * Usual country domains: by, kz, uz.
+ */
+const YANDEX_DOMAINS = new Set([
+  "ya.ru",
+  "yandex.by",
+  "yandex.com",
+  "yandex.kz",
+  "yandex.ru",
+  "yandex.uz",
+]);
+
+/**
+ * Mailbox identity used for signup, login, and the welcome gift.
+ * Canonical Yandex form uses "-": ivan.ivanov and ivan-ivanov both become ivan-ivanov.
+ * Plus-tags are removed for every provider. Gmail dots are removed and googlemail.com
+ * becomes gmail.com. Other providers keep dots.
+ */
+export function canonicalEmail(email: string): string {
+  const normalized = normalizeEmail(email);
+  const at = normalized.indexOf("@");
+  if (at <= 0 || at !== normalized.lastIndexOf("@") || at === normalized.length - 1) return normalized;
+
+  let local = normalized.slice(0, at);
+  let domain = normalized.slice(at + 1);
+  const plus = local.indexOf("+");
+  if (plus >= 0) local = local.slice(0, plus);
+
+  if (GMAIL_DOMAINS.has(domain)) {
+    local = local.replace(/\./g, "");
+    domain = "gmail.com";
+  } else if (YANDEX_DOMAINS.has(domain)) {
+    local = local.replace(/\./g, "-");
+  }
+
+  return `${local}@${domain}`;
+}
+
+export const MAILBOX_TAKEN_MESSAGE = "Такой ящик уже есть. Войдите с паролем от него.";
+
+export function sameMailbox(left: string, right: string): boolean {
+  const canonical = canonicalEmail(left);
+  return canonical === canonicalEmail(right) && validEmail(canonical);
+}
+
+type MailAccount = { email: string };
+
+/** Exact stored address wins. Alias means the canonical mailbox matches a different stored string. */
+export function mailboxCollision(accounts: readonly MailAccount[], typed: string): "exact" | "alias" | null {
+  const canonical = canonicalEmail(typed);
+  if (!validEmail(canonical)) return null;
+  const normalized = normalizeEmail(typed);
+  let exact = false;
+  let alias = false;
+  for (const account of accounts) {
+    if (canonicalEmail(account.email) !== canonical) continue;
+    if (normalizeEmail(account.email) === normalized) exact = true;
+    else alias = true;
+  }
+  if (exact) return "exact";
+  if (alias) return "alias";
+  return null;
+}
+
+/**
+ * One account whose stored address has this canonical form.
+ * Several legacy accounts that collapse together match only the exact stored string,
+ * so password lookup is not aimed at the wrong hash.
+ */
+export function findUserByMailbox<T extends MailAccount>(accounts: readonly T[], typed: string): T | undefined {
+  const canonical = canonicalEmail(typed);
+  if (!validEmail(canonical)) return undefined;
+  const normalized = normalizeEmail(typed);
+  const matches = accounts.filter((account) => canonicalEmail(account.email) === canonical);
+  if (matches.length === 1) return matches[0];
+  return matches.find((account) => normalizeEmail(account.email) === normalized);
+}
+
 export function validPassword(password: string): boolean {
   return password.length >= MIN_PASSWORD_LEN && password.length <= MAX_PASSWORD_LEN;
 }

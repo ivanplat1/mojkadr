@@ -6,7 +6,13 @@ import { adoptAccount } from "./account-session";
 import { hashSessionId } from "./password";
 import { TRIAL_REUSE_CHECK_DISABLED } from "./policy";
 import { clientKey } from "./security";
-import { trialAttemptSpent, trialBlock, trialClientId } from "./spend-guards";
+import {
+  freeFrameDailyLimit,
+  freeFramesGrantedToday,
+  trialAttemptSpent,
+  trialBlock,
+  trialClientId,
+} from "./spend-guards";
 import { SESSION_COOKIE } from "./session-cookie";
 import { readStore, type User } from "./store";
 
@@ -14,15 +20,19 @@ export type Viewer = {
   sid: string | null;
   user: User | null;
   trialUsed: boolean;
+  freeFramesClosed: boolean;
 };
 
 export async function readViewer(): Promise<Viewer> {
   const jar = await cookies();
   const rawSid = jar.get(SESSION_COOKIE)?.value ?? null;
-  if (!rawSid) return { sid: null, user: null, trialUsed: false };
+  const data = readStore();
+  const freeFramesClosed =
+    !TRIAL_REUSE_CHECK_DISABLED &&
+    freeFramesGrantedToday(data) >= freeFrameDailyLimit(data.freeFrameDailyLimit);
+  if (!rawSid) return { sid: null, user: null, trialUsed: false, freeFramesClosed };
 
   const sidHash = hashSessionId(rawSid);
-  const data = readStore();
   const session = data.sessions.find((item) => item.id === sidHash) ?? null;
   const stored = session?.userId
     ? data.users.find((item) => item.id === session.userId) ?? null
@@ -37,9 +47,9 @@ export async function readViewer(): Promise<Viewer> {
     (job) => job.sessionId === sidHash && job.userId === null && job.mode === "trial_photo",
   );
   const failedBeforeSend = guestTrials.some((job) => job.status === "failed" && !trialAttemptSpent(job));
-  const block = trialBlock(claims, claimId, true);
+  const block = trialBlock(claims, claimId);
   const trialUsed =
     !TRIAL_REUSE_CHECK_DISABLED &&
-    (guestTrials.some((job) => trialAttemptSpent(job)) || block === "budget" || (block === "repeat" && !failedBeforeSend));
-  return { sid: sidHash, user, trialUsed };
+    (guestTrials.some((job) => trialAttemptSpent(job)) || (block === "repeat" && !failedBeforeSend));
+  return { sid: sidHash, user, trialUsed, freeFramesClosed };
 }

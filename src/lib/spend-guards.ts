@@ -2,19 +2,72 @@ import { createHash, timingSafeEqual } from "node:crypto";
 
 import { TOKENS, TRIAL_REUSE_CHECK_DISABLED } from "./policy";
 
-/** Сколько новых подтверждённых аккаунтов ещё могут получить подарок. */
-export const WELCOME_ACCOUNT_LIMIT = 3;
-/** Сколько гостевых кадров модель может собрать на один запуск хранилища. */
-export const GUEST_FAL_TRIAL_LIMIT = 20;
+/** Бесплатные кадры за календарный день, если модератор ещё не сохранил своё число. */
+export const DEFAULT_FREE_FRAME_DAILY_LIMIT = 100;
+/** Календарный день лимита. Полночь по Алматы, не по UTC. */
+export const FREE_FRAME_DAY_ZONE = "Asia/Almaty";
 /** Сколько раз один пакет можно начислить заглушкой на весь сервис. */
 export const STUB_PACK_SITE_LIMIT = 1;
 export const VERIFY_TTL_MS = 20 * 60 * 1000;
 export const MAX_VERIFY_ATTEMPTS = 5;
 export const MAX_VERIFY_SENDS = 3;
 
-export function welcomeGrant(alreadyGranted: number): number {
-  if (alreadyGranted >= WELCOME_ACCOUNT_LIMIT) return 0;
+/** Подарок новому ящику. Повторно тот же ящик его не получает, и дневной лимит тоже закрывает выдачу. */
+export function welcomeGrant(input: { mailboxAlreadyGranted: boolean; freeFramesClosed: boolean }): number {
+  if (input.mailboxAlreadyGranted || input.freeFramesClosed) return 0;
   return TOKENS.welcome;
+}
+
+export function calendarDay(value: string | Date, timeZone = FREE_FRAME_DAY_ZONE): string | null {
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(date);
+}
+
+/** Сохранённое модератором число. Пустое или битое поле значит значение по умолчанию, ноль — законный лимит. */
+export function freeFrameDailyLimit(stored: unknown): number {
+  if (typeof stored === "number" && Number.isSafeInteger(stored) && stored >= 0) return stored;
+  return DEFAULT_FREE_FRAME_DAILY_LIMIT;
+}
+
+export function parseFreeFrameDailyLimit(value: unknown): number | null {
+  if (typeof value === "number" && Number.isSafeInteger(value) && value >= 0) return value;
+  if (typeof value === "string" && /^\d+$/.test(value.trim())) {
+    const parsed = Number(value.trim());
+    if (Number.isSafeInteger(parsed)) return parsed;
+  }
+  return null;
+}
+
+type FreeFrameUser = { welcomeGranted?: boolean; emailVerifiedAt?: string; createdAt: string };
+type FreeFrameJob = {
+  mode: string;
+  status: string;
+  createdAt: string;
+  shots: { ready?: boolean; falRequestId?: string; resultUrl?: string }[];
+};
+
+/** Пробный кадр гостя, который реально отдан, и подарок после подтверждения почты. Варианты пробного кадра не считаются. */
+export function freeFramesGrantedToday(
+  data: { users: readonly FreeFrameUser[]; jobs: readonly FreeFrameJob[] },
+  now: Date = new Date(),
+): number {
+  const day = calendarDay(now);
+  if (!day) return 0;
+  const welcomes = data.users.filter((user) => {
+    if (!user.welcomeGranted) return false;
+    return calendarDay(user.emailVerifiedAt ?? user.createdAt) === day;
+  }).length;
+  const trials = data.jobs.filter((job) => {
+    if (job.mode !== "trial_photo" || !trialAttemptSpent(job)) return false;
+    return calendarDay(job.createdAt) === day;
+  }).length;
+  return welcomes + trials;
 }
 
 export function hashVerifyCode(email: string, code: string): string {
@@ -43,13 +96,8 @@ export function trialAttemptSpent(job: {
   return job.shots.some((shot) => Boolean(shot.ready || shot.falRequestId || shot.resultUrl));
 }
 
-export function trialBlock(
-  claims: { id: string; fal?: boolean }[],
-  clientId: string,
-  useFal: boolean,
-): "repeat" | "budget" | null {
+export function trialBlock(claims: { id: string }[], clientId: string): "repeat" | null {
   if (TRIAL_REUSE_CHECK_DISABLED) return null;
   if (claims.some((claim) => claim.id === clientId)) return "repeat";
-  if (useFal && claims.filter((claim) => claim.fal).length >= GUEST_FAL_TRIAL_LIMIT) return "budget";
   return null;
 }

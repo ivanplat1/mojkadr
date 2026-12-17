@@ -117,6 +117,8 @@ export type StoreData = {
   trialClaims?: TrialClaim[];
   /** Идентификаторы пакетов, уже выданных заглушкой на весь сервис. */
   stubGrantIds?: string[];
+  /** Сколько бесплатных кадров можно выдать за календарный день. Нет поля — 100. */
+  freeFrameDailyLimit?: number;
 };
 
 function storeFile(): string {

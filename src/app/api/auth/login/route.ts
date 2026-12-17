@@ -4,9 +4,14 @@ import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 
 import {
+  MAILBOX_TAKEN_MESSAGE,
   MIN_PASSWORD_LEN,
+  canonicalEmail,
+  findUserByMailbox,
+  mailboxCollision,
   normalizeEmail,
   safeNextPath,
+  sameMailbox,
   validEmail,
   validPassword,
 } from "@/lib/input";
@@ -70,9 +75,10 @@ export async function POST(request: Request) {
   const rawMode = String(form.get("mode") ?? "login");
   const mode: "login" | "register" = rawMode === "register" ? "register" : "login";
   const email = normalizeEmail(String(form.get("email") ?? ""));
+  const mailbox = canonicalEmail(email);
   const password = String(form.get("password") ?? "");
 
-  if (!validEmail(email)) {
+  if (!validEmail(email) || !validEmail(mailbox)) {
     return NextResponse.json({ message: "Введите почту в обычном виде." }, { status: 400 });
   }
 
@@ -99,11 +105,16 @@ export async function POST(request: Request) {
 
   try {
     const outcome = await updateStore((draft) => {
-      let existingUser = draft.users.find((item) => item.email === email);
+      const known = carried ? [...draft.users, { email: carried.user.email }] : draft.users;
+      if (mode === "register" && mailboxCollision(known, email) === "alias") {
+        return { ok: false as const, status: 409 as const, message: MAILBOX_TAKEN_MESSAGE };
+      }
+
+      let existingUser = findUserByMailbox(draft.users, email);
       if (
         !existingUser &&
         carried &&
-        carried.user.email.toLowerCase() === email &&
+        sameMailbox(carried.user.email, email) &&
         checkLoginProof(carried.user.id, password, carried.user.loginProof)
       ) {
         const restored: User = { ...carried.user, passwordHash: hashPassword(password) };
@@ -128,15 +139,15 @@ export async function POST(request: Request) {
         const now = Date.now();
         const pendingList = Array.isArray(draft.pendingSignups) ? draft.pendingSignups : [];
         draft.pendingSignups = pendingList.filter((item) => Date.parse(item.expiresAt) > now);
-        const pending = draft.pendingSignups.find((item) => item.email === email);
+        const pending = draft.pendingSignups.find((item) => canonicalEmail(item.email) === mailbox);
         if (pending) {
           return { ok: true as const, kind: "verify" as const, code: null };
         }
         const code = randomInt(0, 1_000_000).toString().padStart(6, "0");
         draft.pendingSignups.push({
-          email,
+          email: mailbox,
           passwordHash: hashPassword(password),
-          codeHash: hashVerifyCode(email, code),
+          codeHash: hashVerifyCode(mailbox, code),
           expiresAt: new Date(now + VERIFY_TTL_MS).toISOString(),
           attempts: 0,
           sends: 1,
@@ -208,7 +219,9 @@ export async function POST(request: Request) {
         const sent = await sendVerifyCode(email, outcome.code);
         if (!sent.ok) {
           await updateStore((draft) => {
-            draft.pendingSignups = (draft.pendingSignups ?? []).filter((item) => item.email !== email);
+            draft.pendingSignups = (draft.pendingSignups ?? []).filter(
+              (item) => canonicalEmail(item.email) !== mailbox,
+            );
           });
           const message =
             sent.reason === "not_configured" ? MAIL_OFF_MESSAGE : verifyMailErrorMessage(sent.reason);
@@ -220,7 +233,7 @@ export async function POST(request: Request) {
 
     const jar = await cookies();
     jar.set(SESSION_COOKIE, freshRawSid, sessionCookieOptions());
-    const signedIn = readStore().users.find((item) => item.email === email);
+    const signedIn = findUserByMailbox(readStore().users, email);
     if (signedIn) {
       await rememberAccount(signedIn.id, freshSidHash);
       if (outcome.claimGuest && previousSidHash) {

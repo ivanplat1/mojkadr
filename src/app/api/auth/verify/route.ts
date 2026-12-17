@@ -3,10 +3,19 @@ import { randomBytes, randomInt, randomUUID } from "node:crypto";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 
-import { issueLoginProof, rememberAccount } from "@/lib/account-session";
+import { issueLoginProof, readAccountTicket, rememberAccount } from "@/lib/account-session";
 import { claimGuestJobsOnTicket } from "@/lib/load-job";
-import { normalizeEmail, safeNextPath, validEmail, validPassword } from "@/lib/input";
+import {
+  MAILBOX_TAKEN_MESSAGE,
+  canonicalEmail,
+  mailboxCollision,
+  normalizeEmail,
+  safeNextPath,
+  validEmail,
+  validPassword,
+} from "@/lib/input";
 import { hashSessionId, verifyPassword } from "@/lib/password";
+import { FREE_FRAMES_GONE_MESSAGE } from "@/lib/messages";
 import { attachSessionJobs } from "@/lib/policy";
 import {
   PayloadTooLargeError,
@@ -20,6 +29,8 @@ import {
   MAX_VERIFY_ATTEMPTS,
   MAX_VERIFY_SENDS,
   codesMatch,
+  freeFrameDailyLimit,
+  freeFramesGrantedToday,
   hashVerifyCode,
   welcomeGrant,
 } from "@/lib/spend-guards";
@@ -54,10 +65,11 @@ export async function POST(request: Request) {
   }
 
   const email = normalizeEmail(String(form.get("email") ?? ""));
+  const mailbox = canonicalEmail(email);
   const password = String(form.get("password") ?? "");
   const code = String(form.get("code") ?? "").trim();
   const resend = form.get("resend") === "1";
-  if (!validEmail(email) || !validPassword(password)) {
+  if (!validEmail(email) || !validEmail(mailbox) || !validPassword(password)) {
     return NextResponse.json({ message: VERIFY_FAILED }, { status: 400 });
   }
 
@@ -68,13 +80,14 @@ export async function POST(request: Request) {
     const issued = await updateStore((draft) => {
       const now = Date.now();
       const pending = (draft.pendingSignups ?? []).find(
-        (item) => item.email === email && Date.parse(item.expiresAt) > now,
+        (item) => canonicalEmail(item.email) === mailbox && Date.parse(item.expiresAt) > now,
       );
       if (!pending || pending.sends >= MAX_VERIFY_SENDS || !verifyPassword(password, pending.passwordHash)) {
         return null;
       }
       const nextCode = randomInt(0, 1_000_000).toString().padStart(6, "0");
-      pending.codeHash = hashVerifyCode(email, nextCode);
+      pending.email = mailbox;
+      pending.codeHash = hashVerifyCode(mailbox, nextCode);
       pending.sends += 1;
       pending.attempts = 0;
       return nextCode;
@@ -93,6 +106,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ verify: true });
   }
 
+  const carried = await readAccountTicket();
   const previousSidHash = viewer.sid;
   const freshRawSid = randomBytes(32).toString("hex");
   const freshSidHash = hashSessionId(freshRawSid);
@@ -100,40 +114,44 @@ export async function POST(request: Request) {
 
   const outcome = await updateStore((draft) => {
     const now = Date.now();
-    const pending = (draft.pendingSignups ?? []).find((item) => item.email === email);
+    const pending = (draft.pendingSignups ?? []).find((item) => canonicalEmail(item.email) === mailbox);
     if (!pending || Date.parse(pending.expiresAt) <= now) {
-      return { ok: false as const };
+      return { ok: false as const, reason: "failed" as const };
     }
     if (pending.attempts >= MAX_VERIFY_ATTEMPTS) {
-      draft.pendingSignups = (draft.pendingSignups ?? []).filter((item) => item.email !== email);
-      return { ok: false as const };
+      draft.pendingSignups = (draft.pendingSignups ?? []).filter((item) => canonicalEmail(item.email) !== mailbox);
+      return { ok: false as const, reason: "failed" as const };
     }
-    const codeOk = codesMatch(email, code, pending.codeHash);
+    const codeOk =
+      codesMatch(pending.email, code, pending.codeHash) || codesMatch(mailbox, code, pending.codeHash);
     const passwordOk = verifyPassword(password, pending.passwordHash);
     if (!codeOk || !passwordOk) {
       pending.attempts += 1;
-      return { ok: false as const };
+      return { ok: false as const, reason: "failed" as const };
     }
-    if (draft.users.some((item) => item.email === email)) {
-      draft.pendingSignups = (draft.pendingSignups ?? []).filter((item) => item.email !== email);
-      return { ok: false as const };
+    const known = carried ? [...draft.users, { email: carried.user.email }] : draft.users;
+    if (mailboxCollision(known, email)) {
+      draft.pendingSignups = (draft.pendingSignups ?? []).filter((item) => canonicalEmail(item.email) !== mailbox);
+      return { ok: false as const, reason: "taken" as const };
     }
 
-    const grant = welcomeGrant(draft.users.filter((item) => item.welcomeGranted).length);
+    const closed = freeFramesGrantedToday(draft) >= freeFrameDailyLimit(draft.freeFrameDailyLimit);
+    const grant = welcomeGrant({ mailboxAlreadyGranted: false, freeFramesClosed: closed });
     const userId = randomUUID();
     const proof = issueLoginProof(userId, password);
+    const verifiedAt = new Date().toISOString();
     const user = {
       id: userId,
-      email,
+      email: mailbox,
       passwordHash: pending.passwordHash,
       tokens: grant,
-      createdAt: new Date().toISOString(),
-      emailVerifiedAt: new Date().toISOString(),
+      createdAt: verifiedAt,
+      emailVerifiedAt: verifiedAt,
       ...(grant > 0 ? { welcomeGranted: true } : {}),
       ...(proof ? { loginProof: proof } : {}),
     };
     draft.users.push(user);
-    draft.pendingSignups = (draft.pendingSignups ?? []).filter((item) => item.email !== email);
+    draft.pendingSignups = (draft.pendingSignups ?? []).filter((item) => canonicalEmail(item.email) !== mailbox);
 
     let wasGuestSession = false;
     let alreadyClean = false;
@@ -158,19 +176,32 @@ export async function POST(request: Request) {
       userId: user.id,
       createdAt: new Date().toISOString(),
     });
-    return { ok: true as const, path: nextPath, userId: user.id, claimGuest: wasGuestSession, alreadyClean };
+    return {
+      ok: true as const,
+      path: nextPath,
+      userId: user.id,
+      claimGuest: wasGuestSession,
+      alreadyClean,
+      notice: grant > 0 ? null : FREE_FRAMES_GONE_MESSAGE,
+    };
   });
 
   if (!outcome.ok) {
+    if (outcome.reason === "taken") {
+      return NextResponse.json({ message: MAILBOX_TAKEN_MESSAGE }, { status: 409 });
+    }
     return NextResponse.json({ message: VERIFY_FAILED }, { status: 400 });
   }
 
   const jar = await cookies();
   jar.set(SESSION_COOKIE, freshRawSid, sessionCookieOptions());
-  const created = readStore().users.find((item) => item.email === email);
+  const created = readStore().users.find((item) => item.id === outcome.userId);
   if (created) await rememberAccount(created.id, freshSidHash);
   if (outcome.claimGuest && previousSidHash) {
     await claimGuestJobsOnTicket(previousSidHash, outcome.userId, outcome.alreadyClean);
+  }
+  if (outcome.notice) {
+    return NextResponse.json({ next: outcome.path, notice: outcome.notice });
   }
   return NextResponse.json({ next: outcome.path });
 }

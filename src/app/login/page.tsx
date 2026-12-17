@@ -21,9 +21,9 @@ export default async function LoginPage({ searchParams }: Props) {
           Регистрация и вход
         </h1>
         <p className="muted" style={{ marginTop: 0, marginBottom: 22 }}>
-          Новая почта подтверждается кодом из письма, и только после этого создаётся аккаунт. Подарок{" "}
-          <strong>{formatTokens(TOKENS.welcome)}</strong> — одно фото — получают первые подтверждённые аккаунты. Пробный
-          кадр остаётся в галерее, а водяной знак с него снимем.
+          Новая почта подтверждается кодом из письма, и только после этого создаётся аккаунт. После подтверждения
+          начисляется подарок <strong>{formatTokens(TOKENS.welcome)}</strong> — одно фото. Пробный кадр остаётся в
+          галерее, а водяной знак с него снимем.
         </p>
 
         <LoginForm nextPath={nextPath} />

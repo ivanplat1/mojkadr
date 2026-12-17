@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { TemplatePhotos } from "@/components/template-photos";
+import { FREE_FRAMES_GONE_MESSAGE } from "@/lib/messages";
 import { TOKENS } from "@/lib/policy";
 import { tokenCost } from "@/lib/pricing";
 import { paintArt } from "@/lib/catalog-edit";
@@ -26,7 +27,7 @@ export default async function TemplatePage({ params }: Props) {
 
   const viewer = await readViewer();
   const art = paintArt(artForTemplate(template), await readImageVersions());
-  const trialAvailable = !viewer.user && !viewer.trialUsed;
+  const trialAvailable = !viewer.user && !viewer.trialUsed && !viewer.freeFramesClosed;
   const cost = tokenCost(template.kind);
   const loginSet = `/login?next=${encodeURIComponent(`/create/${template.slug}?mode=set`)}`;
   const loginPhoto = `/login?next=${encodeURIComponent(`/create/${template.slug}`)}`;
@@ -168,8 +169,14 @@ export default async function TemplatePage({ params }: Props) {
           <div className="alert alert-info">
             {!viewer.user ? (
               <p>
-                После кода из письма первым аккаунтам начисляется <strong>{formatTokens(TOKENS.welcome)}</strong>.
-                Пробный кадр сохраняется и после входа открывается без водяного знака.
+                {viewer.freeFramesClosed ? (
+                  FREE_FRAMES_GONE_MESSAGE
+                ) : (
+                  <>
+                    После кода из письма начисляется <strong>{formatTokens(TOKENS.welcome)}</strong>. Пробный кадр
+                    сохраняется и после входа открывается без водяного знака.
+                  </>
+                )}
               </p>
             ) : (
               <p>

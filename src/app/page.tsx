@@ -57,7 +57,7 @@ const FAQ_ITEMS = [
   },
   {
     q: "Правда ли можно сделать первое фото бесплатно и до регистрации?",
-    a: `Да. Гость может выбрать образ, загрузить фото и сразу получить один пробный кадр с водяным знаком с этого подключения. До входа можно сделать ещё 2 варианта. При входе результат не пропадает: водяной знак снимается. После кода из письма первым аккаунтам начисляется ${TOKENS.welcome} токенов — это одно фото.`,
+    a: `Да. Гость может выбрать образ, загрузить фото и сразу получить один пробный кадр с водяным знаком с этого подключения. До входа можно сделать ещё 2 варианта. При входе результат не пропадает: водяной знак снимается. После кода из письма начисляется ${TOKENS.welcome} токенов — это одно фото.`,
   },
   {
     q: "Чем отличается одно фото от фотосессии?",
@@ -116,7 +116,7 @@ export default async function HomePage() {
             </div>
 
             <p className="hero-micro">
-              1-й кадр бесплатно с двумя вариантами · {formatTokens(TOKENS.welcome)} первым аккаунтам после подтверждения почты · JPG, PNG, WEBP, HEIC
+              1-й кадр бесплатно с двумя вариантами · {formatTokens(TOKENS.welcome)} после подтверждения почты · JPG, PNG, WEBP, HEIC
             </p>
           </div>
         </div>
@@ -175,7 +175,7 @@ export default async function HomePage() {
             </div>
             <div className="highlight-card">
               <p className="highlight-value">{formatTokens(TOKENS.welcome)}</p>
-              <p className="highlight-desc">Приветственный баланс на первую почту + чистое скачивание пробного кадра.</p>
+              <p className="highlight-desc">После подтверждения почты — одно фото. Пробный кадр скачивается без знака.</p>
             </div>
             <div className="highlight-card">
               <p className="highlight-value">Без промптов</p>
@@ -457,7 +457,7 @@ export default async function HomePage() {
               Одно фото стоит {formatTokens(TOKENS.photo)}, фотосессия из шести кадров — {formatTokens(TOKENS.photoshoot)}.
               Pro-качество на Nano Banana Pro стоит {formatTokens(TOKENS.photoPro)} за фото и {formatTokens(TOKENS.photoshootPro)} за набор.
               Пакет «Старт» за 499 ₽ даёт 20 фото (24,95 ₽ за кадр), пакет «Максимум» за 990 ₽ — 50 фото (19,80 ₽ за кадр).
-              После подтверждения почты первым аккаунтам начисляется {TOKENS.welcome} бесплатных токенов — одно фото.
+              После подтверждения почты начисляется {TOKENS.welcome} бесплатных токенов — одно фото.
             </p>
           </div>
 
