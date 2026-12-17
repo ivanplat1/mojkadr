@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 
 import { ModeratorCreateLook } from "@/components/moderator-create-look";
 import { ArtCanvas } from "@/components/template-artwork";
+import type { LookRecord, LookSource, SimilarLookView } from "@/lib/look-similarity";
 import {
   defaultSortDir,
   filterModeratorLooks,
@@ -76,6 +77,8 @@ function LookMedia({
 }
 
 export type ModeratorBrowserItem = ModeratorLookItem & {
+  summary: string;
+  source: LookSource;
   main: ArtPalette;
   sideTop: ArtPalette;
   sideBottom: ArtPalette;
@@ -88,6 +91,33 @@ export function ModeratorBrowser({ items }: { items: ModeratorBrowserItem[] }) {
   const [trendOnly, setTrendOnly] = useState(false);
   const [sort, setSort] = useState<ModeratorSort>("catalog");
   const [sortDir, setSortDir] = useState<ModeratorSortDir>(defaultSortDir("catalog"));
+  const [matches, setMatches] = useState<SimilarLookView[]>([]);
+  const reportMatches = useCallback((next: SimilarLookView[]) => {
+    setMatches(next);
+  }, []);
+
+  const looks = useMemo<LookRecord[]>(
+    () =>
+      items.map((item) => ({
+        slug: item.slug,
+        title: item.title,
+        summary: item.summary,
+        kind: item.kind,
+        audience: item.audience,
+        gender: item.gender,
+        shotCount: item.shotCount,
+        source: item.source,
+      })),
+    [items],
+  );
+
+  const highlighted = useMemo(() => {
+    const map = new Map<string, SimilarLookView & { top: boolean }>();
+    matches.forEach((match, index) => {
+      map.set(match.slug, { ...match, top: index === 0 });
+    });
+    return map;
+  }, [matches]);
 
   const visible = useMemo(() => {
     const filtered = filterModeratorLooks(items, {
@@ -108,7 +138,7 @@ export function ModeratorBrowser({ items }: { items: ModeratorBrowserItem[] }) {
         <p className="mod-count">
           Всего {items.length}: {photoCount} фото · {shootCount} фотосессий · на экране {visible.length}
         </p>
-        <ModeratorCreateLook />
+        <ModeratorCreateLook looks={looks} onMatches={reportMatches} />
       </div>
 
       <div className="catalog-filters mod-filters">
@@ -224,11 +254,25 @@ export function ModeratorBrowser({ items }: { items: ModeratorBrowserItem[] }) {
         {visible.map((item) => {
           const popularity = `${item.jobs} ген. · ${item.users} чел · ${item.photos} фото`;
           const kindText = item.kind === "photoshoot" ? `${kindLabel.photoshoot} · ${item.shotCount} кадр.` : kindLabel.photo;
+          const flag = highlighted.get(item.slug);
+          const tileClass = [
+            "mod-tile",
+            flag?.exactTitle ? "is-duplicate" : "",
+            flag && !flag.exactTitle ? "is-similar" : "",
+            flag?.top ? "is-top" : "",
+          ]
+            .filter(Boolean)
+            .join(" ");
           return (
-            <li key={item.slug} className="mod-tile">
+            <li key={item.slug} id={`mod-look-${item.slug}`} className={tileClass}>
               <Link className="mod-tile-media" href={`/moderator/${item.slug}`} aria-label={`Открыть «${item.title}»`}>
                 <LookMedia item={item} />
                 <span className={`mod-tile-badge${item.kind === "photoshoot" ? " is-shoot" : ""}`}>{kindText}</span>
+                {flag ? (
+                  <span className={`mod-tile-flag${flag.exactTitle ? " is-duplicate" : ""}`}>
+                    {flag.exactTitle ? "То же название" : `Похож на ${flag.percent}%`}
+                  </span>
+                ) : null}
               </Link>
               <div className="mod-tile-foot">
                 <div className="mod-tile-copy">

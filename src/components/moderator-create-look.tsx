@@ -1,12 +1,55 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { LOOK_FIELD_LABELS, LOOK_PROMPT_PLACEHOLDER, parseLookPrompt } from "@/lib/look-prompt";
-import type { Audience, TemplateKind } from "@/lib/templates";
+import {
+  createLookFingerprint,
+  findSimilarLooks,
+  type LookRecord,
+  type SimilarLookView,
+} from "@/lib/look-similarity";
+import { audienceLabel, genderLabel, kindLabel, type Audience, type TemplateKind } from "@/lib/templates";
 
-export function ModeratorCreateLook() {
+const SHOWN_MATCHES = 4;
+
+function readMatches(value: unknown): SimilarLookView[] {
+  if (!Array.isArray(value)) return [];
+  const matches: SimilarLookView[] = [];
+  for (const item of value) {
+    if (!item || typeof item !== "object") continue;
+    const record = item as Record<string, unknown>;
+    if (typeof record.slug !== "string" || typeof record.title !== "string") continue;
+    const kind = record.kind === "photoshoot" ? "photoshoot" : "photo";
+    const audience = record.audience === "couple" || record.audience === "family" ? record.audience : "self";
+    const gender = record.gender === "male" || record.gender === "female" ? record.gender : undefined;
+    const shotCount = typeof record.shotCount === "number" && Number.isFinite(record.shotCount) ? record.shotCount : 1;
+    const percent = typeof record.percent === "number" && Number.isFinite(record.percent) ? record.percent : 0;
+    matches.push({
+      slug: record.slug,
+      title: record.title,
+      summary: typeof record.summary === "string" ? record.summary : "",
+      kind,
+      audience,
+      gender,
+      shotCount,
+      source: record.source === "moderator" ? "moderator" : "catalog",
+      percent,
+      exactTitle: record.exactTitle === true,
+    });
+  }
+  return matches;
+}
+
+export function ModeratorCreateLook({
+  looks,
+  onMatches,
+}: {
+  looks: readonly LookRecord[];
+  onMatches?: (matches: SimilarLookView[]) => void;
+}) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [prompt, setPrompt] = useState("");
@@ -20,6 +63,33 @@ export function ModeratorCreateLook() {
   const [shotCount, setShotCount] = useState(4);
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
+  const [remote, setRemote] = useState<{ key: string; matches: SimilarLookView[] } | null>(null);
+  const [confirmed, setConfirmed] = useState(false);
+
+  const draft = useMemo(
+    () => createLookFingerprint({ title, summary, kind, audience, gender, shotCount }),
+    [title, summary, kind, audience, gender, shotCount],
+  );
+  const draftKey = `${draft.title}\u0000${draft.summary}\u0000${draft.kind}\u0000${draft.audience}\u0000${draft.gender ?? ""}\u0000${draft.shotCount}`;
+  const localMatches = useMemo(
+    () => findSimilarLooks(draft, looks, { requireSubstance: true }),
+    [draft, looks],
+  );
+  const shown = remote && remote.key === draftKey ? remote.matches : localMatches;
+  const matchKey = shown.map((item) => `${item.slug}:${item.percent}:${item.exactTitle ? 1 : 0}`).join("|");
+  const [seenMatchKey, setSeenMatchKey] = useState(matchKey);
+  if (seenMatchKey !== matchKey) {
+    setSeenMatchKey(matchKey);
+    setConfirmed(false);
+  }
+
+  const duplicate = shown.some((item) => item.exactTitle);
+  const needsConfirm = !duplicate && shown.length > 0;
+  const blocked = duplicate || (needsConfirm && !confirmed);
+
+  useEffect(() => {
+    onMatches?.(open ? shown : []);
+  }, [onMatches, open, shown]);
 
   function reset() {
     setPrompt("");
@@ -32,6 +102,8 @@ export function ModeratorCreateLook() {
     setTrend(false);
     setShotCount(4);
     setMessage("");
+    setRemote(null);
+    setConfirmed(false);
   }
 
   function applyPrompt() {
@@ -52,6 +124,7 @@ export function ModeratorCreateLook() {
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
+    if (blocked) return;
     setPending(true);
     setMessage("");
     try {
@@ -66,9 +139,25 @@ export function ModeratorCreateLook() {
           gender: audience === "self" ? gender || undefined : undefined,
           trend,
           shotCount: kind === "photoshoot" ? shotCount : 1,
+          confirmSimilar: needsConfirm && confirmed,
         }),
       });
-      const payload = (await response.json().catch(() => null)) as { message?: string; slug?: string } | null;
+      const payload = (await response.json().catch(() => null)) as {
+        message?: string;
+        slug?: string;
+        code?: string;
+        matches?: unknown;
+      } | null;
+      if (payload?.code === "duplicate_title" || payload?.code === "similar") {
+        const matches = readMatches(payload.matches);
+        if (matches.length > 0) {
+          setRemote({ key: draftKey, matches });
+          setMessage("");
+        } else {
+          setMessage(payload.message || "Похожий образ уже есть.");
+        }
+        return;
+      }
       if (!response.ok || !payload?.slug) {
         setMessage(payload?.message || "Не получилось создать образ.");
         return;
@@ -83,6 +172,9 @@ export function ModeratorCreateLook() {
       setPending(false);
     }
   }
+
+  const closest = shown[0];
+  const listed = shown.slice(0, SHOWN_MATCHES);
 
   return (
     <div className="mod-create">
@@ -116,10 +208,12 @@ export function ModeratorCreateLook() {
           <label htmlFor="mod-create-title">Название</label>
           <input
             id="mod-create-title"
-            className="field-input"
+            className={`field-input${duplicate ? " is-invalid" : ""}`}
             value={title}
             maxLength={80}
             required
+            aria-invalid={duplicate || undefined}
+            aria-describedby={shown.length > 0 ? "mod-create-similar" : undefined}
             onChange={(event) => setTitle(event.target.value)}
           />
 
@@ -196,12 +290,58 @@ export function ModeratorCreateLook() {
             Показать в трендах
           </label>
 
+          {shown.length > 0 ? (
+            <div id="mod-create-similar" className={`mod-similar${duplicate ? " is-duplicate" : ""}`} role="alert">
+              <p className="mod-similar-title">
+                {duplicate ? "Такое название уже есть" : `Похожий образ уже есть${closest ? ` · ${closest.percent}%` : ""}`}
+              </p>
+              <ul className="mod-similar-list">
+                {listed.map((match, index) => (
+                  <li key={match.slug} className={`mod-similar-item${index === 0 ? " is-top" : ""}`}>
+                    <Link href={`/moderator/${match.slug}`}>«{match.title}»</Link>
+                    <span className="mod-similar-percent">{match.exactTitle ? "то же название" : `${match.percent}%`}</span>
+                    <span className="mod-similar-meta">
+                      {match.source === "moderator" ? "создан модератором" : "в каталоге"}
+                      {" · "}
+                      {kindLabel[match.kind]}
+                      {" · "}
+                      {audienceLabel[match.audience]}
+                      {match.gender ? ` · ${genderLabel[match.gender]}` : ""}
+                      {" · "}
+                      {match.shotCount} кадр.
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              {shown.length > listed.length ? <p className="mod-similar-more">Ещё {shown.length - listed.length}.</p> : null}
+              {duplicate ? (
+                <p className="mod-similar-more">Сохранить с тем же названием нельзя.</p>
+              ) : (
+                <label className="mod-create-check" htmlFor="mod-create-confirm">
+                  <input
+                    id="mod-create-confirm"
+                    type="checkbox"
+                    checked={confirmed}
+                    onChange={(event) => setConfirmed(event.target.checked)}
+                  />
+                  Это другой образ — сохранить всё равно
+                </label>
+              )}
+            </div>
+          ) : null}
+
           <div className="mod-photo-actions">
             <button className="btn btn-outline" type="button" disabled={pending} onClick={() => setOpen(false)}>
               Отмена
             </button>
-            <button className="btn btn-rose" type="submit" disabled={pending}>
-              {pending ? "Создаём…" : "Создать и открыть"}
+            <button className="btn btn-rose" type="submit" disabled={pending || blocked}>
+              {pending
+                ? "Создаём…"
+                : duplicate
+                  ? "Название уже есть"
+                  : needsConfirm && !confirmed
+                    ? "Подтвердите сохранение"
+                    : "Создать и открыть"}
             </button>
           </div>
           {message ? <p className="mod-note">{message}</p> : null}
