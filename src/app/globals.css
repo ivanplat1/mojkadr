@@ -3299,6 +3299,11 @@ input {
   font-size: 1.05rem;
 }
 
+.mod-create-prompt {
+  min-height: 220px;
+  line-height: 1.45;
+}
+
 .mod-create-row {
   display: grid;
   grid-template-columns: 1fr 1fr;

@@ -3,11 +3,14 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { LOOK_FIELD_LABELS, LOOK_PROMPT_PLACEHOLDER, parseLookPrompt } from "@/lib/look-prompt";
 import type { Audience, TemplateKind } from "@/lib/templates";
 
 export function ModeratorCreateLook() {
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const [prompt, setPrompt] = useState("");
+  const [promptNote, setPromptNote] = useState("");
   const [title, setTitle] = useState("");
   const [summary, setSummary] = useState("");
   const [kind, setKind] = useState<TemplateKind>("photo");
@@ -19,6 +22,8 @@ export function ModeratorCreateLook() {
   const [message, setMessage] = useState("");
 
   function reset() {
+    setPrompt("");
+    setPromptNote("");
     setTitle("");
     setSummary("");
     setKind("photo");
@@ -27,6 +32,22 @@ export function ModeratorCreateLook() {
     setTrend(false);
     setShotCount(4);
     setMessage("");
+  }
+
+  function applyPrompt() {
+    const parsed = parseLookPrompt(prompt);
+    if ("error" in parsed) {
+      setPromptNote(parsed.error);
+      return;
+    }
+    if (parsed.fields.title !== undefined) setTitle(parsed.fields.title);
+    if (parsed.fields.summary !== undefined) setSummary(parsed.fields.summary);
+    if (parsed.fields.kind !== undefined) setKind(parsed.fields.kind);
+    if (parsed.fields.audience !== undefined) setAudience(parsed.fields.audience);
+    if (parsed.fields.gender !== undefined) setGender(parsed.fields.gender);
+    if (parsed.fields.trend !== undefined) setTrend(parsed.fields.trend);
+    if (parsed.fields.shotCount !== undefined) setShotCount(parsed.fields.shotCount);
+    setPromptNote(parsed.warnings.length > 0 ? `Поля заполнены. ${parsed.warnings.join(" ")}` : "Поля заполнены.");
   }
 
   async function submit(event: React.FormEvent) {
@@ -72,6 +93,26 @@ export function ModeratorCreateLook() {
       {open ? (
         <form className="mod-create-form" onSubmit={submit}>
           <h2>Новый образ</h2>
+          <label htmlFor="mod-create-prompt">Промпт</label>
+          <textarea
+            id="mod-create-prompt"
+            className="field-input mod-area mod-create-prompt"
+            value={prompt}
+            maxLength={4000}
+            placeholder={LOOK_PROMPT_PLACEHOLDER}
+            aria-describedby="mod-create-prompt-hint"
+            onChange={(event) => setPrompt(event.target.value)}
+          />
+          <p id="mod-create-prompt-hint" className="mod-note">
+            Каждая строка — подпись и значение: {Object.values(LOOK_FIELD_LABELS).join(", ")}.
+          </p>
+          <div className="mod-photo-actions">
+            <button className="btn btn-outline" type="button" disabled={pending} onClick={applyPrompt}>
+              Заполнить поля
+            </button>
+          </div>
+          {promptNote ? <p className="mod-note">{promptNote}</p> : null}
+
           <label htmlFor="mod-create-title">Название</label>
           <input
             id="mod-create-title"
