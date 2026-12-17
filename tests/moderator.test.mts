@@ -9,6 +9,7 @@ import {
   mergeTemplate,
   moderatorSameOrigin,
   paintArt,
+  parseCreateTemplate,
   parseTemplateEdit,
   rollupGenerations,
   userStats,
@@ -141,4 +142,27 @@ test("фильтр и сортировка модератора отличают
   assert.equal(sortModeratorLooks(rows, "users").map((item) => item.slug).join(), "b,a");
   assert.equal(sortModeratorLooks(rows, "added").map((item) => item.slug).join(), "b,a");
   assert.equal(sortModeratorLooks(rows, "changed").map((item) => item.slug).join(), "b,a");
+});
+
+test("форма нового образа принимает фотосессию от 3 до 10 кадров", () => {
+  const body = {
+    title: "Зимний свет",
+    summary: "Портрет у окна в тёплом свете.",
+    kind: "photoshoot",
+    audience: "self",
+    gender: "female",
+    trend: false,
+  };
+  const three = parseCreateTemplate({ ...body, shotCount: 3 });
+  assert.equal("error" in three, false);
+  if (!("error" in three)) assert.equal(three.shotCount, 3);
+  const ten = parseCreateTemplate({ ...body, shotCount: 10 });
+  assert.equal("error" in ten, false);
+  if (!("error" in ten)) assert.equal(ten.shotCount, 10);
+  const low = parseCreateTemplate({ ...body, shotCount: 2 });
+  const high = parseCreateTemplate({ ...body, shotCount: 11 });
+  assert.equal("error" in low, true);
+  assert.equal("error" in high, true);
+  if ("error" in low) assert.match(low.error, /от 3 до 10/);
+  if ("error" in high) assert.match(high.error, /от 3 до 10/);
 });

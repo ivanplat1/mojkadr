@@ -7,7 +7,7 @@ import {
   StepUploadIllustration,
 } from "@/components/step-illustrations";
 import { ArtCanvas } from "@/components/template-artwork";
-import { TOKENS } from "@/lib/policy";
+import { PHOTOSHOOT_SHOTS_MAX, PHOTOSHOOT_SHOTS_MIN, TOKENS } from "@/lib/policy";
 import { PACKS, formatRub, rubForTokens } from "@/lib/pricing";
 import { paintArt } from "@/lib/catalog-edit";
 import { readImageVersions } from "@/lib/catalog-store";
@@ -61,7 +61,7 @@ const FAQ_ITEMS = [
   },
   {
     q: "Чем отличается одно фото от фотосессии?",
-    a: "Одиночное фото — это один готовый кадр за 10 токенов. Фотосессия — целая серия из 6 кадров одного образа в разных ракурсах и позах с одной загрузки за 60 токенов.",
+    a: `Одиночное фото — это один готовый кадр за ${TOKENS.photo} токенов. Фотосессия — серия одного образа от ${PHOTOSHOOT_SHOTS_MIN} до ${PHOTOSHOOT_SHOTS_MAX} кадров с одной загрузки, по ${TOKENS.photo} токенов за кадр. Шесть кадров по умолчанию стоят ${TOKENS.photoshoot} токенов.`,
   },
   {
     q: "Нужно ли придумывать и писать текстовые промпты?",
@@ -454,8 +454,10 @@ export default async function HomePage() {
           <div className="section-header">
             <h2>Тарифы и токены</h2>
             <p>
-              Одно фото стоит {formatTokens(TOKENS.photo)}, фотосессия из шести кадров — {formatTokens(TOKENS.photoshoot)}.
-              Pro-качество на Nano Banana Pro стоит {formatTokens(TOKENS.photoPro)} за фото и {formatTokens(TOKENS.photoshootPro)} за набор.
+              Одно фото стоит {formatTokens(TOKENS.photo)}. Фотосессия — от {PHOTOSHOOT_SHOTS_MIN} до {PHOTOSHOOT_SHOTS_MAX}{" "}
+              кадров, по {formatTokens(TOKENS.photo)} за кадр; шесть кадров по умолчанию стоят {formatTokens(TOKENS.photoshoot)}.
+              Pro-качество удваивает цену кадра: {formatTokens(TOKENS.photoPro)} за фото и {formatTokens(TOKENS.photoPro)} за
+              каждый кадр набора.
               Пакет «Старт» за 499 ₽ даёт 20 фото (24,95 ₽ за кадр), пакет «Максимум» за 990 ₽ — 50 фото (19,80 ₽ за кадр).
               После подтверждения почты начисляется {TOKENS.welcome} бесплатных токенов — одно фото.
             </p>

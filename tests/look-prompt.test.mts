@@ -14,7 +14,7 @@ test("пример с подписями заполняет все поля фо
   assert.equal(parsed.fields.kind, "photo");
   assert.equal(parsed.fields.audience, "self");
   assert.equal(parsed.fields.gender, "female");
-  assert.equal(parsed.fields.shotCount, 4);
+  assert.equal(parsed.fields.shotCount, 6);
   assert.equal(parsed.fields.trend, false);
   assert.deepEqual(parsed.warnings, []);
 });
@@ -65,6 +65,22 @@ ${LOOK_FIELD_LABELS.trend}: да
   assert.equal(parsed.fields.trend, true);
   assert.equal(parsed.warnings.length, 1);
   assert.match(parsed.warnings[0] ?? "", /до первой подписи/);
+});
+
+test("число кадров фотосессии принимается от 3 до 10", () => {
+  for (const count of [3, 6, 10]) {
+    const parsed = parseLookPrompt(`${LOOK_FIELD_LABELS.shotCount}: ${count}`);
+    assert.ok(!("error" in parsed));
+    if ("error" in parsed) return;
+    assert.equal(parsed.fields.shotCount, count);
+  }
+  for (const count of [2, 11]) {
+    const parsed = parseLookPrompt(`${LOOK_FIELD_LABELS.title}: Образ\n${LOOK_FIELD_LABELS.shotCount}: ${count}`);
+    assert.ok(!("error" in parsed));
+    if ("error" in parsed) return;
+    assert.equal(parsed.fields.shotCount, undefined);
+    assert.match(parsed.warnings.join(" "), /от 3 до 10/);
+  }
 });
 
 test("неизвестное значение не затирает остальные поля", () => {

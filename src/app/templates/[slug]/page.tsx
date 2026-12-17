@@ -4,7 +4,14 @@ import { notFound } from "next/navigation";
 
 import { TemplatePhotos } from "@/components/template-photos";
 import { FREE_FRAMES_GONE_MESSAGE } from "@/lib/messages";
-import { TOKENS } from "@/lib/policy";
+import {
+  PHOTOSHOOT_SHOTS_MAX,
+  PHOTOSHOOT_SHOTS_MIN,
+  SHOTS_IN_SET,
+  TOKENS,
+  isPhotoshootShotCount,
+  photoshootTokenCost,
+} from "@/lib/policy";
 import { tokenCost } from "@/lib/pricing";
 import { paintArt } from "@/lib/catalog-edit";
 import { readImageVersions } from "@/lib/catalog-store";
@@ -12,7 +19,7 @@ import { loadTemplate } from "@/lib/live-catalog";
 import { artForTemplate } from "@/lib/template-art";
 import { audienceLabel, genderLabel, kindLabel } from "@/lib/templates";
 import { readViewer } from "@/lib/viewer";
-import { formatTokens } from "@/lib/words";
+import { formatFrames, formatTokens } from "@/lib/words";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -28,7 +35,8 @@ export default async function TemplatePage({ params }: Props) {
   const viewer = await readViewer();
   const art = paintArt(artForTemplate(template), await readImageVersions());
   const trialAvailable = !viewer.user && !viewer.trialUsed && !viewer.freeFramesClosed;
-  const cost = tokenCost(template.kind);
+  const seriesFrames = isPhotoshootShotCount(template.shots.length) ? template.shots.length : SHOTS_IN_SET;
+  const cost = template.kind === "photoshoot" ? photoshootTokenCost(seriesFrames) : tokenCost("photo");
   const loginSet = `/login?next=${encodeURIComponent(`/create/${template.slug}?mode=set`)}`;
   const loginPhoto = `/login?next=${encodeURIComponent(`/create/${template.slug}`)}`;
 
@@ -102,7 +110,7 @@ export default async function TemplatePage({ params }: Props) {
           />
 
           <h2 className="display-title" style={{ fontSize: "1.55rem", marginTop: 24 }}>
-            {template.kind === "photoshoot" ? "Какие 6 кадров входят в серию" : "Композиция кадра"}
+            {template.kind === "photoshoot" ? `Какие ${formatFrames(template.shots.length)} входят в серию` : "Композиция кадра"}
           </h2>
 
           <ol className="detail-shots-list">
@@ -122,7 +130,11 @@ export default async function TemplatePage({ params }: Props) {
             <div>
               <strong>{formatTokens(cost)}</strong>
               <br />
-              <span>{template.kind === "photoshoot" ? "За всю серию из 6 фото" : "За готовый кадр после входа"}</span>
+              <span>
+                {template.kind === "photoshoot"
+                  ? `За серию из ${seriesFrames} фото. На сборке можно выбрать от ${PHOTOSHOOT_SHOTS_MIN} до ${PHOTOSHOOT_SHOTS_MAX}.`
+                  : "За готовый кадр после входа"}
+              </span>
             </div>
             {trialAvailable ? <span className="pack-price-chip">1-е фото бесплатно</span> : null}
           </div>
@@ -150,7 +162,7 @@ export default async function TemplatePage({ params }: Props) {
               <>
                 {viewer.user ? (
                   <Link className="btn btn-rose btn-lg" href={`/create/${template.slug}?mode=set`}>
-                    Собрать 6 фото за {formatTokens(TOKENS.photoshoot)}
+                    Собрать {seriesFrames} фото за {formatTokens(cost)}
                   </Link>
                 ) : (
                   <Link className="btn btn-rose btn-lg" href={loginSet}>
@@ -181,9 +193,13 @@ export default async function TemplatePage({ params }: Props) {
             ) : (
               <p>
                 Сейчас на вашем балансе <strong>{formatTokens(viewer.user.tokens)}</strong>.{" "}
-                {viewer.user.tokens < cost ? (
+                {viewer.user.tokens < (template.kind === "photoshoot" ? photoshootTokenCost(PHOTOSHOOT_SHOTS_MIN) : cost) ? (
                   <>
                     Не хватает на этот образ — посмотрите <Link href="/pricing" style={{ color: "var(--rose-600)", textDecoration: "underline" }}>пакеты токенов</Link>.
+                  </>
+                ) : template.kind === "photoshoot" && viewer.user.tokens < cost ? (
+                  <>
+                    На серию из {seriesFrames} фото нужно {formatTokens(cost)}. Меньше кадров можно выбрать на сборке.
                   </>
                 ) : (
                   "Баланса хватает для запуска."

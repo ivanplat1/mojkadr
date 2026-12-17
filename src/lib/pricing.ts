@@ -1,4 +1,4 @@
-import { TOKENS } from "./policy";
+import { SHOTS_IN_SET, TOKENS, isPhotoshootShotCount, photoshootTokenCost } from "./policy";
 
 export type TokenPack = {
   id: string;
@@ -41,8 +41,10 @@ export function formatRub(value: number): string {
   })} ₽`;
 }
 
-export function tokenCost(kind: "photo" | "photoshoot"): number {
-  return kind === "photo" ? TOKENS.photo : TOKENS.photoshoot;
+export function tokenCost(kind: "photo" | "photoshoot", frames?: number): number {
+  if (kind === "photo") return TOKENS.photo;
+  const count = frames !== undefined && isPhotoshootShotCount(frames) ? frames : SHOTS_IN_SET;
+  return photoshootTokenCost(count);
 }
 
 export function findPack(id: string): TokenPack | undefined {

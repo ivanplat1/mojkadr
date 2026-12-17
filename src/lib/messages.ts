@@ -1,4 +1,4 @@
-import type { JobMode, StartDecision } from "./policy";
+import { photoshootRangeMessage, type JobMode, type StartDecision } from "./policy";
 import { formatTokens } from "./words";
 
 export function resultLede(input: {
@@ -23,7 +23,9 @@ export const FREE_FRAMES_GONE_MESSAGE = "Бесплатные кадры на с
 export function startErrorMessage(decision: Extract<StartDecision, { ok: false }>): string {
   switch (decision.reason) {
     case "need_account":
-      return "Набор из 6 фото открывается после входа. Один кадр из этого образа можно собрать бесплатно и с водяным знаком.";
+      return "Фотосессия открывается после входа. Один кадр из этого образа можно собрать бесплатно и с водяным знаком.";
+    case "shot_count":
+      return photoshootRangeMessage();
     case "trial_used":
       return "Бесплатное фото с этого подключения уже собрано. Войдите, чтобы продолжить за токены.";
     case "free_frames_closed":

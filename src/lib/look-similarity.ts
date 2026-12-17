@@ -1,3 +1,4 @@
+import { PHOTOSHOOT_SHOTS_MAX, PHOTOSHOOT_SHOTS_MIN } from "./policy";
 import type { Audience, Gender, TemplateKind } from "./templates";
 
 /**
@@ -131,7 +132,7 @@ export function createLookFingerprint(input: {
     kind: input.kind,
     audience: input.audience,
     gender: input.audience === "self" ? gender : undefined,
-    shotCount: input.kind === "photo" ? 1 : Math.min(8, Math.max(2, raw)),
+    shotCount: input.kind === "photo" ? 1 : Math.min(PHOTOSHOOT_SHOTS_MAX, Math.max(PHOTOSHOOT_SHOTS_MIN, raw)),
   };
 }
 

@@ -4,6 +4,8 @@
  * and gender use the same words as the form's options.
  */
 
+import { PHOTOSHOOT_SHOTS_MAX, PHOTOSHOOT_SHOTS_MIN, SHOTS_IN_SET } from "./policy";
+
 export const LOOK_FIELD_LABELS = {
   title: "Название",
   summary: "Короткое описание",
@@ -60,7 +62,7 @@ export const LOOK_PROMPT_PLACEHOLDER = [
   `${LOOK_FIELD_LABELS.kind}: ${KIND_OPTIONS[0].label}`,
   `${LOOK_FIELD_LABELS.audience}: ${AUDIENCE_OPTIONS[0].label}`,
   `${LOOK_FIELD_LABELS.gender}: ${GENDER_OPTIONS[0].label}`,
-  `${LOOK_FIELD_LABELS.shotCount}: 4`,
+  `${LOOK_FIELD_LABELS.shotCount}: ${SHOTS_IN_SET}`,
   `${LOOK_FIELD_LABELS.trend}: нет`,
 ].join("\n");
 
@@ -154,7 +156,7 @@ function parseShotCount(value: string): number | null {
   const match = text.match(/^(\d{1,2})(?:\s*кадр(?:а|ов)?)?$/);
   if (!match) return null;
   const count = Number(match[1]);
-  if (count < 2 || count > 8) return null;
+  if (count < PHOTOSHOOT_SHOTS_MIN || count > PHOTOSHOOT_SHOTS_MAX) return null;
   return count;
 }
 
@@ -251,7 +253,7 @@ export function parseLookPrompt(raw: string): LookPromptParsed | { error: string
     if (section.key === "shotCount") {
       const shotCount = parseShotCount(value);
       if (shotCount === null) {
-        warnings.push(`${quote(label)}: не понял ${quote(value)}. Нужно число от 2 до 8.`);
+        warnings.push(`${quote(label)}: не понял ${quote(value)}. Нужно число от ${PHOTOSHOOT_SHOTS_MIN} до ${PHOTOSHOOT_SHOTS_MAX}.`);
         continue;
       }
       fields.shotCount = shotCount;

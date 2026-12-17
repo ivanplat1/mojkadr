@@ -9,7 +9,7 @@ import { formatTokens } from "@/lib/words";
 
 export function TemplateCard({ template, imageVersions = {} }: { template: Template; imageVersions?: Record<string, string> }) {
   const art = paintArt(artForTemplate(template), imageVersions);
-  const cost = tokenCost(template.kind);
+  const cost = tokenCost(template.kind, template.shots.length);
 
   return (
     <Link className="template-tile" href={`/templates/${template.slug}`}>

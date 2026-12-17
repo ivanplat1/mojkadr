@@ -1,3 +1,4 @@
+import { PHOTOSHOOT_SHOTS_MAX, PHOTOSHOOT_SHOTS_MIN, photoshootRangeMessage } from "./policy";
 import type { Template, TemplateShot } from "./templates";
 import type { TemplateArt } from "./template-art";
 
@@ -96,8 +97,8 @@ export function parseCreateTemplate(body: unknown): CreateTemplateInput | { erro
   const trend = Boolean(record.trend);
   const shotCountRaw = typeof record.shotCount === "number" ? record.shotCount : Number(record.shotCount);
   const shotCount = kind === "photo" ? 1 : Math.floor(shotCountRaw);
-  if (kind === "photoshoot" && (!Number.isFinite(shotCount) || shotCount < 2 || shotCount > 8)) {
-    return { error: "В фотосессии нужно от 2 до 8 кадров." };
+  if (kind === "photoshoot" && (!Number.isFinite(shotCount) || shotCount < PHOTOSHOOT_SHOTS_MIN || shotCount > PHOTOSHOOT_SHOTS_MAX)) {
+    return { error: photoshootRangeMessage() };
   }
   const slug = typeof record.slug === "string" ? record.slug.trim().toLowerCase() : undefined;
   return { title, summary, kind, audience, gender, trend, shotCount, slug };

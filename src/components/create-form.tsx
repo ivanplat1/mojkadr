@@ -49,18 +49,31 @@ export function CreateForm(props: {
   max: number;
   submitLabel: string;
   crossBorder?: boolean;
-  proChoice?: { base: number; pro: number; balance: number; kind: "photo" | "set" };
+  proChoice?: { base: number; pro: number; balance: number };
+  frameChoice?: {
+    min: number;
+    max: number;
+    initial: number;
+    baseEach: number;
+    proEach: number;
+    balance: number;
+  };
 }) {
+  const [shotCount, setShotCount] = useState(props.frameChoice?.initial ?? 6);
   const [pro, setPro] = useState(false);
-  const proCost = props.proChoice && pro ? props.proChoice.pro : null;
-  const short = Boolean(props.proChoice && proCost !== null && props.proChoice.balance < proCost);
+  const frameCost = props.frameChoice ? shotCount * (pro ? props.frameChoice.proEach : props.frameChoice.baseEach) : null;
+  const proCost = props.frameChoice ? shotCount * props.frameChoice.proEach : props.proChoice && pro ? props.proChoice.pro : null;
+  const balance = props.frameChoice?.balance ?? props.proChoice?.balance ?? 0;
+  const short = frameCost !== null ? balance < frameCost : Boolean(props.proChoice && proCost !== null && props.proChoice.balance < proCost);
   const buttonLabel =
-    !props.proChoice || !pro
-      ? props.submitLabel
-      : short
-        ? `Нужно ${formatTokens(props.proChoice.pro)}, на балансе ${formatTokens(props.proChoice.balance)}`
-        : props.proChoice.kind === "set"
-          ? `Списать ${formatTokens(props.proChoice.pro)} и собрать 6 фото`
+    props.frameChoice && frameCost !== null
+      ? short
+        ? `Нужно ${formatTokens(frameCost)}, на балансе ${formatTokens(balance)}`
+        : `Списать ${formatTokens(frameCost)} и собрать ${shotCount} фото`
+      : !props.proChoice || !pro
+        ? props.submitLabel
+        : short
+          ? `Нужно ${formatTokens(props.proChoice.pro)}, на балансе ${formatTokens(props.proChoice.balance)}`
           : `Списать ${formatTokens(props.proChoice.pro)} и собрать фото`;
   const [age, setAge] = useState("");
   const [wish, setWish] = useState("");
@@ -237,14 +250,43 @@ export function CreateForm(props: {
         </div>
       </fieldset>
 
-      {props.proChoice ? (
+      {props.frameChoice ? (
+        <label className="frame-count" htmlFor="shot-count">
+          <span>
+            <strong>Число кадров</strong>
+            <span>
+              От {props.frameChoice.min} до {props.frameChoice.max} · {formatTokens(props.frameChoice.baseEach)} за кадр
+            </span>
+          </span>
+          <select
+            id="shot-count"
+            name="shotCount"
+            className="field-input"
+            value={shotCount}
+            onChange={(event) => setShotCount(Number(event.target.value))}
+          >
+            {Array.from({ length: props.frameChoice.max - props.frameChoice.min + 1 }, (_, index) => props.frameChoice!.min + index).map(
+              (count) => (
+                <option key={count} value={count}>
+                  {count}
+                </option>
+              ),
+            )}
+          </select>
+        </label>
+      ) : null}
+
+      {props.frameChoice || props.proChoice ? (
         <label className="quality-switch">
           <input name="pro" type="checkbox" checked={pro} onChange={(event) => setPro(event.target.checked)} />
           <span className="quality-track" aria-hidden="true" />
           <span>
             <strong>Pro-качество</strong>
             <span>
-              Nano Banana Pro · {formatTokens(props.proChoice.pro)} вместо {formatTokens(props.proChoice.base)}
+              Nano Banana Pro ·{" "}
+              {props.frameChoice
+                ? `${formatTokens(shotCount * props.frameChoice.proEach)} вместо ${formatTokens(shotCount * props.frameChoice.baseEach)}`
+                : `${formatTokens(props.proChoice!.pro)} вместо ${formatTokens(props.proChoice!.base)}`}
             </span>
           </span>
         </label>

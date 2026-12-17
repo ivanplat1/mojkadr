@@ -5,9 +5,15 @@ import { notFound } from "next/navigation";
 import { CreateForm } from "@/components/create-form";
 import { ArtCanvas } from "@/components/template-artwork";
 import { FREE_FRAMES_GONE_MESSAGE } from "@/lib/messages";
-import { TOKENS } from "@/lib/policy";
+import {
+  PHOTOSHOOT_SHOTS_MAX,
+  PHOTOSHOOT_SHOTS_MIN,
+  SHOTS_IN_SET,
+  TOKENS,
+  isPhotoshootShotCount,
+  photoshootTokenCost,
+} from "@/lib/policy";
 import { readProviderConfig } from "@/lib/provider-config";
-import { tokenCost } from "@/lib/pricing";
 import { paintArt } from "@/lib/catalog-edit";
 import { readImageVersions } from "@/lib/catalog-store";
 import { loadTemplate } from "@/lib/live-catalog";
@@ -42,6 +48,7 @@ export default async function CreatePage({ params, searchParams }: Props) {
         : "photo";
 
   const trialAvailable = !viewer.user && !viewer.trialUsed && !viewer.freeFramesClosed;
+  const seriesFrames = isPhotoshootShotCount(template.shots.length) ? template.shots.length : SHOTS_IN_SET;
   let block: string | null = null;
   let submitLabel = "Собрать";
 
@@ -53,15 +60,14 @@ export default async function CreatePage({ params, searchParams }: Props) {
   } else if (!viewer.user) {
     block =
       intent === "set"
-        ? "Набор из 6 фото откроется после входа по почте."
+        ? `Фотосессия откроется после входа по почте. Число кадров выбирается от ${PHOTOSHOOT_SHOTS_MIN} до ${PHOTOSHOOT_SHOTS_MAX}.`
         : "Бесплатное фото уже использовано. Войдите, чтобы продолжить за токены.";
   } else {
-    const cost = intent === "set" ? tokenCost("photoshoot") : TOKENS.photo;
-    if (viewer.user.tokens < cost) {
-      block = `Нужно ${formatTokens(cost)}, на балансе ${formatTokens(viewer.user.tokens)}.`;
-    } else {
-      submitLabel =
-        intent === "set" ? `Списать ${formatTokens(cost)} и собрать 6 фото` : `Списать ${formatTokens(cost)} и собрать фото`;
+    const floor = intent === "set" ? photoshootTokenCost(PHOTOSHOOT_SHOTS_MIN) : TOKENS.photo;
+    if (viewer.user.tokens < floor) {
+      block = `Нужно ${formatTokens(floor)}, на балансе ${formatTokens(viewer.user.tokens)}.`;
+    } else if (intent !== "set") {
+      submitLabel = `Списать ${formatTokens(TOKENS.photo)} и собрать фото`;
     }
   }
 
@@ -87,7 +93,7 @@ export default async function CreatePage({ params, searchParams }: Props) {
           {template.gender ? ` · ${genderLabel[template.gender]}` : ""}
         </p>
         <h1 className="page-title">
-          {showTrial ? "Собрать пробное фото" : intent === "set" ? "Собрать фотосессию из 6 кадров" : "Собрать новое фото"}
+          {showTrial ? "Собрать пробное фото" : intent === "set" ? "Собрать фотосессию" : "Собрать новое фото"}
         </h1>
         <p className="page-lede">{template.input.hint}</p>
       </header>
@@ -97,8 +103,9 @@ export default async function CreatePage({ params, searchParams }: Props) {
           {showTrial && template.kind === "photoshoot" ? (
             <div className="alert alert-info" style={{ marginBottom: 18 }}>
               <p>
-                Бесплатно откроется первый кадр набора: «{template.shots[0]?.title}». Остальные пять кадров — после
-                входа за {formatTokens(TOKENS.photoshoot)}.
+                Бесплатно откроется первый кадр набора: «{template.shots[0]?.title}». Остальные кадры — после входа,
+                от {PHOTOSHOOT_SHOTS_MIN} до {PHOTOSHOOT_SHOTS_MAX}, по умолчанию {seriesFrames} за{" "}
+                {formatTokens(photoshootTokenCost(seriesFrames))}.
               </p>
             </div>
           ) : null}
@@ -131,13 +138,24 @@ export default async function CreatePage({ params, searchParams }: Props) {
               max={template.input.max}
               submitLabel={submitLabel}
               crossBorder={crossBorder}
-              proChoice={
-                viewer.user && !showTrial
+              frameChoice={
+                viewer.user && intent === "set" && !block
                   ? {
-                      base: intent === "set" ? TOKENS.photoshoot : TOKENS.photo,
-                      pro: intent === "set" ? TOKENS.photoshootPro : TOKENS.photoPro,
+                      min: PHOTOSHOOT_SHOTS_MIN,
+                      max: PHOTOSHOOT_SHOTS_MAX,
+                      initial: seriesFrames,
+                      baseEach: TOKENS.photo,
+                      proEach: TOKENS.photoPro,
                       balance: viewer.user.tokens,
-                      kind: intent === "set" ? "set" : "photo",
+                    }
+                  : undefined
+              }
+              proChoice={
+                viewer.user && !showTrial && intent !== "set"
+                  ? {
+                      base: TOKENS.photo,
+                      pro: TOKENS.photoPro,
+                      balance: viewer.user.tokens,
                     }
                   : undefined
               }

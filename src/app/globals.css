@@ -1830,6 +1830,35 @@ input {
   box-shadow: 0 0 0 3px rgb(194 86 46 / 16%);
 }
 
+.frame-count {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--merino-200);
+  background: var(--surface);
+}
+
+.frame-count strong {
+  display: block;
+  color: var(--ink);
+  font-size: 0.92rem;
+}
+
+.frame-count span span {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.frame-count .field-input {
+  width: 88px;
+  flex-shrink: 0;
+}
+
 .quality-switch {
   position: relative;
   display: flex;

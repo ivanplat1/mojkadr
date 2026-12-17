@@ -9,7 +9,7 @@ import { MAX_FILE_BYTES, validateUpload, type IncomingFile } from "@/lib/input";
 import { rememberJob } from "@/lib/load-job";
 import { familyModelHold, FREE_FRAMES_GONE_MESSAGE, startErrorMessage } from "@/lib/messages";
 import { hashSessionId } from "@/lib/password";
-import { TRIAL_REUSE_CHECK_DISABLED, decideStart } from "@/lib/policy";
+import { TRIAL_REUSE_CHECK_DISABLED, decideStart, parseBuyerShotCount, photoshootRangeMessage, photoshootShotList } from "@/lib/policy";
 import {
   freeFrameDailyLimit,
   freeFramesGrantedToday,
@@ -156,6 +156,11 @@ export async function POST(request: Request) {
     );
   }
 
+  const requestedFrames = intent === "photoshoot" ? parseBuyerShotCount(form.get("shotCount")) : null;
+  if (intent === "photoshoot" && requestedFrames === null) {
+    return NextResponse.json({ message: photoshootRangeMessage() }, { status: 400 });
+  }
+
   const decision = decideStart(
     intent,
     {
@@ -165,13 +170,14 @@ export async function POST(request: Request) {
       freeFramesClosed: viewer.freeFramesClosed,
     },
     pro,
+    intent === "photoshoot" && requestedFrames !== null ? requestedFrames : undefined,
   );
   if (!decision.ok) {
     return NextResponse.json({ message: startErrorMessage(decision) }, { status: 400 });
   }
 
   const shotsSource =
-    decision.mode === "paid_photoshoot" ? template.shots : template.shots.slice(0, 1);
+    decision.mode === "paid_photoshoot" ? photoshootShotList(template.shots, decision.shotCount) : template.shots.slice(0, 1);
   if (shotsSource.length !== decision.shotCount) {
     return NextResponse.json({ message: "У образа сломано число кадров." }, { status: 500 });
   }
