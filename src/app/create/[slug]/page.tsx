@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 
 import { CreateForm } from "@/components/create-form";
 import { ArtCanvas } from "@/components/template-artwork";
+import { FREE_FRAMES_GONE_MESSAGE } from "@/lib/messages";
 import { TOKENS } from "@/lib/policy";
 import { readProviderConfig } from "@/lib/provider-config";
 import { tokenCost } from "@/lib/pricing";
@@ -40,12 +41,13 @@ export default async function CreatePage({ params, searchParams }: Props) {
         ? "set"
         : "photo";
 
-  const trialAvailable = !viewer.user && !viewer.trialUsed;
+  const trialAvailable = !viewer.user && !viewer.trialUsed && !viewer.freeFramesClosed;
   let block: string | null = null;
   let submitLabel = "Собрать";
 
-  if (intent === "trial" || (intent === "photo" && trialAvailable)) {
+  if (intent === "trial" || (intent === "photo" && !viewer.user && !viewer.trialUsed)) {
     if (viewer.user) block = "Пробный кадр доступен только до регистрации.";
+    else if (viewer.freeFramesClosed) block = FREE_FRAMES_GONE_MESSAGE;
     else if (viewer.trialUsed) block = "Бесплатное фото с этого подключения уже собрано.";
     else submitLabel = "Собрать бесплатно с водяным знаком";
   } else if (!viewer.user) {

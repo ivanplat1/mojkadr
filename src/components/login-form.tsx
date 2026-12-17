@@ -11,6 +11,7 @@ export function LoginForm(props: { nextPath: string }) {
   const [pending, setPending] = useState(false);
   const [verifyEmail, setVerifyEmail] = useState<string | null>(null);
   const [verifyPassword, setVerifyPassword] = useState<string | null>(null);
+  const [continueTo, setContinueTo] = useState<string | null>(null);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -56,13 +57,34 @@ export function LoginForm(props: { nextPath: string }) {
     setPending(true);
     setError(null);
     const response = await fetch("/api/auth/verify", { method: "POST", body: verifyBody(event.currentTarget, false) });
-    const payload = (await response.json().catch(() => null)) as { next?: string; message?: string } | null;
+    const payload = (await response.json().catch(() => null)) as
+      | { next?: string; message?: string; notice?: string }
+      | null;
     if (!response.ok || !payload?.next) {
       setPending(false);
       setError(payload?.message ?? "Не получилось подтвердить почту.");
       return;
     }
+    if (payload.notice) {
+      setNotice(payload.notice);
+      setContinueTo(payload.next);
+      setPending(false);
+      return;
+    }
     window.location.href = payload.next;
+  }
+
+  if (verifyEmail && continueTo) {
+    return (
+      <div className="form-stack">
+        <div className="alert alert-info">
+          <p>{notice}</p>
+        </div>
+        <a className="btn btn-rose btn-lg" href={continueTo}>
+          Продолжить
+        </a>
+      </div>
+    );
   }
 
   if (verifyEmail) {

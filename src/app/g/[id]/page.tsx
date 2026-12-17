@@ -8,7 +8,7 @@ import { ShotPhotos } from "@/components/shot-photos";
 import { formatWhen } from "@/lib/format";
 import { readShotResult } from "@/lib/job-files";
 import { loadJobForViewer } from "@/lib/load-job";
-import { resultLede } from "@/lib/messages";
+import { FREE_FRAMES_GONE_MESSAGE, resultLede } from "@/lib/messages";
 import { TOKENS } from "@/lib/policy";
 import { readViewer } from "@/lib/viewer";
 import { formatTokens } from "@/lib/words";
@@ -65,7 +65,10 @@ export default async function ResultPage({ params }: Props) {
         <div className="alert alert-warn">
           <p>
             На кадре стоит водяной знак. Он не исчезнет, если закрыть страницу: войдите с этой же сессии, и мы откроем
-            чистое скачивание. После кода из письма первым аккаунтам начисляется {formatTokens(TOKENS.welcome)}.
+            чистое скачивание.{" "}
+            {viewer.freeFramesClosed
+              ? FREE_FRAMES_GONE_MESSAGE
+              : `После кода из письма начисляется ${formatTokens(TOKENS.welcome)}.`}
             {editsLeft > 0
               ? ` До входа можно собрать ещё ${editsLeft === 1 ? "один вариант" : "два варианта"}.`
               : " Бесплатные варианты закончились."}

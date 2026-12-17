@@ -26,7 +26,7 @@ export default async function PricingPage() {
           Одно фото стоит {formatTokens(TOKENS.photo)}, фотосессия из шести кадров — {formatTokens(TOKENS.photoshoot)}.
           Pro-качество на Nano Banana Pro стоит {formatTokens(TOKENS.photoPro)} за фото и {formatTokens(TOKENS.photoshootPro)} за набор.
           Пакет «Старт» за 499 ₽ даёт 20 фото (24,95 ₽ за кадр), пакет «Максимум» за 990 ₽ — 50 фото (19,80 ₽ за кадр).
-          После подтверждения почты первым аккаунтам начисляется {TOKENS.welcome} бесплатных токенов — одно фото, не набор.
+          После подтверждения почты начисляется {TOKENS.welcome} бесплатных токенов — одно фото, не набор.
           Карта не подключена: заглушка выдаёт каждый пакет один раз на весь сервис, если пароль верный.
         </p>
       </header>
@@ -76,7 +76,7 @@ export default async function PricingPage() {
         <p className="muted" style={{ maxWidth: 680 }}>
           {viewer.user
             ? `Вы вошли как ${viewer.user.email}, сейчас на балансе ${formatTokens(viewer.user.tokens)}. Выбирайте любой готовый образ или фотосессию из 6 кадров.`
-            : `Выберите любой образ из каталога и соберите первый кадр бесплатно. После подтверждения почты снимем водяной знак, а первым аккаунтам начислим ${formatTokens(TOKENS.welcome)}.`}
+            : `Выберите любой образ из каталога и соберите первый кадр бесплатно. После подтверждения почты снимем водяной знак и начислим ${formatTokens(TOKENS.welcome)}.`}
         </p>
         <div className="action-bar" style={{ marginBottom: 0 }}>
           <Link className="btn btn-rose" href="/templates">

@@ -28,6 +28,16 @@ test("гость получает одно пробное фото с водян
   }
 });
 
+test("когда дневной лимит закрыт, новый пробный кадр не выдаётся", () => {
+  const decision = decideStart("single", { ...guest, freeFramesClosed: true });
+  if (TRIAL_REUSE_CHECK_DISABLED) {
+    assert.equal(decision.ok, true);
+    return;
+  }
+  assert.equal(decision.ok, false);
+  if (!decision.ok) assert.equal(decision.reason, "free_frames_closed");
+});
+
 test("второе пробное фото в той же сессии не выдаётся", () => {
   const decision = decideStart("single", { ...guest, trialUsed: true });
   if (TRIAL_REUSE_CHECK_DISABLED) {

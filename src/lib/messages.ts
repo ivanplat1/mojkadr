@@ -18,12 +18,16 @@ export function resultLede(input: {
   return "Пробный кадр готов. Вы можете пересобрать вариант или войти, чтобы скачать фото без водяного знака.";
 }
 
+export const FREE_FRAMES_GONE_MESSAGE = "Бесплатные кадры на сегодня закончились.";
+
 export function startErrorMessage(decision: Extract<StartDecision, { ok: false }>): string {
   switch (decision.reason) {
     case "need_account":
       return "Набор из 6 фото открывается после входа. Один кадр из этого образа можно собрать бесплатно и с водяным знаком.";
     case "trial_used":
-      return "Бесплатный пробный кадр с этого подключения уже собран или пробные места на сервис разобраны. Войдите, чтобы продолжить за токены.";
+      return "Бесплатное фото с этого подключения уже собрано. Войдите, чтобы продолжить за токены.";
+    case "free_frames_closed":
+      return FREE_FRAMES_GONE_MESSAGE;
     case "not_enough_tokens":
       return `Нужно ${formatTokens(decision.required ?? 0)}, на балансе ${formatTokens(decision.balance ?? 0)}.`;
   }

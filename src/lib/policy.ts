@@ -1,7 +1,7 @@
 /**
- * Stays off on the live site. A guest gets one trial photo, and the site-wide
- * guest budget still applies. Turning this on lets every visitor run paid
- * generations without a limit.
+ * Stays off on the live site. A guest gets one trial photo, and the daily
+ * free-frame ceiling still applies. Turning this on lets every visitor run
+ * generations without the per-connection trial check or that daily ceiling.
  */
 export const TRIAL_REUSE_CHECK_DISABLED: boolean = false;
 
@@ -23,6 +23,7 @@ export type ViewerState = {
   isAuthenticated: boolean;
   tokens: number;
   trialUsed: boolean;
+  freeFramesClosed?: boolean;
 };
 
 export type StartDecision =
@@ -35,7 +36,7 @@ export type StartDecision =
     }
   | {
       ok: false;
-      reason: "need_account" | "trial_used" | "not_enough_tokens";
+      reason: "need_account" | "trial_used" | "free_frames_closed" | "not_enough_tokens";
       required?: number;
       balance?: number;
     };
@@ -74,8 +75,11 @@ export function decideStart(
   }
 
   if (!viewer.isAuthenticated) {
-    if (viewer.trialUsed && !TRIAL_REUSE_CHECK_DISABLED) {
+    if (!TRIAL_REUSE_CHECK_DISABLED && viewer.trialUsed) {
       return { ok: false, reason: "trial_used" };
+    }
+    if (!TRIAL_REUSE_CHECK_DISABLED && viewer.freeFramesClosed) {
+      return { ok: false, reason: "free_frames_closed" };
     }
     return {
       ok: true,

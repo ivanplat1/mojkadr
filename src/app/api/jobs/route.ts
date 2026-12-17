@@ -7,10 +7,16 @@ import { rememberAccount } from "@/lib/account-session";
 import { deleteJobFiles, writeSources } from "@/lib/job-files";
 import { MAX_FILE_BYTES, validateUpload, type IncomingFile } from "@/lib/input";
 import { rememberJob } from "@/lib/load-job";
-import { familyModelHold, startErrorMessage } from "@/lib/messages";
+import { familyModelHold, FREE_FRAMES_GONE_MESSAGE, startErrorMessage } from "@/lib/messages";
 import { hashSessionId } from "@/lib/password";
 import { TRIAL_REUSE_CHECK_DISABLED, decideStart } from "@/lib/policy";
-import { trialAttemptSpent, trialBlock, trialClientId } from "@/lib/spend-guards";
+import {
+  freeFrameDailyLimit,
+  freeFramesGrantedToday,
+  trialAttemptSpent,
+  trialBlock,
+  trialClientId,
+} from "@/lib/spend-guards";
 import {
   PayloadTooLargeError,
   assertSameOrigin,
@@ -156,6 +162,7 @@ export async function POST(request: Request) {
       isAuthenticated: Boolean(viewer.user),
       tokens: viewer.user?.tokens ?? 0,
       trialUsed: viewer.trialUsed,
+      freeFramesClosed: viewer.freeFramesClosed,
     },
     pro,
   );
@@ -250,7 +257,7 @@ export async function POST(request: Request) {
     ...(childPhotoConfirmed ? { childPhotoAt: new Date().toISOString() } : {}),
   };
 
-  let trialError: "TRIAL_USED" | "TRIAL_BUDGET" | null = null;
+  let trialError: "TRIAL_USED" | "FREE_FRAMES" | null = null;
   let storedJob = false;
   try {
     await updateStore((draft) => {
@@ -273,16 +280,16 @@ export async function POST(request: Request) {
       const failedBeforeSend = sessionTrials.some((item) => item.status === "failed" && !trialAttemptSpent(item));
       if (decision.mode === "trial_photo" && !TRIAL_REUSE_CHECK_DISABLED) {
         const claims = draft.trialClaims ?? [];
-        const block = trialBlock(claims, claimId, useFal);
-        if (block === "budget") {
-          trialError = "TRIAL_BUDGET";
-          return;
-        }
+        const block = trialBlock(claims, claimId);
         if (sessionTrials.some((item) => trialAttemptSpent(item)) || (block === "repeat" && !failedBeforeSend)) {
           if (!claims.some((item) => item.id === claimId)) {
             draft.trialClaims = [...claims, { id: claimId, at: new Date().toISOString(), fal: useFal }];
           }
           trialError = "TRIAL_USED";
+          return;
+        }
+        if (freeFramesGrantedToday(draft) >= freeFrameDailyLimit(draft.freeFrameDailyLimit)) {
+          trialError = "FREE_FRAMES";
           return;
         }
         if (!claims.some((item) => item.id === claimId)) {
@@ -304,8 +311,8 @@ export async function POST(request: Request) {
     if (trialError) {
       if (useFal) deleteJobFiles(jobId);
       const message =
-        trialError === "TRIAL_BUDGET"
-          ? "Бесплатные пробные кадры на сервис сейчас разобраны. Войдите, чтобы продолжить за токены."
+        trialError === "FREE_FRAMES"
+          ? FREE_FRAMES_GONE_MESSAGE
           : "Бесплатное фото с этого подключения уже собрано. Войдите, чтобы продолжить за токены.";
       return NextResponse.json({ message }, { status: 400 });
     }
