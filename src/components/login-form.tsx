@@ -96,7 +96,8 @@ export function LoginForm(props: { nextPath: string }) {
           <input type="password" tabIndex={-1} autoComplete="current-password" />
         </div>
         <p className="muted" style={{ marginTop: 0 }}>
-          На {verifyEmail} ушёл код. Он действует 20 минут. Без кода из письма аккаунт не создаётся.
+          На {verifyEmail} ушло письмо. Откройте ссылку в нём или введите код. Письмо действует 20 минут. Пока вы
+          этого не сделаете, почта не подтверждена и аккаунт не создаётся.
         </p>
         <div className="field-group">
           <label htmlFor="verify-code">Код из письма</label>
@@ -139,14 +140,14 @@ export function LoginForm(props: { nextPath: string }) {
             const payload = (await response.json().catch(() => null)) as { message?: string } | null;
             setPending(false);
             if (response.ok) {
-              setNotice("Код отправлен ещё раз.");
+              setNotice("Письмо отправлено ещё раз.");
               return;
             }
             setNotice(null);
             setError(payload?.message ?? "Не удалось отправить код ещё раз.");
           }}
         >
-          Отправить код ещё раз
+          Отправить письмо ещё раз
         </button>
       </form>
     );
@@ -221,7 +222,7 @@ export function LoginForm(props: { nextPath: string }) {
       <button className="btn btn-rose btn-lg" type="submit" disabled={pending}>
         {pending
           ? mode === "register"
-            ? "Отправляем код…"
+            ? "Отправляем письмо…"
             : "Входим…"
           : mode === "register"
             ? "Создать аккаунт и забрать фото"

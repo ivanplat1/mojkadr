@@ -1,22 +1,20 @@
-import { randomBytes, randomInt, randomUUID } from "node:crypto";
+import { randomBytes } from "node:crypto";
 
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 
-import { issueLoginProof, readAccountTicket, rememberAccount } from "@/lib/account-session";
+import { acceptVerifiedSignup } from "@/lib/accept-signup";
+import { readAccountTicket, rememberAccount } from "@/lib/account-session";
 import { claimGuestJobsOnTicket } from "@/lib/load-job";
 import {
   MAILBOX_TAKEN_MESSAGE,
   canonicalEmail,
-  mailboxCollision,
   normalizeEmail,
   safeNextPath,
   validEmail,
   validPassword,
 } from "@/lib/input";
 import { hashSessionId, verifyPassword } from "@/lib/password";
-import { FREE_FRAMES_GONE_MESSAGE } from "@/lib/messages";
-import { attachSessionJobs } from "@/lib/policy";
 import {
   PayloadTooLargeError,
   assertSameOrigin,
@@ -25,23 +23,35 @@ import {
   readFormDataWithLimit,
 } from "@/lib/security";
 import { SESSION_COOKIE, sessionCookieOptions } from "@/lib/session-cookie";
-import {
-  MAX_VERIFY_ATTEMPTS,
-  MAX_VERIFY_SENDS,
-  codesMatch,
-  freeFrameDailyLimit,
-  freeFramesGrantedToday,
-  hashVerifyCode,
-  welcomeGrant,
-} from "@/lib/spend-guards";
-import { readStore, updateStore } from "@/lib/store";
+import { MAX_VERIFY_SENDS } from "@/lib/spend-guards";
+import { readStore, updateStore, type PendingSignup } from "@/lib/store";
 import { readViewer } from "@/lib/viewer";
+import {
+  challengeHashes,
+  confirmLink,
+  newConfirmToken,
+  newVerifyCode,
+  requestOrigin,
+  stepConfirmation,
+  type PendingChallenge,
+} from "@/lib/email-confirm";
 import { mailConfigured, sendVerifyCode, verifyMailErrorMessage } from "@/lib/verify-mail";
 
 export const runtime = "nodejs";
 
 const MAX_AUTH_BODY_BYTES = 16 * 1024;
 const VERIFY_FAILED = "Код не подошёл или устарел. Проверьте почту и пароль.";
+const LINK_FAILED = "Не удалось подготовить ссылку. Письмо не отправлено.";
+
+function challengeOf(pending: PendingSignup): PendingChallenge {
+  return {
+    email: pending.email,
+    codeHash: pending.codeHash,
+    linkHash: pending.linkHash ?? "",
+    expiresAt: Date.parse(pending.expiresAt),
+    attempts: pending.attempts,
+  };
+}
 
 export async function POST(request: Request) {
   if (!assertSameOrigin(request)) {
@@ -77,6 +87,13 @@ export async function POST(request: Request) {
     if (!mailConfigured()) {
       return NextResponse.json({ message: "Подтверждение почты ещё не подключено." }, { status: 503 });
     }
+    const nextCode = newVerifyCode();
+    const nextToken = newConfirmToken();
+    const link = confirmLink(requestOrigin(request) ?? "", nextToken);
+    if (!link) {
+      return NextResponse.json({ message: LINK_FAILED }, { status: 503 });
+    }
+    const hashes = challengeHashes(mailbox, nextCode, nextToken);
     const issued = await updateStore((draft) => {
       const now = Date.now();
       const pending = (draft.pendingSignups ?? []).find(
@@ -85,18 +102,34 @@ export async function POST(request: Request) {
       if (!pending || pending.sends >= MAX_VERIFY_SENDS || !verifyPassword(password, pending.passwordHash)) {
         return null;
       }
-      const nextCode = randomInt(0, 1_000_000).toString().padStart(6, "0");
+      const previous = {
+        email: pending.email,
+        codeHash: pending.codeHash,
+        linkHash: pending.linkHash,
+        sends: pending.sends,
+        attempts: pending.attempts,
+      };
       pending.email = mailbox;
-      pending.codeHash = hashVerifyCode(mailbox, nextCode);
+      pending.codeHash = hashes.codeHash;
+      pending.linkHash = hashes.linkHash;
       pending.sends += 1;
       pending.attempts = 0;
-      return nextCode;
+      return previous;
     });
     if (!issued) {
       return NextResponse.json({ message: VERIFY_FAILED }, { status: 400 });
     }
-    const sent = await sendVerifyCode(email, issued);
+    const sent = await sendVerifyCode(email, nextCode, link);
     if (!sent.ok) {
+      await updateStore((draft) => {
+        const pending = (draft.pendingSignups ?? []).find((item) => canonicalEmail(item.email) === mailbox);
+        if (!pending || pending.codeHash !== hashes.codeHash) return;
+        pending.email = issued.email;
+        pending.codeHash = issued.codeHash;
+        pending.linkHash = issued.linkHash;
+        pending.sends = issued.sends;
+        pending.attempts = issued.attempts;
+      });
       const message =
         sent.reason === "not_configured"
           ? "Подтверждение почты ещё не подключено."
@@ -115,75 +148,36 @@ export async function POST(request: Request) {
   const outcome = await updateStore((draft) => {
     const now = Date.now();
     const pending = (draft.pendingSignups ?? []).find((item) => canonicalEmail(item.email) === mailbox);
-    if (!pending || Date.parse(pending.expiresAt) <= now) {
-      return { ok: false as const, reason: "failed" as const };
-    }
-    if (pending.attempts >= MAX_VERIFY_ATTEMPTS) {
-      draft.pendingSignups = (draft.pendingSignups ?? []).filter((item) => canonicalEmail(item.email) !== mailbox);
-      return { ok: false as const, reason: "failed" as const };
-    }
-    const codeOk =
-      codesMatch(pending.email, code, pending.codeHash) || codesMatch(mailbox, code, pending.codeHash);
-    const passwordOk = verifyPassword(password, pending.passwordHash);
-    if (!codeOk || !passwordOk) {
-      pending.attempts += 1;
-      return { ok: false as const, reason: "failed" as const };
-    }
-    const known = carried ? [...draft.users, { email: carried.user.email }] : draft.users;
-    if (mailboxCollision(known, email)) {
-      draft.pendingSignups = (draft.pendingSignups ?? []).filter((item) => canonicalEmail(item.email) !== mailbox);
-      return { ok: false as const, reason: "taken" as const };
-    }
-
-    const closed = freeFramesGrantedToday(draft) >= freeFrameDailyLimit(draft.freeFrameDailyLimit);
-    const grant = welcomeGrant({ mailboxAlreadyGranted: false, freeFramesClosed: closed });
-    const userId = randomUUID();
-    const proof = issueLoginProof(userId, password);
-    const verifiedAt = new Date().toISOString();
-    const user = {
-      id: userId,
-      email: mailbox,
-      passwordHash: pending.passwordHash,
-      tokens: grant,
-      createdAt: verifiedAt,
-      emailVerifiedAt: verifiedAt,
-      ...(grant > 0 ? { welcomeGranted: true } : {}),
-      ...(proof ? { loginProof: proof } : {}),
-    };
-    draft.users.push(user);
-    draft.pendingSignups = (draft.pendingSignups ?? []).filter((item) => canonicalEmail(item.email) !== mailbox);
-
-    let wasGuestSession = false;
-    let alreadyClean = false;
-    if (previousSidHash) {
-      const previousSession = draft.sessions.find((item) => item.id === previousSidHash) ?? null;
-      wasGuestSession = !previousSession || previousSession.userId === null;
-      if (wasGuestSession) {
-        alreadyClean = draft.jobs.some(
-          (job) =>
-            job.userId === user.id &&
-            job.mode === "trial_photo" &&
-            !job.watermark &&
-            job.sessionId !== previousSidHash,
-        );
-        draft.jobs = attachSessionJobs(draft.jobs, previousSidHash, user.id, alreadyClean);
+    const passwordOk = Boolean(pending && verifyPassword(password, pending.passwordHash));
+    const step = stepConfirmation(
+      pending ? challengeOf(pending) : null,
+      { type: "code", email: mailbox, code: passwordOk ? code : "" },
+      now,
+    );
+    if (!pending || !step.confirmed) {
+      if (pending && !step.confirmed) {
+        if (step.drop) {
+          draft.pendingSignups = (draft.pendingSignups ?? []).filter((item) => canonicalEmail(item.email) !== mailbox);
+        } else {
+          pending.attempts = step.attempts;
+        }
       }
-      draft.sessions = draft.sessions.filter((item) => item.id !== previousSidHash);
+      return { ok: false as const, reason: "failed" as const };
     }
 
-    draft.sessions.push({
-      id: freshSidHash,
-      userId: user.id,
-      createdAt: new Date().toISOString(),
+    return acceptVerifiedSignup(draft, {
+      mailbox,
+      typedEmail: email,
+      password,
+      passwordHash: pending.passwordHash,
+      linkHash: pending.linkHash ?? "",
+      linkUntil: pending.expiresAt,
+      carriedEmail: carried?.user.email ?? null,
+      previousSidHash,
+      freshSidHash,
+      nextPath,
+      verifiedAt: step.at,
     });
-    return {
-      ok: true as const,
-      path: nextPath,
-      userId: user.id,
-      claimGuest: wasGuestSession,
-      alreadyClean,
-      notice: grant > 0 ? null : FREE_FRAMES_GONE_MESSAGE,
-    };
   });
 
   if (!outcome.ok) {

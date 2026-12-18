@@ -25,8 +25,11 @@ export type User = {
   createdAt: string;
   /** Пакеты, уже начисленные заглушкой оплаты. Каждый — один раз на аккаунт. */
   stubPacks?: string[];
-  /** Почта подтверждена кодом из письма. У старых аккаунтов поля нет. */
+  /** Почта подтверждена ссылкой или кодом из письма. Пока поля нет, ящик не считается подтверждённым. */
   emailVerifiedAt?: string;
+  /** Хеш ссылки из письма. Нужен, чтобы повторное открытие в срок не выглядело отказом. */
+  confirmLinkHash?: string;
+  confirmLinkUntil?: string;
   /** Этот аккаунт получил подарочные токены. */
   welcomeGranted?: boolean;
   /** Метка переноса аккаунта между копиями сервера. Больше — новее. */
@@ -39,6 +42,7 @@ export type PendingSignup = {
   email: string;
   passwordHash: string;
   codeHash: string;
+  linkHash?: string;
   expiresAt: string;
   attempts: number;
   sends: number;
