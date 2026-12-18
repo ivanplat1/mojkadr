@@ -5,11 +5,13 @@ import { NextResponse } from "next/server";
 
 import { acceptVerifiedSignup } from "@/lib/accept-signup";
 import { readAccountTicket, rememberAccount } from "@/lib/account-session";
+import { confirmedPagePath } from "@/lib/confirmed";
 import { claimGuestJobsOnTicket } from "@/lib/load-job";
 import {
   MAILBOX_TAKEN_MESSAGE,
   canonicalEmail,
   normalizeEmail,
+  registrationHold,
   safeNextPath,
   validEmail,
   validPassword,
@@ -84,6 +86,14 @@ export async function POST(request: Request) {
   }
 
   if (resend) {
+    const carriedForResend = await readAccountTicket();
+    const known = carriedForResend
+      ? [...readStore().users, { email: carriedForResend.user.email }]
+      : readStore().users;
+    const held = registrationHold(known, email);
+    if (held) {
+      return NextResponse.json({ message: held }, { status: 409 });
+    }
     if (!mailConfigured()) {
       return NextResponse.json({ message: "Подтверждение почты ещё не подключено." }, { status: 503 });
     }
@@ -194,8 +204,5 @@ export async function POST(request: Request) {
   if (outcome.claimGuest && previousSidHash) {
     await claimGuestJobsOnTicket(previousSidHash, outcome.userId, outcome.alreadyClean);
   }
-  if (outcome.notice) {
-    return NextResponse.json({ next: outcome.path, notice: outcome.notice });
-  }
-  return NextResponse.json({ next: outcome.path });
+  return NextResponse.json({ next: confirmedPagePath(outcome.notice ? "0" : "1") });
 }

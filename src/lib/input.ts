@@ -88,6 +88,12 @@ export function mailboxCollision(accounts: readonly MailAccount[], typed: string
   return null;
 }
 
+/** Повторная регистрация занятого ящика: просим войти и не отправляем письмо. */
+export function registrationHold(accounts: readonly MailAccount[], typed: string): string | null {
+  if (!mailboxCollision(accounts, typed)) return null;
+  return MAILBOX_TAKEN_MESSAGE;
+}
+
 /**
  * One account whose stored address has this canonical form.
  * Several legacy accounts that collapse together match only the exact stored string,

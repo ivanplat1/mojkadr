@@ -8,8 +8,8 @@ import {
   MIN_PASSWORD_LEN,
   canonicalEmail,
   findUserByMailbox,
-  mailboxCollision,
   normalizeEmail,
+  registrationHold,
   safeNextPath,
   sameMailbox,
   validEmail,
@@ -118,8 +118,9 @@ export async function POST(request: Request) {
   try {
     const outcome = await updateStore((draft) => {
       const known = carried ? [...draft.users, { email: carried.user.email }] : draft.users;
-      if (mode === "register" && mailboxCollision(known, email) === "alias") {
-        return { ok: false as const, status: 409 as const, message: MAILBOX_TAKEN_MESSAGE };
+      if (mode === "register") {
+        const held = registrationHold(known, email);
+        if (held) return { ok: false as const, status: 409 as const, message: held };
       }
 
       let existingUser = findUserByMailbox(draft.users, email);
@@ -171,10 +172,7 @@ export async function POST(request: Request) {
       }
 
       if (mode === "register") {
-        if (!existingUser || !verifyPassword(password, existingUser.passwordHash)) {
-          return { ok: false as const, status: 401 as const, message: AUTH_FAILED_MESSAGE };
-        }
-        user = existingUser;
+        return { ok: false as const, status: 409 as const, message: MAILBOX_TAKEN_MESSAGE };
       } else if (!existingUser) {
         verifyPassword(password, DUMMY_PASSWORD_HASH);
         return { ok: false as const, status: 401 as const, message: AUTH_FAILED_MESSAGE };
@@ -230,6 +228,16 @@ export async function POST(request: Request) {
     }
 
     if (outcome.kind === "verify") {
+      const accounts = carried ? [...readStore().users, { email: carried.user.email }] : readStore().users;
+      const held = registrationHold(accounts, email);
+      if (held) {
+        await updateStore((draft) => {
+          draft.pendingSignups = (draft.pendingSignups ?? []).filter(
+            (item) => canonicalEmail(item.email) !== mailbox,
+          );
+        });
+        return NextResponse.json({ message: held }, { status: 409 });
+      }
       if (outcome.code && outcome.token) {
         if (!issued?.link) {
           await updateStore((draft) => {
