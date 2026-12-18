@@ -3,26 +3,39 @@ import { afterEach, test } from "node:test";
 
 import {
   authFromEmail,
-  classifyResendFailure,
+  buildVerificationMessage,
+  classifySmtpFailure,
+  deliverSmtpMail,
+  dotStuff,
   mailConfigured,
-  resendApiKey,
+  regRuSmtpConfig,
   sendVerifyCode,
+  smtpSecurity,
   verificationLetter,
   verifyMailErrorMessage,
+  type SmtpReply,
+  type SmtpSession,
 } from "../src/lib/verify-mail.ts";
 
-const ORIGINAL_ENV = {
-  key: process.env.RESEND_API_KEY,
-  from: process.env.AUTH_FROM_EMAIL,
-};
+const ENV_KEYS = [
+  "REG_RU_SMTP_HOST",
+  "REG_RU_SMTP_PORT",
+  "REG_RU_SMTP_USER",
+  "REG_RU_SMTP_PASSWORD",
+  "AUTH_FROM_EMAIL",
+  "RESEND_API_KEY",
+] as const;
+
+const ORIGINAL_ENV = Object.fromEntries(ENV_KEYS.map((key) => [key, process.env[key]]));
 const ORIGINAL_FETCH = globalThis.fetch;
 const ORIGINAL_ERROR = console.error;
 
 afterEach(() => {
-  if (ORIGINAL_ENV.key === undefined) delete process.env.RESEND_API_KEY;
-  else process.env.RESEND_API_KEY = ORIGINAL_ENV.key;
-  if (ORIGINAL_ENV.from === undefined) delete process.env.AUTH_FROM_EMAIL;
-  else process.env.AUTH_FROM_EMAIL = ORIGINAL_ENV.from;
+  for (const key of ENV_KEYS) {
+    const value = ORIGINAL_ENV[key];
+    if (value === undefined) delete process.env[key];
+    else process.env[key] = value;
+  }
   globalThis.fetch = ORIGINAL_FETCH;
   console.error = ORIGINAL_ERROR;
 });
@@ -35,113 +48,194 @@ function silenceLogs(): string[] {
   return lines;
 }
 
-test("пустые и обёрнутые настройки почты не считаются подключёнными", () => {
+function useSmtpEnv() {
+  process.env.REG_RU_SMTP_HOST = "mail.hosting.reg.ru";
+  process.env.REG_RU_SMTP_PORT = "587";
+  process.env.REG_RU_SMTP_USER = "code@example.com";
+  process.env.REG_RU_SMTP_PASSWORD = "smtp-secret-value";
+  process.env.AUTH_FROM_EMAIL = "МойКадр <code@example.com>";
   delete process.env.RESEND_API_KEY;
-  delete process.env.AUTH_FROM_EMAIL;
+}
+
+class FakeSmtp implements SmtpSession {
+  sent: string[] = [];
+  tlsAt: number | null = null;
+  closed = false;
+
+  constructor(private replies: SmtpReply[]) {}
+
+  async read(): Promise<SmtpReply> {
+    const next = this.replies.shift();
+    if (!next) throw new Error("no reply");
+    return next;
+  }
+
+  write(data: string) {
+    this.sent.push(data);
+  }
+
+  async startTls() {
+    this.tlsAt = this.sent.length;
+  }
+
+  close() {
+    this.closed = true;
+  }
+}
+
+function acceptedDialogue(): SmtpReply[] {
+  return [
+    { code: 220, text: "ready" },
+    { code: 250, text: "mojkadr\nSTARTTLS" },
+    { code: 220, text: "go" },
+    { code: 250, text: "mojkadr\nAUTH LOGIN" },
+    { code: 334, text: "user" },
+    { code: 334, text: "pass" },
+    { code: 235, text: "ok" },
+    { code: 250, text: "sender" },
+    { code: 250, text: "rcpt" },
+    { code: 354, text: "data" },
+    { code: 250, text: "queued" },
+  ];
+}
+
+test("пустые настройки и ключ Resend почту не включают", () => {
+  for (const key of ENV_KEYS) delete process.env[key];
   assert.equal(mailConfigured(), false);
-  assert.equal(resendApiKey(), "");
+  assert.equal(regRuSmtpConfig(), null);
   assert.equal(authFromEmail(), "");
 
-  process.env.RESEND_API_KEY = "  Bearer test-key \n";
+  process.env.RESEND_API_KEY = "re_test_key";
+  process.env.AUTH_FROM_EMAIL = "code@example.com";
+  assert.equal(mailConfigured(), false);
+
+  process.env.REG_RU_SMTP_HOST = "  mail.hosting.reg.ru \n";
+  process.env.REG_RU_SMTP_PORT = '"587"';
+  process.env.REG_RU_SMTP_USER = " code@example.com ";
+  process.env.REG_RU_SMTP_PASSWORD = "smtp-secret-value";
   process.env.AUTH_FROM_EMAIL = '"МойКадр <code@example.com>"\r\n';
   assert.equal(mailConfigured(), true);
-  assert.equal(resendApiKey(), "test-key");
   assert.equal(authFromEmail(), "МойКадр <code@example.com>");
+  assert.equal(regRuSmtpConfig()?.host, "mail.hosting.reg.ru");
+  assert.equal(regRuSmtpConfig()?.port, 587);
+  assert.equal(smtpSecurity(465), "tls");
+  assert.equal(smtpSecurity(587), "starttls");
 });
 
-test("успешный ответ 200 считается отправкой, даже если тело не JSON", async () => {
-  process.env.RESEND_API_KEY = "test-key";
-  process.env.AUTH_FROM_EMAIL = "code@example.com";
-  globalThis.fetch = async () => new Response("ok", { status: 200 });
-  assert.deepEqual(await sendVerifyCode("person@example.com", "123456"), { ok: true });
-});
-
-test("ключ и адрес отправителя уходят очищенными, код остаётся только в теле письма", async () => {
-  process.env.RESEND_API_KEY = ' "Bearer test-key" \n';
-  process.env.AUTH_FROM_EMAIL = "  code@example.com\r\n";
-  let header = "";
-  let body = "";
-  globalThis.fetch = async (_input, init) => {
-    header = new Headers(init?.headers).get("authorization") ?? "";
-    body = String(init?.body ?? "");
-    return new Response(JSON.stringify({ id: "email_1" }), { status: 200 });
-  };
-  assert.deepEqual(await sendVerifyCode("person@example.com", "123456"), { ok: true });
-  assert.equal(header, "Bearer test-key");
-  const payload = JSON.parse(body) as { from: string; subject: string; text: string; html: string };
-  assert.equal(payload.from, "code@example.com");
-  assert.match(payload.text, /123456/);
-  assert.match(payload.html, /123456/);
-  assert.match(payload.html, /user-select:all/);
-  assert.equal(payload.html.includes("<script"), false);
-  assert.equal(payload.html.includes("href="), false);
-});
-
-test("письмо с кодом размеченное, а код выделяется целиком", () => {
-  const letter = verificationLetter("654321");
+test("письмо содержит ссылку и код и не содержит пароль ящика", () => {
+  const url = "https://mojkadr.example/api/auth/confirm?token=abc";
+  const letter = verificationLetter("654321", url);
   assert.match(letter.subject, /МойКадр/);
   assert.match(letter.text, /654321/);
+  assert.match(letter.text, /https:\/\/mojkadr\.example\/api\/auth\/confirm\?token=abc/);
+  assert.match(letter.text, /не подтверждена/);
   assert.match(letter.html, /654321/);
-  assert.match(letter.html, /Нажмите на код/);
+  assert.match(letter.html, /href="https:\/\/mojkadr\.example\/api\/auth\/confirm\?token=abc"/);
+  assert.match(letter.html, /Подтвердить почту/);
   assert.equal(letter.html.includes("<script"), false);
-  const hostile = verificationLetter("<img src=x>");
+  assert.equal(letter.text.includes("smtp-secret-value"), false);
+
+  const hostile = verificationLetter("<img src=x onerror=alert(1)>", "javascript:alert(1)");
   assert.equal(hostile.html.includes("<img"), false);
+  assert.equal(hostile.html.includes("javascript:"), false);
   assert.match(hostile.html, /&lt;img/);
+
+  const raw = buildVerificationMessage({
+    from: "МойКадр <code@example.com>",
+    to: "buyer@example.com",
+    letter,
+  });
+  assert.match(raw, /Subject:/);
+  assert.equal(raw.includes("smtp-secret-value"), false);
+  assert.equal(raw.includes("654321"), false);
+  assert.ok(raw.includes(Buffer.from(letter.text, "utf8").toString("base64").slice(0, 40)));
+  assert.equal(dotStuff("привет\r\n.скрытая строка\r\n"), "привет\r\n..скрытая строка\r\n");
 });
 
-test("тестовый режим Resend не протекает в текст для человека", async () => {
-  const providerMessage =
-    "You can only send testing emails to your own email address (`owner@secret.test`). To send emails to other recipients, please verify a domain at resend.com/domains, and change the `from` address to an email using this domain.";
-  assert.equal(classifyResendFailure(403, "validation_error", providerMessage), "sandbox");
-
-  process.env.RESEND_API_KEY = "test-key";
-  process.env.AUTH_FROM_EMAIL = "onboarding@resend.dev";
+test("письмо уходит по SMTP REG.RU и не вызывает Resend", async () => {
+  useSmtpEnv();
   const logs = silenceLogs();
-  globalThis.fetch = async () =>
-    new Response(JSON.stringify({ name: "validation_error", message: providerMessage, statusCode: 403 }), {
-      status: 403,
-      headers: { "Content-Type": "application/json" },
-    });
-
-  const result = await sendVerifyCode("person@example.com", "654321");
-  assert.deepEqual(result, { ok: false, reason: "sandbox" });
-  const message = verifyMailErrorMessage("sandbox");
-  assert.match(message, /Аккаунт не создан/);
-  assert.match(message, /тестовом режиме/);
-  const leaked = `${message}\n${logs.join("\n")}`;
-  assert.equal(leaked.includes("owner@secret.test"), false);
-  assert.equal(leaked.includes("test-key"), false);
-  assert.equal(leaked.includes("654321"), false);
-  assert.equal(leaked.includes("onboarding@resend.dev"), false);
-  assert.match(logs.join("\n"), /"reason":"sandbox"/);
-});
-
-test("неподтверждённый домен отделён от тестового режима", () => {
-  const message = "The `secret-domain.ru` domain is not verified. Please, add and verify your domain.";
-  assert.equal(classifyResendFailure(403, "validation_error", message), "domain");
-  const shown = verifyMailErrorMessage("domain");
-  assert.equal(shown.includes("secret-domain.ru"), false);
-  assert.match(shown, /не подтверждён/);
-});
-
-test("ошибки ключа, адреса, квоты, сети и не-JSON не создают успех", async () => {
-  assert.equal(classifyResendFailure(401, "validation_error", "API key is invalid"), "unauthorized");
-  assert.equal(classifyResendFailure(422, "invalid_from_address", "Invalid `from` field."), "invalid_from");
-  assert.equal(classifyResendFailure(429, "daily_quota_exceeded", "You have exceeded your daily email sending quota."), "quota");
-  assert.equal(classifyResendFailure(500, "application_error", "An unexpected error occurred."), "network");
-
-  process.env.RESEND_API_KEY = "test-key";
-  process.env.AUTH_FROM_EMAIL = "code@example.com";
-  silenceLogs();
-  globalThis.fetch = async () => new Response("<html>nope</html>", { status: 403 });
-  assert.deepEqual(await sendVerifyCode("person@example.com", "123456"), { ok: false, reason: "unreadable" });
-  assert.equal(verifyMailErrorMessage("unreadable"), "Не удалось отправить письмо с кодом. Аккаунт не создан.");
-
+  let fetched = false;
   globalThis.fetch = async () => {
-    throw new Error("connect ECONNREFUSED");
+    fetched = true;
+    throw new Error("resend");
   };
-  assert.deepEqual(await sendVerifyCode("person@example.com", "123456"), { ok: false, reason: "network" });
+  const fake = new FakeSmtp(acceptedDialogue());
+  const result = await sendVerifyCode(
+    "buyer@example.com",
+    "123456",
+    "https://mojkadr.example/api/auth/confirm?token=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    fake,
+  );
+  assert.deepEqual(result, { ok: true });
+  assert.equal(fetched, false);
+  assert.equal(fake.closed, true);
+  const wire = fake.sent.join("");
+  const authAt = wire.indexOf("AUTH LOGIN");
+  const startAt = wire.indexOf("STARTTLS");
+  assert.ok(startAt >= 0 && startAt < authAt);
+  assert.equal(fake.tlsAt !== null && fake.tlsAt <= fake.sent.findIndex((line) => line.startsWith("AUTH")), true);
+  assert.match(wire, /MAIL FROM:<code@example.com>/);
+  assert.match(wire, /RCPT TO:<buyer@example.com>/);
+  assert.equal(wire.includes("smtp-secret-value"), false);
+  assert.equal(wire.includes("api.resend.com"), false);
+  assert.equal(logs.join("\n").includes("smtp-secret-value"), false);
+  assert.equal(logs.join("\n").includes("123456"), false);
+});
 
-  delete process.env.RESEND_API_KEY;
-  assert.deepEqual(await sendVerifyCode("person@example.com", "123456"), { ok: false, reason: "not_configured" });
+test("без STARTTLS пароль не отправляется", async () => {
+  useSmtpEnv();
+  silenceLogs();
+  const fake = new FakeSmtp([
+    { code: 220, text: "ready" },
+    { code: 250, text: "mojkadr\nPIPELINING" },
+  ]);
+  const result = await deliverSmtpMail(
+    fake,
+    regRuSmtpConfig()!,
+    "Subject: no\r\n\r\n",
+    "buyer@example.com",
+  );
+  assert.deepEqual(result, { ok: false, reason: "network" });
+  assert.equal(fake.sent.some((line) => line.startsWith("AUTH")), false);
+  assert.equal(fake.sent.join("").includes("smtp-secret-value"), false);
+});
+
+test("ошибки логина, адреса, квоты и сети не становятся успехом и не светят секрет", async () => {
+  const secret = "owner-secret-pass";
+  assert.equal(classifySmtpFailure(535, `authentication failed for ${secret}`), "unauthorized");
+  assert.equal(classifySmtpFailure(550, "sender address rejected"), "invalid_from");
+  assert.equal(classifySmtpFailure(452, "quota exceeded"), "quota");
+  assert.equal(classifySmtpFailure(450, "try again"), "network");
+  const shown = verifyMailErrorMessage("unauthorized");
+  assert.match(shown, /Аккаунт не создан/);
+  assert.match(shown, /REG\.RU/);
+  assert.equal(shown.includes(secret), false);
+  assert.equal(shown.toLowerCase().includes("resend"), false);
+
+  useSmtpEnv();
+  process.env.REG_RU_SMTP_PASSWORD = secret;
+  const logs = silenceLogs();
+  const fake = new FakeSmtp([
+    { code: 220, text: "ready" },
+    { code: 250, text: "STARTTLS" },
+    { code: 220, text: "go" },
+    { code: 250, text: "ok" },
+    { code: 334, text: "user" },
+    { code: 334, text: "pass" },
+    { code: 535, text: `authentication failed for ${secret}` },
+  ]);
+  assert.deepEqual(await deliverSmtpMail(fake, regRuSmtpConfig()!, "Subject: no\r\n\r\n", "buyer@example.com"), {
+    ok: false,
+    reason: "unauthorized",
+  });
+  const leaked = `${logs.join("\n")}`;
+  assert.equal(leaked.includes(secret), false);
+  assert.match(leaked, /"reason":"unauthorized"/);
+
+  delete process.env.REG_RU_SMTP_PASSWORD;
+  assert.deepEqual(
+    await sendVerifyCode("buyer@example.com", "123456", "https://mojkadr.example/api/auth/confirm?token=abc"),
+    { ok: false, reason: "not_configured" },
+  );
 });

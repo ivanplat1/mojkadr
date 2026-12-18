@@ -68,7 +68,7 @@ export default async function ResultPage({ params }: Props) {
             чистое скачивание.{" "}
             {viewer.freeFramesClosed
               ? FREE_FRAMES_GONE_MESSAGE
-              : `После кода из письма начисляется ${formatTokens(TOKENS.welcome)}.`}
+              : `После ссылки или кода из письма начисляется ${formatTokens(TOKENS.welcome)}.`}
             {editsLeft > 0
               ? ` До входа можно собрать ещё ${editsLeft === 1 ? "один вариант" : "два варианта"}.`
               : " Бесплатные варианты закончились."}

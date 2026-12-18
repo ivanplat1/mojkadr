@@ -185,7 +185,7 @@ export default async function TemplatePage({ params }: Props) {
                   FREE_FRAMES_GONE_MESSAGE
                 ) : (
                   <>
-                    После кода из письма начисляется <strong>{formatTokens(TOKENS.welcome)}</strong>. Пробный кадр
+                    После ссылки или кода из письма начисляется <strong>{formatTokens(TOKENS.welcome)}</strong>. Пробный кадр
                     сохраняется и после входа открывается без водяного знака.
                   </>
                 )}

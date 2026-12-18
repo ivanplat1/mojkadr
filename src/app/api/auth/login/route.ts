@@ -1,4 +1,4 @@
-import { randomBytes, randomInt } from "node:crypto";
+import { randomBytes } from "node:crypto";
 
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
@@ -32,7 +32,8 @@ import {
   readFormDataWithLimit,
 } from "@/lib/security";
 import { SESSION_COOKIE, sessionCookieOptions } from "@/lib/session-cookie";
-import { hashVerifyCode, VERIFY_TTL_MS } from "@/lib/spend-guards";
+import { challengeHashes, confirmLink, newConfirmToken, newVerifyCode, requestOrigin } from "@/lib/email-confirm";
+import { VERIFY_TTL_MS } from "@/lib/spend-guards";
 import { readStore, updateStore, type User } from "@/lib/store";
 import { readViewer } from "@/lib/viewer";
 import { mailConfigured, sendVerifyCode, verifyMailErrorMessage } from "@/lib/verify-mail";
@@ -43,6 +44,7 @@ const MAX_AUTH_BODY_BYTES = 16 * 1024;
 const AUTH_FAILED_MESSAGE = "Не удалось выполнить вход. Проверьте почту и пароль.";
 const MAIL_OFF_MESSAGE =
   "Подтверждение почты ещё не подключено, поэтому новый аккаунт не создан. Вход в уже существующий аккаунт работает.";
+const LINK_FAILED = "Не удалось подготовить ссылку подтверждения. Аккаунт не создан.";
 
 function generateSessionId(): string {
   return randomBytes(32).toString("hex");
@@ -102,6 +104,16 @@ export async function POST(request: Request) {
   const nextPath = safeNextPath(String(form.get("next") ?? ""));
 
   const carried = await readAccountTicket();
+  const issued =
+    mode === "register"
+      ? (() => {
+          const code = newVerifyCode();
+          const token = newConfirmToken();
+          const link = confirmLink(requestOrigin(request) ?? "", token);
+          if (!link) return null;
+          return { code, token, link, hashes: challengeHashes(mailbox, code, token) };
+        })()
+      : null;
 
   try {
     const outcome = await updateStore((draft) => {
@@ -141,18 +153,21 @@ export async function POST(request: Request) {
         draft.pendingSignups = pendingList.filter((item) => Date.parse(item.expiresAt) > now);
         const pending = draft.pendingSignups.find((item) => canonicalEmail(item.email) === mailbox);
         if (pending) {
-          return { ok: true as const, kind: "verify" as const, code: null };
+          return { ok: true as const, kind: "verify" as const, code: null, token: null };
         }
-        const code = randomInt(0, 1_000_000).toString().padStart(6, "0");
+        if (!issued) {
+          return { ok: false as const, status: 503 as const, message: LINK_FAILED };
+        }
         draft.pendingSignups.push({
           email: mailbox,
           passwordHash: hashPassword(password),
-          codeHash: hashVerifyCode(mailbox, code),
+          codeHash: issued.hashes.codeHash,
+          linkHash: issued.hashes.linkHash,
           expiresAt: new Date(now + VERIFY_TTL_MS).toISOString(),
           attempts: 0,
           sends: 1,
         });
-        return { ok: true as const, kind: "verify" as const, code };
+        return { ok: true as const, kind: "verify" as const, code: issued.code, token: issued.token };
       }
 
       if (mode === "register") {
@@ -215,8 +230,16 @@ export async function POST(request: Request) {
     }
 
     if (outcome.kind === "verify") {
-      if (outcome.code) {
-        const sent = await sendVerifyCode(email, outcome.code);
+      if (outcome.code && outcome.token) {
+        if (!issued?.link) {
+          await updateStore((draft) => {
+            draft.pendingSignups = (draft.pendingSignups ?? []).filter(
+              (item) => canonicalEmail(item.email) !== mailbox,
+            );
+          });
+          return NextResponse.json({ message: LINK_FAILED }, { status: 503 });
+        }
+        const sent = await sendVerifyCode(email, outcome.code, issued.link);
         if (!sent.ok) {
           await updateStore((draft) => {
             draft.pendingSignups = (draft.pendingSignups ?? []).filter(

@@ -1,34 +1,48 @@
-const RESEND_EMAILS_URL = "https://api.resend.com/emails";
+import net from "node:net";
+import tls from "node:tls";
+
+import { validEmail } from "./input";
+
 const SEND_TIMEOUT_MS = 12_000;
 
 const ACCOUNT_NOT_CREATED = "Не удалось отправить письмо с кодом. Аккаунт не создан.";
 const SEND_AGAIN_FAILED = "Не удалось отправить письмо ещё раз.";
 
 const HINTS = {
-  sandbox:
-    "Resend пока в тестовом режиме и отправляет письма только на почту владельца аккаунта. Подтвердите свой домен на resend.com/domains и укажите отправителя с этого домена.",
-  domain:
-    "Домен отправителя не подтверждён в Resend. Добавьте его на resend.com/domains, пропишите DNS-записи и дождитесь статуса Verified.",
-  unauthorized:
-    "Resend не принял ключ доступа. Создайте новый ключ в кабинете Resend и обновите его в настройках сайта.",
-  invalid_from:
-    "Адрес отправителя указан неверно. Нужна почта на домене, который уже подтверждён в Resend.",
-  quota: "У Resend закончился лимит отправки. Проверьте тариф в кабинете Resend или подождите сброса лимита.",
-  network: "Почтовый сервис не ответил. Попробуйте ещё раз через минуту.",
+  unauthorized: "REG.RU не принял логин или пароль ящика. Проверьте почтовые настройки сайта.",
+  invalid_from: "Адрес отправителя не принят. Нужна почта того же ящика REG.RU.",
+  quota: "У ящика REG.RU закончился лимит отправки. Проверьте квоту в кабинете почты.",
+  network: "Почтовый сервер не ответил. Попробуйте ещё раз через минуту.",
+  rejected: "Почтовый сервер не принял письмо.",
 } as const;
 
 export type MailFailureReason =
   | "not_configured"
   | "network"
   | "unauthorized"
-  | "sandbox"
-  | "domain"
   | "invalid_from"
   | "quota"
   | "unreadable"
   | "rejected";
 
 export type MailSendResult = { ok: true } | { ok: false; reason: MailFailureReason };
+
+export type SmtpConfig = {
+  host: string;
+  port: number;
+  user: string;
+  password: string;
+  from: string;
+};
+
+export type SmtpReply = { code: number; text: string };
+
+export interface SmtpSession {
+  read(): Promise<SmtpReply>;
+  write(data: string): void;
+  startTls(): Promise<void>;
+  close(): void;
+}
 
 function unwrapEnv(value: string | undefined): string {
   if (!value) return "";
@@ -42,10 +56,32 @@ function unwrapEnv(value: string | undefined): string {
   return text;
 }
 
-export function resendApiKey(): string {
-  let key = unwrapEnv(process.env.RESEND_API_KEY);
-  if (/^bearer\s+/i.test(key)) key = key.replace(/^bearer\s+/i, "").trim();
-  return key;
+export function mailboxAddress(from: string): string | null {
+  const source = from.replace(/[\r\n]+/g, "").trim();
+  const angle = source.match(/<([^<>\s]+)>/);
+  const candidate = (angle?.[1] ?? source).trim();
+  if (!validEmail(candidate)) return null;
+  return candidate;
+}
+
+/** 465 — сразу TLS. Остальные порты, включая 587, требуют STARTTLS до логина. */
+export function smtpSecurity(port: number): "tls" | "starttls" {
+  return port === 465 ? "tls" : "starttls";
+}
+
+export function regRuSmtpConfig(): SmtpConfig | null {
+  const host = unwrapEnv(process.env.REG_RU_SMTP_HOST);
+  const portRaw = unwrapEnv(process.env.REG_RU_SMTP_PORT);
+  const user = unwrapEnv(process.env.REG_RU_SMTP_USER);
+  const password = unwrapEnv(process.env.REG_RU_SMTP_PASSWORD);
+  const from = unwrapEnv(process.env.AUTH_FROM_EMAIL);
+  if (!host || !user || !password || !from) return null;
+  if (!/^[A-Za-z0-9.-]{1,253}$/.test(host) || host.includes("..")) return null;
+  if (/[\r\n]/.test(user) || user.length > 254) return null;
+  const port = Number(portRaw);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) return null;
+  if (!mailboxAddress(from)) return null;
+  return { host, port, user, password, from };
 }
 
 export function authFromEmail(): string {
@@ -53,43 +89,42 @@ export function authFromEmail(): string {
 }
 
 export function mailConfigured(): boolean {
-  return Boolean(resendApiKey() && authFromEmail());
+  return regRuSmtpConfig() !== null;
 }
 
-export function classifyResendFailure(status: number, name: string, message: string): MailFailureReason {
-  const code = name.trim().toLowerCase();
-  const text = message.toLowerCase();
-
-  if (text.includes("only send testing emails") || text.includes("your own email address")) return "sandbox";
-  if (text.includes("is not verified") || text.includes("verify your domain")) return "domain";
-  if (code === "invalid_from_address" || text.includes("invalid `from`") || text.includes("invalid from")) {
-    return "invalid_from";
-  }
+export function classifySmtpFailure(code: number, text: string): MailFailureReason {
+  const lower = text.toLowerCase();
   if (
-    code === "missing_api_key" ||
-    code === "restricted_api_key" ||
-    code === "suspended_api_key" ||
-    text.includes("api key is invalid") ||
-    text.includes("missing api key") ||
-    text.includes("api key is not active") ||
-    text.includes("this api key is suspended") ||
-    status === 401
+    code === 535 ||
+    code === 534 ||
+    lower.includes("authentication") ||
+    lower.includes("auth failed") ||
+    lower.includes("invalid login")
   ) {
     return "unauthorized";
   }
   if (
-    code === "daily_quota_exceeded" ||
-    code === "monthly_quota_exceeded" ||
-    code === "rate_limit_exceeded" ||
-    text.includes("sending quota") ||
-    status === 429
+    code === 452 ||
+    code === 552 ||
+    lower.includes("quota") ||
+    lower.includes("rate limit") ||
+    lower.includes("too many") ||
+    lower.includes("mailbox full")
   ) {
     return "quota";
   }
-  if (code === "not_found" || status === 404) return "rejected";
-  if (status === 422 && (text.includes("`from`") || /\bfrom\b/.test(text))) return "invalid_from";
-  if (status >= 500) return "network";
-  return "rejected";
+  if (
+    lower.includes("sender") ||
+    lower.includes("from address") ||
+    lower.includes("invalid from") ||
+    (code === 553 && lower.includes("from")) ||
+    (code === 550 && lower.includes("from"))
+  ) {
+    return "invalid_from";
+  }
+  if (code >= 500) return "rejected";
+  if (code >= 400) return "network";
+  return "unreadable";
 }
 
 export function verifyMailErrorMessage(reason: MailFailureReason, repeat = false): string {
@@ -98,56 +133,48 @@ export function verifyMailErrorMessage(reason: MailFailureReason, repeat = false
   return hint ? `${base} ${hint}` : base;
 }
 
-type ParsedError = { json: boolean; name: string; message: string };
-
-async function parseResendError(response: Response): Promise<ParsedError> {
-  let raw = "";
-  try {
-    raw = (await response.text()).slice(0, 2000);
-  } catch {
-    return { json: false, name: "", message: "" };
-  }
-  try {
-    const parsed = JSON.parse(raw) as { name?: unknown; message?: unknown };
-    if (!parsed || typeof parsed !== "object") return { json: false, name: "", message: "" };
-    return {
-      json: true,
-      name: typeof parsed.name === "string" ? parsed.name : "",
-      message: typeof parsed.message === "string" ? parsed.message : "",
-    };
-  } catch {
-    return { json: false, name: "", message: "" };
-  }
-}
-
-function safeErrorName(name: string): string | undefined {
-  return /^[a-z0-9_]{1,64}$/i.test(name) ? name : undefined;
-}
-
-function logSendFailure(details: { reason: MailFailureReason; status?: number; error?: string }) {
-  console.error("[verify-mail] send failed", details);
-}
-
 function escapeHtml(value: string): string {
   return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
-/** HTML letter with a code that selects in one click, plus a plain-text fallback. */
-export function verificationLetter(code: string): { subject: string; text: string; html: string } {
-  const safe = escapeHtml(code);
-  const subject = "Код для входа в МойКадр";
+function safeHttpUrl(value: string): string | null {
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "https:" && url.protocol !== "http:") return null;
+    if (url.username || url.password) return null;
+    return url.toString();
+  } catch {
+    return null;
+  }
+}
+
+/** Письмо со ссылкой и кодом. Пока покупатель не откроет ссылку и не введёт код, ящик не подтверждён. */
+export function verificationLetter(code: string, confirmUrl: string): { subject: string; text: string; html: string } {
+  const safeCode = escapeHtml(code);
+  const safeUrl = safeHttpUrl(confirmUrl);
+  const href = safeUrl ? escapeHtml(safeUrl) : "";
+  const subject = "Подтвердите почту в МойКадр";
   const text = [
     "МойКадр",
     "",
+    "Подтвердите почту: откройте ссылку или введите код на сайте.",
+    safeUrl ? `Ссылка: ${safeUrl}` : "Ссылка в этом письме не собралась. Введите код на сайте.",
     `Код подтверждения: ${code}`,
     "",
-    "В письме нажмите на код, чтобы выделить его целиком, и скопируйте.",
-    "Он действует 20 минут. Если вы не регистрировались, удалите это письмо.",
+    "Ссылка и код действуют 20 минут. Пока вы не откроете ссылку или не введёте код, почта не подтверждена.",
+    "Если вы не регистрировались, удалите это письмо.",
   ].join("\n");
+  const linkBlock = href
+    ? `<tr>
+            <td align="center" style="padding:8px 32px 8px;">
+              <a href="${href}" style="display:inline-block;background:#9a3d4a;color:#ffffff;text-decoration:none;border-radius:999px;padding:14px 28px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;font-size:16px;line-height:1;">Подтвердить почту</a>
+            </td>
+          </tr>`
+    : "";
   const html = `<!DOCTYPE html>
 <html lang="ru">
 <body style="margin:0;padding:0;background:#faf6f4;">
-  <div style="display:none;max-height:0;overflow:hidden;opacity:0;">Код ${safe}. Действует 20 минут.</div>
+  <div style="display:none;max-height:0;overflow:hidden;opacity:0;">Код ${safeCode}. Ссылка действует 20 минут.</div>
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#faf6f4;">
     <tr>
       <td align="center" style="padding:32px 16px;">
@@ -156,11 +183,12 @@ export function verificationLetter(code: string): { subject: string; text: strin
             <td style="padding:32px 32px 0;font-family:Georgia,'Times New Roman',serif;font-size:26px;line-height:1.2;color:#2b2220;">МойКадр</td>
           </tr>
           <tr>
-            <td style="padding:12px 32px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;font-size:16px;line-height:1.5;color:#2b2220;">Код для подтверждения почты. Он действует 20 минут.</td>
+            <td style="padding:12px 32px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;font-size:16px;line-height:1.5;color:#2b2220;">Откройте ссылку или введите код. Пока вы этого не сделаете, почта не подтверждена. Ссылка и код действуют 20 минут.</td>
           </tr>
+          ${linkBlock}
           <tr>
             <td align="center" style="padding:24px 32px 8px;">
-              <div style="display:inline-block;background:#faf6f4;border:1px solid #eadfd9;border-radius:16px;padding:18px 28px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:34px;line-height:1;letter-spacing:8px;color:#2b2220;user-select:all;-webkit-user-select:all;-moz-user-select:all;cursor:pointer;">${safe}</div>
+              <div style="display:inline-block;background:#faf6f4;border:1px solid #eadfd9;border-radius:16px;padding:18px 28px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:34px;line-height:1;letter-spacing:8px;color:#2b2220;user-select:all;-webkit-user-select:all;-moz-user-select:all;cursor:pointer;">${safeCode}</div>
             </td>
           </tr>
           <tr>
@@ -175,40 +203,309 @@ export function verificationLetter(code: string): { subject: string; text: strin
   return { subject, text, html };
 }
 
-export async function sendVerifyCode(to: string, code: string): Promise<MailSendResult> {
-  const key = resendApiKey();
-  const from = authFromEmail();
-  if (!key || !from) return { ok: false, reason: "not_configured" };
+function encodeHeader(value: string): string {
+  const clean = value.replace(/[\r\n]+/g, "");
+  if (/^[\x20-\x7E]*$/.test(clean)) return clean;
+  return `=?UTF-8?B?${Buffer.from(clean, "utf8").toString("base64")}?=`;
+}
 
-  let response: Response;
+function chunkBase64(value: string): string {
+  return Buffer.from(value, "utf8")
+    .toString("base64")
+    .replace(/.{1,76}/g, (line) => `${line}\r\n`)
+    .trimEnd();
+}
+
+export function dotStuff(raw: string): string {
+  const normalized = raw.replace(/\r?\n/g, "\r\n");
+  const stuffed = normalized
+    .split("\r\n")
+    .map((line) => (line.startsWith(".") ? `.${line}` : line))
+    .join("\r\n");
+  return stuffed.endsWith("\r\n") ? stuffed : `${stuffed}\r\n`;
+}
+
+export function buildVerificationMessage(input: {
+  from: string;
+  to: string;
+  letter: { subject: string; text: string; html: string };
+}): string {
+  const fromAddr = mailboxAddress(input.from);
+  const toAddr = mailboxAddress(input.to);
+  if (!fromAddr || !toAddr) throw new Error("bad-address");
+  const boundary = `mk-${Date.now().toString(16)}-${Math.random().toString(16).slice(2)}`;
+  const fromHeader = input.from.includes("<")
+    ? `${encodeHeader(input.from.replace(/<[^>]*>/, "").trim())} <${fromAddr}>`
+    : fromAddr;
+  const lines = [
+    `From: ${fromHeader}`,
+    `To: ${toAddr}`,
+    `Subject: ${encodeHeader(input.letter.subject)}`,
+    "MIME-Version: 1.0",
+    `Date: ${new Date().toUTCString()}`,
+    `Message-ID: <${Date.now().toString(16)}.${Math.random().toString(16).slice(2)}@mojkadr>`,
+    `Content-Type: multipart/alternative; boundary="${boundary}"`,
+    "",
+    `--${boundary}`,
+    "Content-Type: text/plain; charset=UTF-8",
+    "Content-Transfer-Encoding: base64",
+    "",
+    chunkBase64(input.letter.text),
+    "",
+    `--${boundary}`,
+    "Content-Type: text/html; charset=UTF-8",
+    "Content-Transfer-Encoding: base64",
+    "",
+    chunkBase64(input.letter.html),
+    "",
+    `--${boundary}--`,
+    "",
+  ];
+  return dotStuff(lines.join("\r\n"));
+}
+
+function logSendFailure(details: { reason: MailFailureReason; status?: number }) {
+  console.error("[verify-mail] send failed", details);
+}
+
+function ehloOffersStartTls(text: string): boolean {
+  return text.split(/\r?\n/).some((line) => line.trim().toUpperCase() === "STARTTLS");
+}
+
+export async function deliverSmtpMail(
+  session: SmtpSession,
+  config: SmtpConfig,
+  rawMessage: string,
+  to: string,
+): Promise<MailSendResult> {
+  const from = mailboxAddress(config.from);
+  const recipient = mailboxAddress(to);
+  if (!from || !recipient) return { ok: false, reason: "invalid_from" };
+
+  const fail = (reply: SmtpReply, fallback: MailFailureReason = "rejected"): MailSendResult => {
+    const reason = reply.code >= 200 && reply.code < 400 ? fallback : classifySmtpFailure(reply.code, reply.text);
+    logSendFailure({ reason, status: reply.code });
+    return { ok: false, reason };
+  };
+
   try {
-    response = await fetch(RESEND_EMAILS_URL, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${key}`,
-        "Content-Type": "application/json",
-        Accept: "application/json",
-      },
-      body: JSON.stringify({
-        from,
-        to: [to],
-        ...verificationLetter(code),
-      }),
-      signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
-    });
+    const greeting = await session.read();
+    if (greeting.code !== 220) return fail(greeting, "network");
+
+    session.write("EHLO mojkadr\r\n");
+    let hello = await session.read();
+    if (hello.code !== 250) return fail(hello, "network");
+
+    if (smtpSecurity(config.port) === "starttls") {
+      if (!ehloOffersStartTls(hello.text)) {
+        logSendFailure({ reason: "network" });
+        return { ok: false, reason: "network" };
+      }
+      session.write("STARTTLS\r\n");
+      const ready = await session.read();
+      if (ready.code !== 220) return fail(ready, "network");
+      await session.startTls();
+      session.write("EHLO mojkadr\r\n");
+      hello = await session.read();
+      if (hello.code !== 250) return fail(hello, "network");
+    }
+
+    session.write("AUTH LOGIN\r\n");
+    const userPrompt = await session.read();
+    if (userPrompt.code !== 334) return fail(userPrompt);
+    session.write(`${Buffer.from(config.user, "utf8").toString("base64")}\r\n`);
+    const passPrompt = await session.read();
+    if (passPrompt.code !== 334) return fail(passPrompt);
+    session.write(`${Buffer.from(config.password, "utf8").toString("base64")}\r\n`);
+    const auth = await session.read();
+    if (auth.code !== 235) return fail(auth);
+
+    session.write(`MAIL FROM:<${from}>\r\n`);
+    const mailed = await session.read();
+    if (mailed.code !== 250) return fail(mailed);
+
+    session.write(`RCPT TO:<${recipient}>\r\n`);
+    const accepted = await session.read();
+    if (accepted.code !== 250 && accepted.code !== 251) return fail(accepted);
+
+    session.write("DATA\r\n");
+    const data = await session.read();
+    if (data.code !== 354) return fail(data);
+
+    session.write(`${rawMessage}.\r\n`);
+    const queued = await session.read();
+    if (queued.code !== 250) return fail(queued);
+
+    try {
+      session.write("QUIT\r\n");
+    } catch {
+      // Письмо уже принято.
+    }
+    return { ok: true };
   } catch {
     logSendFailure({ reason: "network" });
     return { ok: false, reason: "network" };
+  } finally {
+    try {
+      session.close();
+    } catch {
+      // Сокет уже закрыт.
+    }
+  }
+}
+
+class NodeSmtpSession implements SmtpSession {
+  private buffer = "";
+  private socket: net.Socket;
+  private waiter: {
+    resolve: (reply: SmtpReply) => void;
+    reject: (error: Error) => void;
+    timer: NodeJS.Timeout;
+  } | null = null;
+
+  constructor(
+    socket: net.Socket,
+    private readonly host: string,
+  ) {
+    this.socket = socket;
+    this.attach(socket);
   }
 
-  if (response.ok) return { ok: true };
+  private attach(socket: net.Socket) {
+    socket.setEncoding("utf8");
+    socket.on("data", (chunk: string) => {
+      this.buffer += chunk;
+      this.pump();
+    });
+    socket.on("error", (error) => this.fail(error instanceof Error ? error : new Error("socket")));
+    socket.on("end", () => this.fail(new Error("closed")));
+  }
 
-  const parsed = await parseResendError(response);
-  const reason = parsed.json ? classifyResendFailure(response.status, parsed.name, parsed.message) : response.status >= 500 ? "network" : "unreadable";
-  logSendFailure({
-    reason,
-    status: response.status,
-    error: safeErrorName(parsed.name),
+  private detach(socket: net.Socket) {
+    socket.removeAllListeners("data");
+    socket.removeAllListeners("error");
+    socket.removeAllListeners("end");
+  }
+
+  write(data: string) {
+    this.socket.write(data);
+  }
+
+  read(): Promise<SmtpReply> {
+    if (this.waiter) return Promise.reject(new Error("busy"));
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => this.fail(new Error("timeout")), SEND_TIMEOUT_MS);
+      this.waiter = { resolve, reject, timer };
+      this.pump();
+    });
+  }
+
+  async startTls(): Promise<void> {
+    const plain = this.socket;
+    this.detach(plain);
+    const secure = await new Promise<tls.TLSSocket>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error("timeout")), SEND_TIMEOUT_MS);
+      const sock = tls.connect({ socket: plain, servername: this.host }, () => {
+        clearTimeout(timer);
+        resolve(sock);
+      });
+      sock.once("error", (error) => {
+        clearTimeout(timer);
+        reject(error instanceof Error ? error : new Error("tls"));
+      });
+    });
+    this.socket = secure;
+    this.buffer = "";
+    this.attach(secure);
+  }
+
+  close() {
+    this.socket.end();
+  }
+
+  private fail(error: Error) {
+    const waiter = this.waiter;
+    this.waiter = null;
+    if (waiter) {
+      clearTimeout(waiter.timer);
+      waiter.reject(error);
+    }
+    this.socket.destroy();
+  }
+
+  private pump() {
+    const waiter = this.waiter;
+    if (!waiter) return;
+    const lines: string[] = [];
+    let code = 0;
+    while (true) {
+      const nl = this.buffer.indexOf("\n");
+      if (nl < 0) return;
+      let line = this.buffer.slice(0, nl);
+      this.buffer = this.buffer.slice(nl + 1);
+      if (line.endsWith("\r")) line = line.slice(0, -1);
+      const match = /^(\d{3})([ -])(.*)$/.exec(line);
+      if (!match) {
+        this.fail(new Error("unreadable"));
+        return;
+      }
+      code = Number(match[1]);
+      lines.push(match[3]);
+      if (match[2] === " ") {
+        clearTimeout(waiter.timer);
+        this.waiter = null;
+        waiter.resolve({ code, text: lines.join("\n") });
+        return;
+      }
+    }
+  }
+}
+
+export async function openSmtpSession(config: Pick<SmtpConfig, "host" | "port">): Promise<SmtpSession> {
+  const socket = await new Promise<net.Socket>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      sock.destroy();
+      reject(new Error("timeout"));
+    }, SEND_TIMEOUT_MS);
+    const finish = (error?: Error) => {
+      clearTimeout(timer);
+      if (error) reject(error);
+      else resolve(sock);
+    };
+    const sock =
+      smtpSecurity(config.port) === "tls"
+        ? tls.connect({ host: config.host, port: config.port, servername: config.host }, () => finish())
+        : net.connect({ host: config.host, port: config.port }, () => finish());
+    sock.once("error", (error) => finish(error instanceof Error ? error : new Error("socket")));
   });
-  return { ok: false, reason };
+  return new NodeSmtpSession(socket, config.host);
+}
+
+export async function sendVerifyCode(
+  to: string,
+  code: string,
+  confirmUrl: string,
+  session?: SmtpSession,
+): Promise<MailSendResult> {
+  const config = regRuSmtpConfig();
+  if (!config) return { ok: false, reason: "not_configured" };
+  if (!mailboxAddress(to) || !safeHttpUrl(confirmUrl)) return { ok: false, reason: "rejected" };
+
+  let raw: string;
+  try {
+    raw = buildVerificationMessage({
+      from: config.from,
+      to,
+      letter: verificationLetter(code, confirmUrl),
+    });
+  } catch {
+    return { ok: false, reason: "invalid_from" };
+  }
+
+  const live = session ?? (await openSmtpSession(config).catch(() => null));
+  if (!live) {
+    logSendFailure({ reason: "network" });
+    return { ok: false, reason: "network" };
+  }
+  return deliverSmtpMail(live, config, raw, to);
 }
