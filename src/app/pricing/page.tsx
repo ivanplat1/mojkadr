@@ -24,7 +24,7 @@ export default async function PricingPage() {
         <h1 className="page-title">Тарифы и токены</h1>
         <p className="page-lede">
           Одно фото стоит {formatTokens(TOKENS.photo)}. Фотосессия — от {PHOTOSHOOT_SHOTS_MIN} до {PHOTOSHOOT_SHOTS_MAX}{" "}
-          кадров, по {formatTokens(TOKENS.photo)} за кадр; шесть кадров по умолчанию стоят {formatTokens(TOKENS.photoshoot)}.
+          кадров, по {formatTokens(TOKENS.photo)} за кадр, от {formatTokens(PHOTOSHOOT_SHOTS_MIN * TOKENS.photo)}.
           Pro-качество удваивает цену кадра: {formatTokens(TOKENS.photoPro)} за фото и {formatTokens(TOKENS.photoPro)} за
           каждый кадр набора.
           Пакет «Старт» за 499 ₽ даёт 20 фото (24,95 ₽ за кадр), пакет «Максимум» за 990 ₽ — 50 фото (19,80 ₽ за кадр).
@@ -49,8 +49,8 @@ export default async function PricingPage() {
                   <strong>{formatRub(rubForTokens(pack.priceRub, pack.tokens, TOKENS.photo))}</strong>
                 </div>
                 <div>
-                  <span>Набор 6 фото (60 т.)</span>
-                  <strong>{formatRub(rubForTokens(pack.priceRub, pack.tokens, TOKENS.photoshoot))}</strong>
+                  <span>Фотосессия от 3 фото (от 30 т.)</span>
+                  <strong>от {formatRub(rubForTokens(pack.priceRub, pack.tokens, PHOTOSHOOT_SHOTS_MIN * TOKENS.photo))}</strong>
                 </div>
               </div>
 

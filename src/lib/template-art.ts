@@ -102,7 +102,7 @@ function series(
 ): TemplateArt {
   const art = look(frames[0], moods[0], bgFrom, bgVia, bgTo, glow, accent, "festive");
   return {
-    badge: "6 фото · праздник",
+    badge: "от 3 фото · праздник",
     main: { ...art.main, image: frames[0], mood: moods[0] },
     sideTop: { ...art.sideTop, image: frames[1], mood: moods[1], imagePosition: "center 16%" },
     sideBottom: { ...art.sideBottom, image: frames[2], mood: moods[2], imagePosition: "center 16%" },
@@ -314,7 +314,7 @@ export const TEMPLATE_ART: Record<string, TemplateArt> = {
   ),
   "muzhskoy-vecher": maleLook("Тёплый вечер", "center 20%", "#e6d2bc", "#8a5a3c", "#2a1c16"),
   "muzhskoy-den": {
-    badge: "6 фото",
+    badge: "от 3 фото",
     main: {
       bgFrom: "#d7c3ae",
       bgVia: "#8d6b52",
@@ -478,7 +478,7 @@ export const TEMPLATE_ART: Record<string, TemplateArt> = {
     },
   },
   "zhemchug-i-vintazh": {
-    badge: "6 фото · винтаж",
+    badge: "от 3 фото · винтаж",
     main: {
       bgFrom: "#f4eadc",
       bgVia: "#d9c4a4",
@@ -517,7 +517,7 @@ export const TEMPLATE_ART: Record<string, TemplateArt> = {
     },
   },
   progulka: {
-    badge: "6 фото · на улице",
+    badge: "от 3 фото · на улице",
     main: {
       bgFrom: "#dbe4cf",
       bgVia: "#8ca67c",
@@ -556,7 +556,7 @@ export const TEMPLATE_ART: Record<string, TemplateArt> = {
     },
   },
   "prazdnichny-vyhod": {
-    badge: "6 фото · вечер",
+    badge: "от 3 фото · вечер",
     main: {
       bgFrom: "#4a1c2e",
       bgVia: "#822f4b",
@@ -595,7 +595,7 @@ export const TEMPLATE_ART: Record<string, TemplateArt> = {
     },
   },
   "vyhodnye-vdvoem": {
-    badge: "6 фото · для пары",
+    badge: "от 3 фото · для пары",
     main: {
       bgFrom: "#d9c5bd",
       bgVia: "#96665d",
@@ -634,7 +634,7 @@ export const TEMPLATE_ART: Record<string, TemplateArt> = {
     },
   },
   "semeynye-vyhodnye": {
-    badge: "6 фото · семья",
+    badge: "от 3 фото · семья",
     main: {
       bgFrom: "#d8e0d5",
       bgVia: "#78947e",
@@ -673,7 +673,7 @@ export const TEMPLATE_ART: Record<string, TemplateArt> = {
     },
   },
   "ostrye-kozyrki": {
-    badge: "6 фото · тройка",
+    badge: "от 3 фото · тройка",
     main: {
       bgFrom: "#3a2a22",
       bgVia: "#6b5344",
@@ -720,7 +720,7 @@ export const TEMPLATE_ART: Record<string, TemplateArt> = {
     ],
   },
   "novogodniy-les": {
-    badge: "6 фото · зима",
+    badge: "от 3 фото · зима",
     main: {
       bgFrom: "#eef3f4",
       bgVia: "#8eaaa8",
@@ -923,7 +923,7 @@ export const TEMPLATE_ART: Record<string, TemplateArt> = {
     },
   },
   "zolotoy-chas": {
-    badge: "6 фото · закат",
+    badge: "от 3 фото · закат",
     main: {
       bgFrom: "#f6ddb0",
       bgVia: "#e09a4a",

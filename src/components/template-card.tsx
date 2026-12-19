@@ -5,7 +5,7 @@ import { paintArt } from "@/lib/catalog-edit";
 import { tokenCost } from "@/lib/pricing";
 import { artForTemplate } from "@/lib/template-art";
 import { audienceLabel, genderLabel, kindLabel, type Template } from "@/lib/templates";
-import { formatTokens } from "@/lib/words";
+import { formatTokens, PHOTOSHOOT_FROM_PHOTOS, PHOTOSHOOT_FROM_TOKENS } from "@/lib/words";
 
 export function TemplateCard({ template, imageVersions = {} }: { template: Template; imageVersions?: Record<string, string> }) {
   const art = paintArt(artForTemplate(template), imageVersions);
@@ -32,7 +32,7 @@ export function TemplateCard({ template, imageVersions = {} }: { template: Templ
           <ArtCanvas palette={art.main} id={`card-${template.slug}`} label={template.title} />
         )}
         <div className="collage-badge">
-          {template.kind === "photoshoot" ? `${template.shots.length} фото в наборе` : art.badge ?? "1 фото"}
+          {template.kind === "photoshoot" ? `${PHOTOSHOOT_FROM_PHOTOS} в наборе` : art.badge ?? "1 фото"}
         </div>
       </div>
 
@@ -45,7 +45,7 @@ export function TemplateCard({ template, imageVersions = {} }: { template: Templ
         <h3 className="template-tile-title">{template.title}</h3>
         <p className="template-tile-summary">{template.summary}</p>
         <div className="template-tile-footer">
-          <span>{formatTokens(cost)}</span>
+          <span>{template.kind === "photoshoot" ? PHOTOSHOOT_FROM_TOKENS : formatTokens(cost)}</span>
           <span className="template-tile-cta">Выбрать →</span>
         </div>
       </div>

@@ -104,8 +104,8 @@ export default async function CreatePage({ params, searchParams }: Props) {
             <div className="alert alert-info" style={{ marginBottom: 18 }}>
               <p>
                 Бесплатно откроется первый кадр набора: «{template.shots[0]?.title}». Остальные кадры — после входа,
-                от {PHOTOSHOOT_SHOTS_MIN} до {PHOTOSHOOT_SHOTS_MAX}, по умолчанию {seriesFrames} за{" "}
-                {formatTokens(photoshootTokenCost(seriesFrames))}.
+                от {PHOTOSHOOT_SHOTS_MIN} до {PHOTOSHOOT_SHOTS_MAX}, от{" "}
+                {formatTokens(photoshootTokenCost(PHOTOSHOOT_SHOTS_MIN))}.
               </p>
             </div>
           ) : null}
