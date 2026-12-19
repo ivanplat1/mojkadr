@@ -164,9 +164,12 @@ test("ссылка подтверждения берёт фиксированн�
 
   const login = readFileSync(fileURLToPath(new URL("../src/app/api/auth/login/route.ts", import.meta.url)), "utf8");
   const verify = readFileSync(fileURLToPath(new URL("../src/app/api/auth/verify/route.ts", import.meta.url)), "utf8");
+  const confirmRoute = readFileSync(fileURLToPath(new URL("../src/app/api/auth/confirm/route.ts", import.meta.url)), "utf8");
   const confirm = readFileSync(fileURLToPath(new URL("../src/lib/email-confirm.ts", import.meta.url)), "utf8");
   assert.match(login, /confirmLink\(publicSiteOrigin\(\), token\)/);
   assert.match(verify, /confirmLink\(publicSiteOrigin\(\), nextToken\)/);
+  assert.match(confirmRoute, /publicSiteOrigin\(\)/);
+  assert.doesNotMatch(confirmRoute, /request\.nextUrl\.clone\(\)/);
   assert.doesNotMatch(login, /requestOrigin/);
   assert.doesNotMatch(verify, /requestOrigin/);
   assert.doesNotMatch(confirm, /requestOrigin/);

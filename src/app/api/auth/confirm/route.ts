@@ -6,9 +6,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { acceptVerifiedSignup, resumeConfirmedSession } from "@/lib/accept-signup";
 import { rememberAccount, readAccountTicket } from "@/lib/account-session";
 import { claimGuestJobsOnTicket } from "@/lib/load-job";
+import { confirmedRedirectUrl } from "@/lib/confirmed";
 import {
   findByConfirmLink,
   linkOpenCounts,
+  publicSiteOrigin,
   replayConfirmedLink,
   stepConfirmation,
   type PendingChallenge,
@@ -23,13 +25,8 @@ import { logAuth, mailboxDomain } from "@/lib/auth-log";
 
 export const runtime = "nodejs";
 
-function page(request: NextRequest, status: "ok" | "bad" | "taken", gift: "0" | "1" | null) {
-  const url = request.nextUrl.clone();
-  url.pathname = "/auth/confirmed";
-  url.search = "";
-  url.searchParams.set("status", status);
-  if (gift) url.searchParams.set("gift", gift);
-  return NextResponse.redirect(url);
+function page(status: "ok" | "bad" | "taken", gift: "0" | "1" | null) {
+  return NextResponse.redirect(confirmedRedirectUrl(publicSiteOrigin(), status, gift));
 }
 
 function challenge(pending: PendingSignup): PendingChallenge {
@@ -59,7 +56,7 @@ export async function GET(request: NextRequest) {
   const key = clientKey(request, viewer.sid);
   if (!checkRateLimit("confirm-link", key, 30, 15 * 60 * 1000, 60)) {
     logAuth({ step: "confirm.done", mode: "confirm", reason: "rate" }, "error");
-    return page(request, "bad", null);
+    return page("bad", null);
   }
 
   const carried = await readAccountTicket();
@@ -139,7 +136,7 @@ export async function GET(request: NextRequest) {
       },
       "error",
     );
-    return page(request, outcome.reason === "taken" ? "taken" : "bad", null);
+    return page(outcome.reason === "taken" ? "taken" : "bad", null);
   }
 
   logAuth({
@@ -156,6 +153,6 @@ export async function GET(request: NextRequest) {
   if (outcome.claimGuest && previousSidHash) {
     await claimGuestJobsOnTicket(previousSidHash, outcome.userId, outcome.alreadyClean);
   }
-  if (outcome.replay) return page(request, "ok", null);
-  return page(request, "ok", outcome.notice ? "0" : "1");
+  if (outcome.replay) return page("ok", null);
+  return page("ok", outcome.notice ? "0" : "1");
 }
