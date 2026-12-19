@@ -80,64 +80,76 @@ export default async function TemplatesPage({ searchParams }: Props) {
 
       <div className="catalog-filters">
         <div className="filter-group" role="group" aria-label="Фильтр по формату">
-          {kinds.map((item) => (
-            <Link
-              key={item.label}
-              className={`tab-pill${kind === item.id ? " is-active" : ""}`}
-              href={linkFor(item.id, audience, trend, gender, theme)}
-            >
-              {item.label}
-            </Link>
-          ))}
+          <p className="filter-group-label">Формат</p>
+          <div className="filter-group-chips">
+            {kinds.map((item) => (
+              <Link
+                key={item.label}
+                className={`tab-pill${kind === item.id ? " is-active" : ""}`}
+                href={linkFor(item.id, audience, trend, gender, theme)}
+              >
+                {item.label}
+              </Link>
+            ))}
+          </div>
         </div>
 
         <div className="filter-group" role="group" aria-label="Фильтр по сценарию">
-          <Link
-            className={`tab-pill${trend ? " is-active" : ""}`}
-            href={linkFor(kind, audience, !trend, gender, theme)}
-            aria-pressed={trend}
-          >
-            Тренды
-          </Link>
-          {audiences.map((item) => (
+          <p className="filter-group-label">Сценарий</p>
+          <div className="filter-group-chips">
             <Link
-              key={item.label}
-              className={`tab-pill${audience === item.id ? " is-active" : ""}`}
-              href={linkFor(kind, item.id, trend, gender, theme)}
+              className={`tab-pill${trend ? " is-active" : ""}`}
+              href={linkFor(kind, audience, !trend, gender, theme)}
+              aria-pressed={trend}
             >
-              {item.label}
+              Тренды
             </Link>
-          ))}
+            {audiences.map((item) => (
+              <Link
+                key={item.label}
+                className={`tab-pill${audience === item.id ? " is-active" : ""}`}
+                href={linkFor(kind, item.id, trend, gender, theme)}
+              >
+                {item.label}
+              </Link>
+            ))}
+          </div>
         </div>
 
         <div className="filter-group" role="group" aria-label="Фильтр по полу">
-          {genders.map((item) => (
-            <Link
-              key={item.label}
-              className={`tab-pill${gender === item.id ? " is-active" : ""}`}
-              href={linkFor(kind, audience, trend, item.id, theme)}
-            >
-              {item.label}
-            </Link>
-          ))}
+          <p className="filter-group-label">Пол</p>
+          <div className="filter-group-chips">
+            {genders.map((item) => (
+              <Link
+                key={item.label}
+                className={`tab-pill${gender === item.id ? " is-active" : ""}`}
+                href={linkFor(kind, audience, trend, item.id, theme)}
+              >
+                {item.label}
+              </Link>
+            ))}
+          </div>
         </div>
 
         <div className="filter-group" role="group" aria-label="Фильтр по тематике">
-          <Link
-            className={`tab-pill${theme === undefined ? " is-active" : ""}`}
-            href={linkFor(kind, audience, trend, gender)}
-          >
-            Все темы
-          </Link>
-          {THEMES.map((id) => (
+          <p className="filter-group-label">Тематика</p>
+          <div className="filter-group-chips">
             <Link
-              key={id}
-              className={`tab-pill${theme === id ? " is-active" : ""}`}
-              href={linkFor(kind, audience, trend, gender, id)}
+              className={`tab-pill${theme === undefined ? " is-active" : ""}`}
+              href={linkFor(kind, audience, trend, gender)}
             >
-              {themeLabel[id]}
+              Все темы
             </Link>
-          ))}
+            {THEMES.map((id) => (
+              <Link
+                key={id}
+                className={`tab-pill${theme === id ? " is-active" : ""}`}
+                href={linkFor(kind, audience, trend, gender, id)}
+              >
+                {themeLabel[id]}
+              </Link>
+            ))}
+          </div>
         </div>
       </div>
 

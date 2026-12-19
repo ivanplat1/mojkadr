@@ -1472,24 +1472,55 @@ input {
 }
 
 .catalog-page .catalog-filters {
-  flex-direction: row;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 8px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 8px;
   margin-bottom: 16px;
-  padding: 8px 10px;
-  border-radius: var(--radius-sm);
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
 }
 
 .catalog-page .filter-group {
+  display: flex;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
   gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  padding: 8px 10px;
+  background: rgb(255 255 255 / 88%);
+  border: 1px solid var(--merino-200);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-sm);
 }
 
 .catalog-page .filter-group + .filter-group {
-  padding-top: 0;
-  padding-left: 8px;
-  border-top: 0;
-  border-left: 1px solid var(--merino-100);
+  padding: 8px 10px;
+  border: 1px solid var(--merino-200);
+}
+
+.filter-group-label {
+  margin: 0;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.filter-group-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .catalog-page .tab-pill {
@@ -1505,16 +1536,24 @@ input {
 
 @media (max-width: 720px) {
   .catalog-page .catalog-filters {
-    flex-direction: column;
-    flex-wrap: nowrap;
-    align-items: stretch;
-    gap: 4px;
-    padding: 6px 8px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
     min-width: 0;
     max-width: 100%;
   }
 
   .catalog-page .filter-group {
+    padding: 7px 8px;
+    min-width: 0;
+    max-width: 100%;
+    width: 100%;
+  }
+
+  .catalog-page .filter-group + .filter-group {
+    padding: 7px 8px;
+  }
+
+  .catalog-page .filter-group-chips {
     flex-wrap: nowrap;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
@@ -1523,13 +1562,6 @@ input {
     min-width: 0;
     max-width: 100%;
     width: 100%;
-  }
-
-  .catalog-page .filter-group + .filter-group {
-    padding-left: 0;
-    padding-top: 4px;
-    border-left: 0;
-    border-top: 1px solid var(--merino-100);
   }
 
   .catalog-page .tab-pill {
