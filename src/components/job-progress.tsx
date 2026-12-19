@@ -2,9 +2,16 @@
 
 import { useEffect, useState } from "react";
 
-export function JobProgress({ jobId, total }: { jobId: string; total: number }) {
-  const [done, setDone] = useState(0);
-  const [note, setNote] = useState("Собираем кадр. Обычно это занимает около минуты.");
+import { GENERATE_POLL_MS } from "@/lib/generate-rate";
+
+function progressNote(done: number, total: number): string {
+  if (total > 1 && done > 0) return `Готово ${done} из ${total}. Следующий кадр уже собирается.`;
+  return "Собираем кадр. Обычно это занимает около минуты.";
+}
+
+export function JobProgress({ jobId, total, ready }: { jobId: string; total: number; ready: number }) {
+  const [done, setDone] = useState(ready);
+  const [note, setNote] = useState(progressNote(ready, total));
 
   useEffect(() => {
     let stop = false;
@@ -28,12 +35,8 @@ export function JobProgress({ jobId, total }: { jobId: string; total: number }) 
           window.location.reload();
           return;
         }
-        setNote(
-          total > 1
-            ? `Готово ${payload.done ?? 0} из ${total}. Следующий кадр уже собирается.`
-            : "Собираем кадр. Обычно это занимает около минуты.",
-        );
-        window.setTimeout(tick, 1200);
+        setNote(progressNote(payload.done ?? 0, total));
+        window.setTimeout(tick, GENERATE_POLL_MS);
       } catch {
         if (!stop) {
           setNote("Связь прервалась. Обновите страницу, сборка продолжится.");

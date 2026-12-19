@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { GENERATE_POLL_MS } from "@/lib/generate-rate";
 import { TOKENS } from "@/lib/policy";
 
 export function JobActions(props: {
@@ -33,7 +34,7 @@ export function JobActions(props: {
 
     const started = Date.now();
     while (Date.now() - started < 120_000) {
-      await new Promise((resolve) => window.setTimeout(resolve, 1200));
+      await new Promise((resolve) => window.setTimeout(resolve, GENERATE_POLL_MS));
       try {
         const poll = await fetch(`/api/jobs/${props.jobId}/generate`, { method: "POST" });
         const body = (await poll.json().catch(() => null)) as {

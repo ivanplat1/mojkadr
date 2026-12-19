@@ -2,6 +2,11 @@ import { NextResponse } from "next/server";
 
 import { rememberAccount } from "@/lib/account-session";
 import { advanceJob } from "@/lib/generate-job";
+import {
+  GENERATE_GLOBAL_RATE_LIMIT,
+  GENERATE_RATE_LIMIT,
+  GENERATE_RATE_WINDOW_MS,
+} from "@/lib/generate-rate";
 import { loadJobForViewer, rememberJob } from "@/lib/load-job";
 import { canAccessJob } from "@/lib/ownership";
 import { assertSameOrigin, checkRateLimit, clientKey } from "@/lib/security";
@@ -25,7 +30,7 @@ export async function POST(request: Request, context: Context) {
     return NextResponse.json({ message: BLOCKED_ACCOUNT_MESSAGE }, { status: 403 });
   }
   const rateKey = viewer.user ? `user:${viewer.user.id}` : clientKey(request, viewer.sid);
-  if (!checkRateLimit("generate", rateKey, 40, 10 * 60 * 1000, 200)) {
+  if (!checkRateLimit("generate", rateKey, GENERATE_RATE_LIMIT, GENERATE_RATE_WINDOW_MS, GENERATE_GLOBAL_RATE_LIMIT)) {
     return NextResponse.json({ message: "Превышен лимит запросов. Попробуйте чуть позже." }, { status: 429 });
   }
 

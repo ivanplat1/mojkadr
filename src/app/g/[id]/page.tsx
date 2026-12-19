@@ -86,7 +86,7 @@ export default async function ResultPage({ params }: Props) {
         </div>
       ) : null}
 
-      {pending ? <JobProgress jobId={job.id} total={job.shots.length} /> : null}
+      {pending ? <JobProgress jobId={job.id} total={job.shots.length} ready={readyShots.length} /> : null}
       {failed ? (
         <div className="alert alert-error">
           <p>{job.error ?? "Кадр не собрался."}</p>
