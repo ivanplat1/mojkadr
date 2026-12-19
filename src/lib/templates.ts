@@ -623,6 +623,18 @@ const catalog: Template[] = [
     selfInput,
     true,
   ),
+  photo(
+    "uyutnyy-zimniy-portret",
+    "Уютный зимний портрет",
+    "self",
+    "Нежный крупный портрет в объёмном молочном свитере с мягким естественным светом.",
+    {
+      id: "gaze",
+      title: "Тёплый взгляд",
+      note: "Крупный портрет в пушистом светлом свитере, рукава закрывают ладони, взгляд прямо в камеру.",
+    },
+    selfInput,
+  ),
 ];
 
 const maleSlugs = new Set([
@@ -698,6 +710,7 @@ const themeBySlug: Record<string, Theme> = {
   "pod-pledom": "holiday",
   "zolotye-payetki": "holiday",
   "serebryanyy-blesk": "holiday",
+  "uyutnyy-zimniy-portret": "home",
 };
 
 export const templates: Template[] = catalog.map((template) => {
