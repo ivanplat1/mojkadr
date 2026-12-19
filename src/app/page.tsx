@@ -28,7 +28,7 @@ const COLLECTIONS = [
     photos: [
       { slug: "kofe-v-mashine", slot: "main" as const },
       { slug: "uyutnoe-utro-s-kofe", slot: "main" as const },
-      { slug: "parizhskoe-kafe", slot: "main" as const },
+      { slug: "serebryanyy-vecher", slot: "main" as const },
     ],
   },
   {
