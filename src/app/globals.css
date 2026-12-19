@@ -3175,11 +3175,92 @@ input {
   gap: 12px;
 }
 
+.mod-users-browser {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.mod-users-browser .catalog-search,
+.mod-users-browser .catalog-filters,
+.mod-users-browser .field-input,
+.mod-users-browser .mod-sort-bar,
+.mod-users-browser .mod-sort,
+.mod-users-browser .mod-sort-wrap,
+.mod-users-browser .mod-sort-select {
+  min-width: 0;
+  max-width: 100%;
+}
+
 .mod-user {
+  display: grid;
+  gap: 16px;
+}
+
+.mod-user-top {
   display: flex;
   gap: 16px;
   align-items: flex-start;
   justify-content: space-between;
+}
+
+.mod-user-toggle {
+  flex: 0 0 auto;
+  min-height: 38px;
+  padding: 8px 14px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--merino-200);
+  background: var(--merino-100);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mod-user-toggle:hover,
+.mod-user-toggle:focus {
+  background: var(--surface);
+  border-color: var(--rose-500);
+  outline: none;
+}
+
+.mod-user-detail {
+  display: grid;
+  gap: 16px;
+  padding-top: 4px;
+  border-top: 1px solid var(--merino-100);
+}
+
+.mod-user-detail h2 {
+  margin: 0 0 8px;
+  font-size: 0.95rem;
+}
+
+.mod-user-balance {
+  margin: 0;
+  font-weight: 600;
+}
+
+.mod-user-lines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.mod-user-lines li {
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 0.92rem;
+}
+
+.mod-user-lines li span:last-child {
+  color: var(--muted);
+  text-align: right;
 }
 
 .mod-user-main {
@@ -3342,6 +3423,11 @@ input {
   margin: 0 0 14px;
   color: var(--muted);
   font-size: 0.92rem;
+}
+
+.mod-users-browser .mod-sort-bar {
+  padding-top: 0;
+  border-top: 0;
 }
 
 .mod-filters {
@@ -4083,8 +4169,13 @@ input {
 
 @media (max-width: 720px) {
   .mod-photo,
-  .mod-user {
+  .mod-user-top,
+  .mod-user-lines li {
     flex-direction: column;
+  }
+
+  .mod-user-lines li span:last-child {
+    text-align: left;
   }
 
   .mod-grid {

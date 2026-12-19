@@ -100,6 +100,7 @@ export async function adoptAccount(sidHash: string, local: User | null): Promise
           ...incoming,
           tokens: current.tokens,
           stubPacks: current.stubPacks,
+          stubPackAt: current.stubPackAt,
           passwordHash: current.passwordHash,
         };
       }
