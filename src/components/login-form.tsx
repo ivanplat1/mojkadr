@@ -8,14 +8,14 @@ export function LoginForm(props: { nextPath: string }) {
   const [mode, setMode] = useState<AuthMode>("register");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
+  const [pending, setPending] = useState<"auth" | "verify" | "resend" | null>(null);
   const [verifyEmail, setVerifyEmail] = useState<string | null>(null);
   const [verifyPassword, setVerifyPassword] = useState<string | null>(null);
   const [continueTo, setContinueTo] = useState<string | null>(null);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setPending(true);
+    setPending("auth");
     setError(null);
     const form = event.currentTarget;
     const submitted = new FormData(form);
@@ -28,11 +28,11 @@ export function LoginForm(props: { nextPath: string }) {
     if (response.ok && payload?.verify) {
       setVerifyEmail(email);
       setVerifyPassword(password);
-      setPending(false);
+      setPending(null);
       return;
     }
     if (!response.ok || !payload?.next) {
-      setPending(false);
+      setPending(null);
       setError(payload?.message ?? "Не получилось войти.");
       if (response.status === 409) setMode("login");
       return;
@@ -55,21 +55,21 @@ export function LoginForm(props: { nextPath: string }) {
 
   async function onVerify(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setPending(true);
+    setPending("verify");
     setError(null);
     const response = await fetch("/api/auth/verify", { method: "POST", body: verifyBody(event.currentTarget, false) });
     const payload = (await response.json().catch(() => null)) as
       | { next?: string; message?: string; notice?: string }
       | null;
     if (!response.ok || !payload?.next) {
-      setPending(false);
+      setPending(null);
       setError(payload?.message ?? "Не получилось подтвердить почту.");
       return;
     }
     if (payload.notice) {
       setNotice(payload.notice);
       setContinueTo(payload.next);
-      setPending(false);
+      setPending(null);
       return;
     }
     window.location.href = payload.next;
@@ -125,21 +125,21 @@ export function LoginForm(props: { nextPath: string }) {
             <p>{error}</p>
           </div>
         ) : null}
-        <button className="btn btn-rose btn-lg" type="submit" disabled={pending}>
-          {pending ? "Проверяем код…" : "Подтвердить почту"}
+        <button className="btn btn-rose btn-lg" type="submit" disabled={pending !== null}>
+          {pending === "verify" ? "Проверяем код…" : "Подтвердить почту"}
         </button>
         <button
           className="btn btn-outline"
           type="button"
-          disabled={pending}
+          disabled={pending !== null}
           onClick={async (event) => {
             const form = event.currentTarget.form;
             if (!form) return;
-            setPending(true);
+            setPending("resend");
             setError(null);
             const response = await fetch("/api/auth/verify", { method: "POST", body: verifyBody(form, true) });
             const payload = (await response.json().catch(() => null)) as { message?: string } | null;
-            setPending(false);
+            setPending(null);
             if (response.ok) {
               setNotice("Письмо отправлено ещё раз.");
               return;
@@ -148,7 +148,7 @@ export function LoginForm(props: { nextPath: string }) {
             setError(payload?.message ?? "Не удалось отправить код ещё раз.");
           }}
         >
-          Отправить письмо ещё раз
+          {pending === "resend" ? "Отправляем письмо…" : "Отправить письмо ещё раз"}
         </button>
       </form>
     );
@@ -220,8 +220,8 @@ export function LoginForm(props: { nextPath: string }) {
         </div>
       ) : null}
 
-      <button className="btn btn-rose btn-lg" type="submit" disabled={pending}>
-        {pending
+      <button className="btn btn-rose btn-lg" type="submit" disabled={pending !== null}>
+        {pending === "auth"
           ? mode === "register"
             ? "Отправляем письмо…"
             : "Входим…"
