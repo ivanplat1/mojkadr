@@ -35,7 +35,7 @@ export async function POST(request: Request, context: Context) {
 
   const result = await advanceJob(id);
   if (!result) return NextResponse.json({ message: "Результат не найден." }, { status: 404 });
-  const updated = readStore().jobs.find((item) => item.id === id);
+  const updated = (await readStore()).jobs.find((item) => item.id === id);
   if (updated) await rememberJob(updated);
   if (viewer.user && viewer.sid) await rememberAccount(viewer.user.id, viewer.sid);
   return NextResponse.json(result);

@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
@@ -118,10 +118,6 @@ export async function POST(request: Request) {
   try {
     const outcome = await updateStore((draft) => {
       const known = carried ? [...draft.users, { email: carried.user.email }] : draft.users;
-      if (mode === "register") {
-        const held = registrationHold(known, email);
-        if (held) return { ok: false as const, status: 409 as const, message: held };
-      }
 
       let existingUser = findUserByMailbox(draft.users, email);
       if (
@@ -136,16 +132,31 @@ export async function POST(request: Request) {
       } else if (
         existingUser &&
         !verifyPassword(password, existingUser.passwordHash) &&
-        carried &&
-        carried.user.id === existingUser.id &&
-        checkLoginProof(existingUser.id, password, carried.user.loginProof ?? existingUser.loginProof)
+        checkLoginProof(
+          existingUser.id,
+          password,
+          (carried && carried.user.id === existingUser.id ? carried.user.loginProof : undefined) ??
+            existingUser.loginProof,
+        )
       ) {
         existingUser.passwordHash = hashPassword(password);
       }
       let user: User | undefined = existingUser;
       let created = false;
 
-      if (mode === "register" && !existingUser) {
+      if (existingUser) {
+        const passwordOk = verifyPassword(password, existingUser.passwordHash);
+        if (!passwordOk) {
+          if (mode === "register") {
+            const held = registrationHold(known, email) ?? MAILBOX_TAKEN_MESSAGE;
+            return { ok: false as const, status: 409 as const, message: held };
+          }
+          return { ok: false as const, status: 401 as const, message: AUTH_FAILED_MESSAGE };
+        }
+        user = existingUser;
+      } else if (mode === "register") {
+        const held = registrationHold(known, email);
+        if (held) return { ok: false as const, status: 409 as const, message: held };
         if (!mailConfigured()) {
           return { ok: false as const, status: 503 as const, message: MAIL_OFF_MESSAGE };
         }
@@ -159,6 +170,8 @@ export async function POST(request: Request) {
         if (!issued) {
           return { ok: false as const, status: 503 as const, message: LINK_FAILED };
         }
+        const userId = randomUUID();
+        const proof = issueLoginProof(userId, password);
         draft.pendingSignups.push({
           email: mailbox,
           passwordHash: hashPassword(password),
@@ -167,19 +180,13 @@ export async function POST(request: Request) {
           expiresAt: new Date(now + VERIFY_TTL_MS).toISOString(),
           attempts: 0,
           sends: 1,
+          userId,
+          ...(proof ? { loginProof: proof } : {}),
         });
         return { ok: true as const, kind: "verify" as const, code: issued.code, token: issued.token };
-      }
-
-      if (mode === "register") {
-        return { ok: false as const, status: 409 as const, message: MAILBOX_TAKEN_MESSAGE };
-      } else if (!existingUser) {
+      } else {
         verifyPassword(password, DUMMY_PASSWORD_HASH);
         return { ok: false as const, status: 401 as const, message: AUTH_FAILED_MESSAGE };
-      } else if (!verifyPassword(password, existingUser.passwordHash)) {
-        return { ok: false as const, status: 401 as const, message: AUTH_FAILED_MESSAGE };
-      } else {
-        user = existingUser;
       }
 
       if (!user) {
@@ -228,7 +235,8 @@ export async function POST(request: Request) {
     }
 
     if (outcome.kind === "verify") {
-      const accounts = carried ? [...readStore().users, { email: carried.user.email }] : readStore().users;
+      const store = await readStore();
+      const accounts = carried ? [...store.users, { email: carried.user.email }] : store.users;
       const held = registrationHold(accounts, email);
       if (held) {
         await updateStore((draft) => {
@@ -264,7 +272,7 @@ export async function POST(request: Request) {
 
     const jar = await cookies();
     jar.set(SESSION_COOKIE, freshRawSid, sessionCookieOptions());
-    const signedIn = findUserByMailbox(readStore().users, email);
+    const signedIn = findUserByMailbox((await readStore()).users, email);
     if (signedIn) {
       await rememberAccount(signedIn.id, freshSidHash);
       if (outcome.claimGuest && previousSidHash) {

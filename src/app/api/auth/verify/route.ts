@@ -87,9 +87,10 @@ export async function POST(request: Request) {
 
   if (resend) {
     const carriedForResend = await readAccountTicket();
+    const store = await readStore();
     const known = carriedForResend
-      ? [...readStore().users, { email: carriedForResend.user.email }]
-      : readStore().users;
+      ? [...store.users, { email: carriedForResend.user.email }]
+      : store.users;
     const held = registrationHold(known, email);
     if (held) {
       return NextResponse.json({ message: held }, { status: 409 });
@@ -187,6 +188,8 @@ export async function POST(request: Request) {
       freshSidHash,
       nextPath,
       verifiedAt: step.at,
+      userId: pending.userId,
+      loginProof: pending.loginProof,
     });
   });
 
@@ -199,7 +202,7 @@ export async function POST(request: Request) {
 
   const jar = await cookies();
   jar.set(SESSION_COOKIE, freshRawSid, sessionCookieOptions());
-  const created = readStore().users.find((item) => item.id === outcome.userId);
+  const created = (await readStore()).users.find((item) => item.id === outcome.userId);
   if (created) await rememberAccount(created.id, freshSidHash);
   if (outcome.claimGuest && previousSidHash) {
     await claimGuestJobsOnTicket(previousSidHash, outcome.userId, outcome.alreadyClean);

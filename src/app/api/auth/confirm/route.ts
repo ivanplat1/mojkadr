@@ -97,6 +97,8 @@ export async function GET(request: NextRequest) {
       freshSidHash,
       nextPath: "/gallery",
       verifiedAt: step.at,
+      userId: pending.userId,
+      loginProof: pending.loginProof,
     });
     if (!accepted.ok) return { ok: false as const, reason: "taken" as const };
     return { ...accepted, replay: false as const };

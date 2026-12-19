@@ -34,6 +34,7 @@ export function LoginForm(props: { nextPath: string }) {
     if (!response.ok || !payload?.next) {
       setPending(false);
       setError(payload?.message ?? "Не получилось войти.");
+      if (response.status === 409) setMode("login");
       return;
     }
     window.location.href = payload.next;

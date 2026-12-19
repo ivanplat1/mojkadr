@@ -85,7 +85,7 @@ export async function POST(request: Request, context: Context) {
     });
     if (result.status === 200 && result.job?.provider === "fal") {
       await advanceJob(id);
-      const updated = readStore().jobs.find((item) => item.id === id);
+      const updated = (await readStore()).jobs.find((item) => item.id === id);
       if (updated) await rememberJob(updated);
     } else if (result.job) {
       await rememberJob(result.job);

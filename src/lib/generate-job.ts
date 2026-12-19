@@ -172,7 +172,7 @@ export async function advanceJob(jobId: string): Promise<AdvanceResult | null> {
       let email: string | null = null;
       if (saved.userId) {
         try {
-          email = readStore().users.find((user) => user.id === saved.userId)?.email ?? null;
+          email = (await readStore()).users.find((user) => user.id === saved.userId)?.email ?? null;
         } catch {
           email = null;
         }
