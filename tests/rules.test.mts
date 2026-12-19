@@ -230,7 +230,15 @@ test("каталог держит только фото и наборы нужн
     if (template.audience === "couple") assert.deepEqual([template.input.min, template.input.max], [2, 2]);
     if (template.audience === "family") {
       assert.ok(template.input.min >= 2);
-      assert.ok(template.input.max <= 4);
+      assert.ok(template.input.max <= 5);
+      if (
+        template.slug === "bolshaya-semya-v-teplyh-ottenkah" ||
+        template.slug === "semya-vyglyadyvaet-iz-za-steny"
+      ) {
+        assert.equal(template.input.max, 5);
+      } else {
+        assert.equal(template.input.max, 4);
+      }
     }
     if (template.audience === "self") {
       assert.ok(template.gender === "male" || template.gender === "female");
@@ -273,6 +281,13 @@ test("загрузка принимает форматы из сценария �
   assert.equal(validateUpload([file], { min: 1, max: 1 }, false), "Нужно подтвердить согласие изображённых на фотографии лиц на обработку изображения.");
   assert.equal(validateUpload([file], { min: 1, max: 1 }, true), null);
   assert.equal(validateUpload([{ name: "note.txt", type: "text/plain", size: 10 }], { min: 1, max: 1 }, true)?.includes("JPG"), true);
+  const faces = Array.from({ length: 6 }, (_, index) => ({ name: `face-${index}.jpg`, type: "image/jpeg", size: 1000 }));
+  assert.equal(
+    validateUpload(faces, { min: 2, max: 5 }, true),
+    "В одном кадре больше пяти человек не собираем. Разделите семью на несколько кадров или групп.",
+  );
+  assert.equal(validateUpload(faces.slice(0, 5), { min: 2, max: 5 }, true), null);
+  assert.equal(validateUpload(faces.slice(0, 5), { min: 2, max: 4 }, true), "Можно загрузить не больше 4 фото.");
   assert.equal(validEmail("a@b.c"), true);
   assert.equal(validEmail("нет"), false);
 });

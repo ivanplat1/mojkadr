@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type DragEvent, type FormEvent } from "react";
 
-import { validateUpload } from "@/lib/input";
+import { peopleLimitError, validateUpload } from "@/lib/input";
 import { AGE_MAX, AGE_MIN, parseRefinement, splitAgeInput, WISH_EXAMPLES, WISH_MAX } from "@/lib/refinements";
 import { formatTokens } from "@/lib/words";
 
@@ -89,14 +89,15 @@ export function CreateForm(props: {
   }, [previews]);
 
   function onFiles(files: FileList | null) {
+    const chosen = Array.from(files ?? []);
     setPreviews((current) => {
       for (const preview of current) URL.revokeObjectURL(preview.url);
-      return Array.from(files ?? []).map((file) => ({
+      return chosen.map((file) => ({
         url: URL.createObjectURL(file),
         name: file.name,
       }));
     });
-    setError(null);
+    setError(peopleLimitError(chosen.length, props.max));
   }
 
   function handleDrag(event: DragEvent<HTMLLabelElement>, state: boolean) {
