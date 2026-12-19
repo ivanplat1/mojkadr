@@ -1465,6 +1465,16 @@ export const TEMPLATE_ART: Record<string, TemplateArt> = {
     "#C2562E",
     "city",
   ),
+  "nochnoy-dozhd-s-prikusom-guby": look(
+    "/images/templates/nochnoy-dozhd-s-prikusom-guby.webp",
+    "Прикус губы",
+    "#1a2230",
+    "#3a4a28",
+    "#0c1018",
+    "#f0d2a0",
+    "#C2562E",
+    "city",
+  ),
   "seroe-hudi": look(
     "/images/templates/seroe-hudi.webp",
     "Ладонь у щеки",
