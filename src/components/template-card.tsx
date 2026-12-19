@@ -4,9 +4,10 @@ import { ArtCanvas } from "@/components/template-artwork";
 import { paintArt } from "@/lib/catalog-edit";
 import { tokenCost } from "@/lib/pricing";
 import { displaySceneAge } from "@/lib/scene-age";
+import { catalogResultBadge } from "@/lib/catalog-search";
 import { artForTemplate } from "@/lib/template-art";
 import { audienceLabel, genderLabel, kindLabel, type Template } from "@/lib/templates";
-import { formatTokens, PHOTOSHOOT_FROM_PHOTOS, PHOTOSHOOT_FROM_TOKENS } from "@/lib/words";
+import { formatTokens, PHOTOSHOOT_FROM_TOKENS } from "@/lib/words";
 
 export function TemplateCard({ template, imageVersions = {} }: { template: Template; imageVersions?: Record<string, string> }) {
   const art = paintArt(artForTemplate(template), imageVersions);
@@ -33,9 +34,7 @@ export function TemplateCard({ template, imageVersions = {} }: { template: Templ
         ) : (
           <ArtCanvas palette={art.main} id={`card-${template.slug}`} label={title} />
         )}
-        <div className="collage-badge">
-          {template.kind === "photoshoot" ? `${PHOTOSHOOT_FROM_PHOTOS} в наборе` : art.badge ?? "1 фото"}
-        </div>
+        <div className="collage-badge">{catalogResultBadge(template, art.badge)}</div>
       </div>
 
       <div className="template-tile-body">

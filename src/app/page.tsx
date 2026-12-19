@@ -13,6 +13,7 @@ import { paintArt } from "@/lib/catalog-edit";
 import { readImageVersions } from "@/lib/catalog-store";
 import { loadTemplates } from "@/lib/live-catalog";
 import { visitorTemplate } from "@/lib/scene-age";
+import { catalogResultBadge } from "@/lib/catalog-search";
 import { artForTemplate, getTemplateArt as catalogArt } from "@/lib/template-art";
 import { audienceLabel } from "@/lib/templates";
 import { readViewer } from "@/lib/viewer";
@@ -144,7 +145,7 @@ export default async function HomePage() {
                     />
                   </div>
                   <span className="hero-slide-badge">
-                    {template.kind === "photoshoot" ? "от 3 фото · набор" : art.badge ?? "1 фото"}
+                    {template.kind === "photoshoot" ? "от 3 фото · набор" : catalogResultBadge(template, art.badge)}
                   </span>
                   <div className="hero-slide-caption">
                     <strong>{template.title}</strong>
