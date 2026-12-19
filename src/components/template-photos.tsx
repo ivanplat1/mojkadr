@@ -68,7 +68,10 @@ export function TemplatePhotos({ layout, shots, badge }: Props) {
       ) : null}
 
       {layout === "single" && shots[0] ? (
-        <div style={{ borderRadius: 18, overflow: "hidden", aspectRatio: "4 / 4.4" }}>{frame(shots[0], 0)}</div>
+        <div style={{ position: "relative", borderRadius: 18, overflow: "hidden", aspectRatio: "4 / 4.4" }}>
+          {badge ? <div className="collage-badge">{badge}</div> : null}
+          {frame(shots[0], 0)}
+        </div>
       ) : null}
 
       {index !== null ? (

@@ -27,3 +27,5 @@ export function formatFrames(count: number): string {
 /** Public catalog label: the buyer chooses the length, starting at the minimum. */
 export const PHOTOSHOOT_FROM_PHOTOS = "от 3 фото";
 export const PHOTOSHOOT_FROM_TOKENS = "от 30 токенов";
+/** Result count for a single-photo look. Upload limits stay on the create form. */
+export const PHOTO_RESULT_BADGE = "1 фото";

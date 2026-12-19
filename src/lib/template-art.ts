@@ -439,7 +439,7 @@ export const TEMPLATE_ART: Record<string, TemplateArt> = {
     },
   },
   "semeyny-portret": {
-    badge: "2–4 фото",
+    badge: "1 фото",
     main: {
       bgFrom: "#d7dfd4",
       bgVia: "#7f9982",

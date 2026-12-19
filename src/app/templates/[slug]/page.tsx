@@ -13,6 +13,7 @@ import {
 import { tokenCost } from "@/lib/pricing";
 import { paintArt } from "@/lib/catalog-edit";
 import { readImageVersions } from "@/lib/catalog-store";
+import { lookPreviewBadge } from "@/lib/catalog-search";
 import { loadTemplate } from "@/lib/live-catalog";
 import { visitorTemplate } from "@/lib/scene-age";
 import { artForTemplate } from "@/lib/template-art";
@@ -67,7 +68,7 @@ export default async function TemplatePage({ params }: Props) {
                   ? "collage"
                   : "single"
             }
-            badge={template.kind === "photoshoot" ? "от 3 фото в одном образе" : undefined}
+            badge={lookPreviewBadge(template)}
             shots={
               template.kind === "photoshoot" && art.frames && art.frames.length === template.shots.length
                 ? art.frames.map((image, idx) => ({
