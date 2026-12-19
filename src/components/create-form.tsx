@@ -59,8 +59,10 @@ export function CreateForm(props: {
     proEach: number;
     balance: number;
   };
+  askAge?: boolean;
   askSceneAge?: boolean;
 }) {
+  const askAge = props.askAge !== false;
   const [shotCount, setShotCount] = useState(props.frameChoice?.initial ?? 6);
   const [pro, setPro] = useState(false);
   const frameCost = props.frameChoice ? shotCount * (pro ? props.frameChoice.proEach : props.frameChoice.baseEach) : null;
@@ -113,12 +115,12 @@ export function CreateForm(props: {
     const form = event.currentTarget;
     const data = new FormData(form);
     const original = data.getAll("photos").filter((item): item is File => item instanceof File && item.size > 0);
-    const refine = parseRefinement(age, false, wish);
+    const refine = parseRefinement(askAge ? age : "", false, wish);
     if ("error" in refine) {
       setError(refine.error);
       return;
     }
-    if (props.askSceneAge && refine.age === undefined) {
+    if (askAge && props.askSceneAge && refine.age === undefined) {
       setError("Укажите возраст целым числом.");
       return;
     }
@@ -134,7 +136,7 @@ export function CreateForm(props: {
       setError(problem);
       return;
     }
-    data.set("age", age);
+    data.set("age", askAge ? age : "");
     data.set("wish", wish);
     const response = await fetch("/api/jobs", { method: "POST", body: data });
     const payload = (await response.json().catch(() => null)) as { id?: string; message?: string } | null;
@@ -196,41 +198,43 @@ export function CreateForm(props: {
           <strong>Уточнения</strong>
           <span>Бесплатно, на цену не влияют</span>
         </legend>
-        <label className="refine-age">
-          <span className="refine-label">
-            Возраст
-            <span>{props.askSceneAge ? "Обязательно" : "Необязательно"}</span>
-          </span>
-          <input
-            name="age"
-            className="field-input age-input"
-            inputMode="numeric"
-            autoComplete="off"
-            min={AGE_MIN}
-            max={AGE_MAX}
-            maxLength={3}
-            required={props.askSceneAge}
-            value={age}
-            placeholder={props.askSceneAge ? "Число на кадре" : "Как на фото"}
-            onChange={(event) => {
-              const split = splitAgeInput(event.target.value);
-              setAge(split.age);
-              const parsed = parseRefinement(split.age, false, "");
-              ageScope?.setAge("error" in parsed ? undefined : parsed.age);
-              if (!split.extra) return;
-              setWish((current) => {
-                if (current.includes(split.extra)) return current;
-                const next = current.trim() ? `${current.trim()}, ${split.extra}` : split.extra;
-                return next.slice(0, WISH_MAX);
-              });
-            }}
-          />
-          <span className="refine-hint">
-            {props.askSceneAge
-              ? `От ${AGE_MIN} до ${AGE_MAX} лет. Это целое число появится на кадре.`
-              : `От ${AGE_MIN} до ${AGE_MAX} лет. Пустое поле оставляет возраст как на фото.`}
-          </span>
-        </label>
+        {askAge ? (
+          <label className="refine-age">
+            <span className="refine-label">
+              Возраст
+              <span>{props.askSceneAge ? "Обязательно" : "Необязательно"}</span>
+            </span>
+            <input
+              name="age"
+              className="field-input age-input"
+              inputMode="numeric"
+              autoComplete="off"
+              min={AGE_MIN}
+              max={AGE_MAX}
+              maxLength={3}
+              required={props.askSceneAge}
+              value={age}
+              placeholder={props.askSceneAge ? "Число на кадре" : "Как на фото"}
+              onChange={(event) => {
+                const split = splitAgeInput(event.target.value);
+                setAge(split.age);
+                const parsed = parseRefinement(split.age, false, "");
+                ageScope?.setAge("error" in parsed ? undefined : parsed.age);
+                if (!split.extra) return;
+                setWish((current) => {
+                  if (current.includes(split.extra)) return current;
+                  const next = current.trim() ? `${current.trim()}, ${split.extra}` : split.extra;
+                  return next.slice(0, WISH_MAX);
+                });
+              }}
+            />
+            <span className="refine-hint">
+              {props.askSceneAge
+                ? `От ${AGE_MIN} до ${AGE_MAX} лет. Это целое число появится на кадре.`
+                : `От ${AGE_MIN} до ${AGE_MAX} лет. Пустое поле оставляет возраст как на фото.`}
+            </span>
+          </label>
+        ) : null}
         <label className="refine-wish">
           <span className="refine-label">
             Пожелание

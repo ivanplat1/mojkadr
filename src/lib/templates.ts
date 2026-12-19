@@ -35,6 +35,11 @@ export const audienceLabel: Record<Audience, string> = {
   family: "Семейные",
 };
 
+/** Age is asked only on a single-person look. Couple and family keep ages from the photos. */
+export function lookAsksAge(audience: Audience): boolean {
+  return audience === "self";
+}
+
 export const kindLabel: Record<TemplateKind, string> = {
   photo: "Одно фото",
   photoshoot: "Фотосессия",

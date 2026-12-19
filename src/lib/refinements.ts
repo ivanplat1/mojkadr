@@ -24,6 +24,12 @@ export function refinementForJob(refine: FrameRefinement): FrameRefinement | und
   return refine;
 }
 
+/** Drop a visitor age so couple and family generation keep the ages on the photos. */
+export function withoutVisitorAge(refine: FrameRefinement): FrameRefinement {
+  if (refine.age === undefined) return refine;
+  return { smooth: refine.smooth, ...(refine.wish ? { wish: refine.wish } : {}) };
+}
+
 export function refinementClause(refine: FrameRefinement | undefined): string | null {
   if (!refine) return null;
   const parts: string[] = [];
