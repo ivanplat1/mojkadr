@@ -98,7 +98,7 @@ export async function POST(request: Request) {
     );
   }
 
-  if (mode === "register" && !checkRateLimit("register", key, 3, 60 * 60 * 1000, 20)) {
+  if (mode === "register" && !checkRateLimit("register", key, 30, 60 * 60 * 1000, 200)) {
     return NextResponse.json(
       { message: "Слишком много регистраций. Попробуйте позже." },
       { status: 429 },

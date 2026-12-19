@@ -50,6 +50,11 @@ test("повторная отправка письма не пишет «Про�
   assert.doesNotMatch(form, /\{pending \? "Проверяем код…" : "Подтвердить почту"\}/);
 });
 
+test("лимит регистраций выше прежних 3 с одного ключа и 20 на весь сервис", () => {
+  assert.match(login, /checkRateLimit\("register", key, 30, 60 \* 60 \* 1000, 200\)/);
+  assert.doesNotMatch(login, /checkRateLimit\("register", key, 3, 60 \* 60 \* 1000, 20\)/);
+});
+
 test("аккаунты на хосте с DATABASE_URL читаются из общей базы, а не из JSON копии", () => {
   assert.match(store, /DATABASE_URL/);
   assert.match(store, /app_store/);
