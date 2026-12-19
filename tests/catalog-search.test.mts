@@ -20,6 +20,6 @@ test("поиск карточки смотрит название, описан�
 test("поиск фотосессии не требует текста с другой карточки", () => {
   assert.ok(shoot);
   assert.equal(matchesCatalogQuery(shoot, shoot.title), true);
-  assert.equal(matchesCatalogQuery(shoot, "фото в наборе"), true);
+  assert.equal(matchesCatalogQuery(shoot, "от 3 фото"), true);
   assert.equal(matchesCatalogQuery(shoot, ""), true);
 });

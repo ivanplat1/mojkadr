@@ -1,6 +1,9 @@
 export type Audience = "self" | "couple" | "family";
 export type TemplateKind = "photo" | "photoshoot";
 export type Gender = "male" | "female";
+/** Scene themes taken from catalog titles, summaries, and art motifs. */
+export type Theme = "home" | "city" | "park" | "sea" | "holiday" | "flowers";
+export type ArtMotif = "window" | "city" | "floral" | "water" | "festive" | "couple" | "family" | "walk";
 
 export type TemplateShot = {
   id: string;
@@ -20,6 +23,8 @@ export type Template = {
   trend?: boolean;
   /** Set for a solo look. Couple and family templates stay out of these filters. */
   gender?: Gender;
+  /** Scene theme for the catalog «Тематика» filter. */
+  theme?: Theme;
 };
 
 export const audienceLabel: Record<Audience, string> = {
@@ -37,6 +42,37 @@ export const genderLabel: Record<Gender, string> = {
   male: "Мужской",
   female: "Женский",
 };
+
+export const THEMES: Theme[] = ["home", "city", "park", "sea", "holiday", "flowers"];
+
+export const themeLabel: Record<Theme, string> = {
+  home: "Дом",
+  city: "Город",
+  park: "Парк",
+  sea: "Море",
+  holiday: "Праздник",
+  flowers: "Цветы",
+};
+
+export function isTheme(value: string | undefined): value is Theme {
+  return THEMES.includes(value as Theme);
+}
+
+/** Fallback for a look without an explicit theme, using the catalog art motif. */
+export function themeFromMotif(motif: ArtMotif, audience?: Audience): Theme {
+  if (motif === "city") return "city";
+  if (motif === "floral") return "flowers";
+  if (motif === "water") return "sea";
+  if (motif === "festive") return "holiday";
+  if (motif === "walk") return "park";
+  if (motif === "couple" || motif === "family") return "home";
+  if (audience === "couple" || audience === "family") return "home";
+  return "home";
+}
+
+export function themeOf(template: Template): Theme {
+  return template.theme ?? themeFromMotif("window", template.audience);
+}
 
 const selfInput = {
   min: 1,
@@ -157,7 +193,7 @@ const catalog: Template[] = [
     "muzhskoy-den",
     "Один день",
     "self",
-    "Шесть кадров одного дня: окно, пиджак, улица, свитер, крупный план и вечер.",
+    "От 3 фото одного дня: окно, пиджак, улица, свитер, крупный план и вечер.",
     [
       { id: "window", title: "У окна", note: "Мужчина у окна, светлая рубашка, дневной свет, кадр по грудь." },
       { id: "jacket", title: "В пиджаке", note: "Тот же мужчина в тёмном пиджаке, нейтральный фон, мягкий студийный свет." },
@@ -352,7 +388,7 @@ const catalog: Template[] = [
     "shest-obrazov",
     "Шесть образов",
     "self",
-    "Шесть разных стилей по одному фото: кафе, чёрно-белая студия, вечерний город, поле, цветы и свет у окна. В кадр попадает только стиль этого снимка.",
+    "От 3 фото в разных стилях по одному снимку: кафе, чёрно-белая студия, вечерний город, поле, цветы и свет у окна. В кадр попадает только стиль этого снимка.",
     [
       { id: "cafe", title: "В кафе", note: "Бежевый тренч, уличное кафе, кофе и круассан, утреннее солнце. Рядом нет другого человека." },
       { id: "studio", title: "В студии", note: "Чёрно-белый портрет, чёрная водолазка, мягкий свет и серый фон, кадр по грудь." },
@@ -367,7 +403,7 @@ const catalog: Template[] = [
     "novogodniy-les",
     "Новогодний лес",
     "self",
-    "Шесть зимних кадров в белой шубе и шапке: снежный лес, ель и букет с красными ягодами.",
+    "От 3 зимних фото в белой шубе и шапке: снежный лес, ель и букет с красными ягодами.",
     [
       { id: "close", title: "Крупно", note: "Лицо, белая меховая шапка и рыжие волосы, снег на заднем плане." },
       { id: "bouquet", title: "С букетом", note: "Стоит в шубе, в руках ель с красными ягодами." },
@@ -382,7 +418,7 @@ const catalog: Template[] = [
     "zhemchug-i-vintazh",
     "Жемчуг и винтаж",
     "self",
-    "Шесть кадров в светлом жакете и жемчуге: кресло, окно и мягкий дневной свет.",
+    "От 3 фото в светлом жакете и жемчуге: кресло, окно и мягкий дневной свет.",
     [
       { id: "chair", title: "В кресле", note: "Сидит в винтажном кресле, кадр по пояс." },
       { id: "close", title: "Крупно", note: "Лицо и жемчуг, рука у подбородка." },
@@ -397,7 +433,7 @@ const catalog: Template[] = [
     "progulka",
     "Прогулка",
     "self",
-    "Шесть кадров одной прогулки: для ленты, где нужен не один удачный снимок, а серия.",
+    "От 3 фото одной прогулки: для ленты, где нужен не один удачный снимок, а серия.",
     [
       { id: "walk", title: "На ходу", note: "Идёт по аллее, кадр в рост." },
       { id: "stop", title: "Остановилась", note: "Смотрит в камеру, поясной портрет." },
@@ -412,7 +448,7 @@ const catalog: Template[] = [
     "ostrye-kozyrki",
     "Острые козырьки",
     "self",
-    "Шесть кадров в серой тройке и тёмном пальто: переулок, ретро-авто, кабинет и кирпичная стена.",
+    "От 3 фото в серой тройке и тёмном пальто: переулок, ретро-авто, кабинет и кирпичная стена.",
     [
       { id: "car", title: "У машины", note: "Стоит у чёрного ретро-авто, кепка, пальто и серая тройка." },
       { id: "chair", title: "В кресле", note: "Сидит в кожаном кресле, тот же костюм, бокал на столике." },
@@ -427,7 +463,7 @@ const catalog: Template[] = [
     "prazdnichny-vyhod",
     "Праздничный выход",
     "self",
-    "Набор из шести нарядных кадров вместо долгой подготовки и съёмки перед праздником.",
+    "От 3 нарядных фото вместо долгой подготовки и съёмки перед праздником.",
     [
       { id: "door", title: "Перед выходом", note: "Портрет в прихожей, нарядный образ." },
       { id: "light", title: "В тёплом свете", note: "Поясной портрет, ламповый свет." },
@@ -442,7 +478,7 @@ const catalog: Template[] = [
     "vyhodnye-vdvoem",
     "Выходные вдвоём",
     "couple",
-    "Шесть совместных кадров по двум фото. Без отдельного инструмента «склеить снимки».",
+    "От 3 совместных фото по двум снимкам. Без отдельного инструмента «склеить снимки».",
     [
       { id: "walk", title: "Прогулка", note: "Два человека идут рядом." },
       { id: "cafe", title: "За столиком", note: "Сидят рядом, две чашки кофе." },
@@ -457,7 +493,7 @@ const catalog: Template[] = [
     "zolotoy-chas",
     "Золотой час",
     "self",
-    "Шесть кадров в поле на закате: одно платье, тёплый свет и разные позы.",
+    "От 3 фото в поле на закате: одно платье, тёплый свет и разные позы.",
     [
       { id: "walk", title: "На ходу", note: "Идёт по полю, смотрит через плечо." },
       { id: "flowers", title: "С цветами", note: "Сидит с полевыми цветами в руках." },
@@ -472,7 +508,7 @@ const catalog: Template[] = [
     "semeynye-vyhodnye",
     "Семейные выходные",
     "family",
-    "Шесть домашних кадров небольшой семьёй. Это не детская фотосессия и не школьный альбом.",
+    "От 3 домашних фото небольшой семьёй. Это не детская фотосессия и не школьный альбом.",
     [
       { id: "sofa", title: "На диване", note: "Группа сидит вместе, лица видны." },
       { id: "window", title: "У окна", note: "Стоят вместе у окна, лица видны." },
@@ -559,7 +595,7 @@ const catalog: Template[] = [
     "zolotye-payetki",
     "Золотые пайетки",
     "self",
-    "Шесть праздничных кадров в золотом платье: ёлка, бокал, подарок и свеча.",
+    "От 3 праздничных фото в золотом платье: ёлка, бокал, подарок и свеча.",
     [
       { id: "smile", title: "Улыбка", note: "Крупный портрет, тёплый свет гирлянды." },
       { id: "tree", title: "У ёлки", note: "Сидит, подбородок на руке, огни за спиной." },
@@ -575,7 +611,7 @@ const catalog: Template[] = [
     "serebryanyy-blesk",
     "Серебряный блеск",
     "self",
-    "Шесть кадров в серебряном платье: бенгальский огонь, диско-шар и конфетти.",
+    "От 3 фото в серебряном платье: бенгальский огонь, диско-шар и конфетти.",
     [
       { id: "portrait", title: "Портрет", note: "Крупно, длинные серьги, мягкий свет." },
       { id: "sparkler", title: "Бенгальский огонь", note: "Улыбка и искра в вытянутой руке." },
@@ -616,9 +652,71 @@ const maleSlugs = new Set([
   "v-bare",
 ]);
 
+/**
+ * Theme per built-in look. Motifs from template-art are the starting point;
+ * a few looks follow the title when the motif disagrees (пальто на улице,
+ * новогодний лес, зимний подарок). Couple and family looks get a scene
+ * theme so «Тематика» is not a copy of the audience filter.
+ */
+const themeBySlug: Record<string, Theme> = {
+  "svet-u-okna": "home",
+  "vecher-v-gorode": "city",
+  "obraz-s-tsvetami": "flowers",
+  "muzhskoy-portret": "home",
+  "delovoy-portret": "home",
+  "muzhskoy-u-okna": "home",
+  "muzhskoy-palto": "city",
+  "chernyy-sviter": "home",
+  "muzhskoy-vecher": "home",
+  "muzhskoy-den": "home",
+  "den-rozhdeniya": "holiday",
+  "kadr-vdvoem": "home",
+  "chb-portret": "home",
+  "retro-nuar": "home",
+  "v-mashine": "city",
+  "parizhskoe-kafe": "city",
+  "alyy-atlas": "home",
+  "babochki-v-volosah": "flowers",
+  "krasnaya-shlyapa": "home",
+  "epoha-dzhaza": "home",
+  "pod-dozhdem": "city",
+  "na-kryshe": "city",
+  "zakat-u-morya": "sea",
+  "osenniy-park": "park",
+  neon: "city",
+  "v-bare": "city",
+  "moroznyy-zakat": "sea",
+  "iney-na-resnitsah": "home",
+  "retro-pevitsa": "home",
+  "igrushki-v-volosah": "holiday",
+  "devushka-s-podarkom": "holiday",
+  "semeyny-portret": "home",
+  "shest-obrazov": "city",
+  "novogodniy-les": "holiday",
+  "zhemchug-i-vintazh": "home",
+  progulka: "park",
+  "ostrye-kozyrki": "city",
+  "prazdnichny-vyhod": "holiday",
+  "vyhodnye-vdvoem": "city",
+  "zolotoy-chas": "park",
+  "semeynye-vyhodnye": "home",
+  "u-kamina": "holiday",
+  "zimniy-podarok": "holiday",
+  "krasnyy-sviter": "holiday",
+  "teplyy-vecher": "holiday",
+  "rozhdestvenskaya-yarmarka": "holiday",
+  "semya-v-lesu": "holiday",
+  "serebryanyy-vecher": "holiday",
+  "pod-pledom": "holiday",
+  "zolotye-payetki": "holiday",
+  "serebryanyy-blesk": "holiday",
+};
+
 export const templates: Template[] = catalog.map((template) => {
-  if (template.audience !== "self") return template;
-  return { ...template, gender: maleSlugs.has(template.slug) ? "male" : "female" };
+  const theme = themeBySlug[template.slug];
+  const withTheme = theme ? { ...template, theme } : template;
+  if (withTheme.audience !== "self") return withTheme;
+  return { ...withTheme, gender: maleSlugs.has(template.slug) ? "male" : "female" };
 });
 
 export function getTemplate(slug: string): Template | undefined {
@@ -632,6 +730,7 @@ export function selectTemplates(
     audience?: string;
     gender?: string;
     trend?: boolean;
+    theme?: string;
   },
 ): Template[] {
   return list.filter((template) => {
@@ -645,6 +744,7 @@ export function selectTemplates(
       if (template.gender !== filters.gender) return false;
     }
     if (filters.trend && !template.trend) return false;
+    if (isTheme(filters.theme) && themeOf(template) !== filters.theme) return false;
     return true;
   });
 }
@@ -654,6 +754,7 @@ export function filterTemplates(filters: {
   audience?: string;
   gender?: string;
   trend?: boolean;
+  theme?: string;
 }): Template[] {
   return selectTemplates(templates, filters);
 }
