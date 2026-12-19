@@ -31,7 +31,7 @@ const COLLECTIONS = [
   {
     audience: "couple" as const,
     title: "Идеи для парных ИИ-фото",
-    subtitle: "Совместный кадр или серия из 6 фото по двум отдельным снимкам",
+    subtitle: "Совместный кадр или серия от 3 фото по двум отдельным снимкам",
     photos: [
       { slug: "vyhodnye-vdvoem", slot: "main" as const },
       { slug: "kadr-vdvoem", slot: "main" as const },
@@ -53,7 +53,7 @@ const COLLECTIONS = [
 const FAQ_ITEMS = [
   {
     q: "Что такое МойКадр и как он работает?",
-    a: "МойКадр — веб-сервис для создания одиночных ИИ-фото и готовых фотосессий из 6 кадров по вашим снимкам. Вы выбираете готовый образ из каталога, загружаете фото анфас и получаете серию кадров без фотографа, студии и написания промптов.",
+    a: "МойКадр — веб-сервис для создания одиночных ИИ-фото и готовых фотосессий от 3 фото по вашим снимкам. Вы выбираете готовый образ из каталога, загружаете фото анфас и получаете серию кадров без фотографа, студии и написания промптов.",
   },
   {
     q: "Правда ли можно сделать первое фото бесплатно и до регистрации?",
@@ -61,7 +61,7 @@ const FAQ_ITEMS = [
   },
   {
     q: "Чем отличается одно фото от фотосессии?",
-    a: `Одиночное фото — это один готовый кадр за ${TOKENS.photo} токенов. Фотосессия — серия одного образа от ${PHOTOSHOOT_SHOTS_MIN} до ${PHOTOSHOOT_SHOTS_MAX} кадров с одной загрузки, по ${TOKENS.photo} токенов за кадр. Шесть кадров по умолчанию стоят ${TOKENS.photoshoot} токенов.`,
+    a: `Одиночное фото — это один готовый кадр за ${TOKENS.photo} токенов. Фотосессия — серия одного образа от ${PHOTOSHOOT_SHOTS_MIN} до ${PHOTOSHOOT_SHOTS_MAX} кадров с одной загрузки, по ${TOKENS.photo} токенов за кадр, от 30 токенов.`,
   },
   {
     q: "Нужно ли придумывать и писать текстовые промпты?",
@@ -102,7 +102,7 @@ export default async function HomePage() {
             </h1>
 
             <p className="hero-subtitle">
-              Загрузите своё фото и получите один кадр или готовую фотосессию из 6 снимков — личные, парные и семейные
+              Загрузите своё фото и получите один кадр или готовую фотосессию от 3 фото — личные, парные и семейные
               образы за пару минут. Первое фото собирается бесплатно и до регистрации.
             </p>
 
@@ -111,7 +111,7 @@ export default async function HomePage() {
                 Создать фото бесплатно
               </Link>
               <Link className="btn btn-outline btn-lg" href="/templates?kind=photoshoot">
-                Смотреть фотосессии (6 фото)
+                Смотреть фотосессии (от 3 фото)
               </Link>
             </div>
 
@@ -143,7 +143,7 @@ export default async function HomePage() {
                     />
                   </div>
                   <span className="hero-slide-badge">
-                    {template.kind === "photoshoot" ? "6 фото · набор" : art.badge ?? "1 фото"}
+                    {template.kind === "photoshoot" ? "от 3 фото · набор" : art.badge ?? "1 фото"}
                   </span>
                   <div className="hero-slide-caption">
                     <strong>{template.title}</strong>
@@ -170,7 +170,7 @@ export default async function HomePage() {
               <p className="highlight-desc">Собирается до регистрации, не пропадает на входе + 2 бесплатных варианта.</p>
             </div>
             <div className="highlight-card">
-              <p className="highlight-value">6 кадров в наборе</p>
+              <p className="highlight-value">от 3 фото в наборе</p>
               <p className="highlight-desc">Полноценная фотосессия в одном образе и разных ракурсах с одной загрузки.</p>
             </div>
             <div className="highlight-card">
@@ -251,14 +251,14 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* 5. PHOTOSHOOT PACKS (6 SHOTS) — Facee #packs */}
+      {/* 5. PHOTOSHOOT PACKS — Facee #packs */}
       <section id="packs" className="section-block">
         <div className="container">
           <div className="section-header">
-            <h2>Готовые ИИ-фотосессии из 6 кадров</h2>
+            <h2>Готовые ИИ-фотосессии от 3 фото</h2>
             <p>
-              Каждая фотосессия — серия из 6 кадров одного образа в разных планах и ракурсах. Списывает{" "}
-              {formatTokens(TOKENS.photoshoot)} целиком, без доплат за отдельные кадры.
+              Каждая фотосессия — серия от 3 фото одного образа в разных планах и ракурсах. Списывает от{" "}
+              {formatTokens(PHOTOSHOOT_SHOTS_MIN * TOKENS.photo)} целиком, без доплат за отдельные кадры.
             </p>
           </div>
 
@@ -268,7 +268,7 @@ export default async function HomePage() {
               return (
                 <Link key={pack.slug} href={`/templates/${pack.slug}`} className="collage-card">
                   <div className="collage-frame">
-                    <div className="collage-badge">{pack.shots.length} фото в наборе</div>
+                    <div className="collage-badge">от 3 фото в наборе</div>
                     <div className="collage-main">
                       <ArtCanvas palette={art.main} id={`pack-${pack.slug}-m`} label={pack.title} />
                     </div>
@@ -283,7 +283,7 @@ export default async function HomePage() {
                   </div>
                   <div className="collage-caption">
                     <div className="pack-meta-row">
-                      <span className="pack-price-chip">{formatTokens(TOKENS.photoshoot)}</span>
+                      <span className="pack-price-chip">от {formatTokens(PHOTOSHOOT_SHOTS_MIN * TOKENS.photo)}</span>
                       <span className="pack-audience-chip">{audienceLabel[pack.audience]}</span>
                     </div>
                     <h3 className="collage-title">{pack.title}</h3>
@@ -316,7 +316,7 @@ export default async function HomePage() {
                 <span className="step-num">01</span>
                 <h3 className="step-title">Выберите образ</h3>
                 <p className="step-text">
-                  Личный портрет, парный кадр или готовую фотосессию из 6 снимков — писать промпты не нужно.
+                  Личный портрет, парный кадр или готовую фотосессию от 3 фото — писать промпты не нужно.
                 </p>
               </div>
               <div className="step-visual">
@@ -455,7 +455,7 @@ export default async function HomePage() {
             <h2>Тарифы и токены</h2>
             <p>
               Одно фото стоит {formatTokens(TOKENS.photo)}. Фотосессия — от {PHOTOSHOOT_SHOTS_MIN} до {PHOTOSHOOT_SHOTS_MAX}{" "}
-              кадров, по {formatTokens(TOKENS.photo)} за кадр; шесть кадров по умолчанию стоят {formatTokens(TOKENS.photoshoot)}.
+              кадров, по {formatTokens(TOKENS.photo)} за кадр, от {formatTokens(PHOTOSHOOT_SHOTS_MIN * TOKENS.photo)}.
               Pro-качество удваивает цену кадра: {formatTokens(TOKENS.photoPro)} за фото и {formatTokens(TOKENS.photoPro)} за
               каждый кадр набора.
               Пакет «Старт» за 499 ₽ даёт 20 фото (24,95 ₽ за кадр), пакет «Максимум» за 990 ₽ — 50 фото (19,80 ₽ за кадр).
@@ -479,8 +479,8 @@ export default async function HomePage() {
                       <strong>{formatRub(rubForTokens(pack.priceRub, pack.tokens, TOKENS.photo))}</strong>
                     </div>
                     <div>
-                      <span>Набор 6 фото (60 т.)</span>
-                      <strong>{formatRub(rubForTokens(pack.priceRub, pack.tokens, TOKENS.photoshoot))}</strong>
+                      <span>Фотосессия от 3 фото (от 30 т.)</span>
+                      <strong>от {formatRub(rubForTokens(pack.priceRub, pack.tokens, PHOTOSHOOT_SHOTS_MIN * TOKENS.photo))}</strong>
                     </div>
                   </div>
 

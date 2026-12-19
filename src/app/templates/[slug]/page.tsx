@@ -7,9 +7,7 @@ import { FREE_FRAMES_GONE_MESSAGE } from "@/lib/messages";
 import {
   PHOTOSHOOT_SHOTS_MAX,
   PHOTOSHOOT_SHOTS_MIN,
-  SHOTS_IN_SET,
   TOKENS,
-  isPhotoshootShotCount,
   photoshootTokenCost,
 } from "@/lib/policy";
 import { tokenCost } from "@/lib/pricing";
@@ -19,7 +17,7 @@ import { loadTemplate } from "@/lib/live-catalog";
 import { artForTemplate } from "@/lib/template-art";
 import { audienceLabel, genderLabel, kindLabel } from "@/lib/templates";
 import { readViewer } from "@/lib/viewer";
-import { formatFrames, formatTokens } from "@/lib/words";
+import { formatTokens } from "@/lib/words";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -35,8 +33,7 @@ export default async function TemplatePage({ params }: Props) {
   const viewer = await readViewer();
   const art = paintArt(artForTemplate(template), await readImageVersions());
   const trialAvailable = !viewer.user && !viewer.trialUsed && !viewer.freeFramesClosed;
-  const seriesFrames = isPhotoshootShotCount(template.shots.length) ? template.shots.length : SHOTS_IN_SET;
-  const cost = template.kind === "photoshoot" ? photoshootTokenCost(seriesFrames) : tokenCost("photo");
+  const cost = tokenCost("photo");
   const loginSet = `/login?next=${encodeURIComponent(`/create/${template.slug}?mode=set`)}`;
   const loginPhoto = `/login?next=${encodeURIComponent(`/create/${template.slug}`)}`;
 
@@ -68,7 +65,7 @@ export default async function TemplatePage({ params }: Props) {
                   ? "collage"
                   : "single"
             }
-            badge={template.kind === "photoshoot" ? `${template.shots.length} фото в одном образе` : undefined}
+            badge={template.kind === "photoshoot" ? "от 3 фото в одном образе" : undefined}
             shots={
               template.kind === "photoshoot" && art.frames && art.frames.length === template.shots.length
                 ? art.frames.map((image, idx) => ({
@@ -110,7 +107,7 @@ export default async function TemplatePage({ params }: Props) {
           />
 
           <h2 className="display-title" style={{ fontSize: "1.55rem", marginTop: 24 }}>
-            {template.kind === "photoshoot" ? `Какие ${formatFrames(template.shots.length)} входят в серию` : "Композиция кадра"}
+            {template.kind === "photoshoot" ? "Какие кадры входят в серию" : "Композиция кадра"}
           </h2>
 
           <ol className="detail-shots-list">
@@ -128,11 +125,15 @@ export default async function TemplatePage({ params }: Props) {
         <aside className="detail-sidebar">
           <div className="detail-price-box">
             <div>
-              <strong>{formatTokens(cost)}</strong>
+              <strong>
+                {template.kind === "photoshoot"
+                  ? `от ${formatTokens(photoshootTokenCost(PHOTOSHOOT_SHOTS_MIN))}`
+                  : formatTokens(cost)}
+              </strong>
               <br />
               <span>
                 {template.kind === "photoshoot"
-                  ? `За серию из ${seriesFrames} фото. На сборке можно выбрать от ${PHOTOSHOOT_SHOTS_MIN} до ${PHOTOSHOOT_SHOTS_MAX}.`
+                  ? `За серию от ${PHOTOSHOOT_SHOTS_MIN} фото. На сборке можно выбрать от ${PHOTOSHOOT_SHOTS_MIN} до ${PHOTOSHOOT_SHOTS_MAX}.`
                   : "За готовый кадр после входа"}
               </span>
             </div>
@@ -162,7 +163,7 @@ export default async function TemplatePage({ params }: Props) {
               <>
                 {viewer.user ? (
                   <Link className="btn btn-rose btn-lg" href={`/create/${template.slug}?mode=set`}>
-                    Собрать {seriesFrames} фото за {formatTokens(cost)}
+                    Собрать фотосессию от {formatTokens(photoshootTokenCost(PHOTOSHOOT_SHOTS_MIN))}
                   </Link>
                 ) : (
                   <Link className="btn btn-rose btn-lg" href={loginSet}>
@@ -197,9 +198,10 @@ export default async function TemplatePage({ params }: Props) {
                   <>
                     Не хватает на этот образ — посмотрите <Link href="/pricing" style={{ color: "var(--rose-600)", textDecoration: "underline" }}>пакеты токенов</Link>.
                   </>
-                ) : template.kind === "photoshoot" && viewer.user.tokens < cost ? (
+                ) : template.kind === "photoshoot" &&
+                  viewer.user.tokens < photoshootTokenCost(PHOTOSHOOT_SHOTS_MIN) ? (
                   <>
-                    На серию из {seriesFrames} фото нужно {formatTokens(cost)}. Меньше кадров можно выбрать на сборке.
+                    На серию от {PHOTOSHOOT_SHOTS_MIN} фото нужно от {formatTokens(photoshootTokenCost(PHOTOSHOOT_SHOTS_MIN))}. Число кадров выбирается на сборке.
                   </>
                 ) : (
                   "Баланса хватает для запуска."

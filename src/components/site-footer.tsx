@@ -28,7 +28,7 @@ export function SiteFooter() {
                 <Link href="/templates?kind=photo">Одно фото (10 токенов)</Link>
               </li>
               <li>
-                <Link href="/templates?kind=photoshoot">Фотосессия 6 кадров (60 токенов)</Link>
+                <Link href="/templates?kind=photoshoot">Фотосессия от 3 фото (от 30 токенов)</Link>
               </li>
               <li>
                 <Link href="/templates?audience=self">Для себя</Link>

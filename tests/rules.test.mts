@@ -237,6 +237,7 @@ test("каталог держит только фото и наборы нужн
     } else {
       assert.equal(template.gender, undefined);
     }
+    assert.ok(template.theme);
     const title = `${template.title} ${template.summary}`.toLowerCase();
     assert.equal(title.includes("резюме"), false);
     assert.equal(title.includes("linkedin"), false);

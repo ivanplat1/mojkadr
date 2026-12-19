@@ -23,3 +23,7 @@ export function frameWord(count: number): string {
 export function formatFrames(count: number): string {
   return `${count} ${frameWord(count)}`;
 }
+
+/** Public catalog label: the buyer chooses the length, starting at the minimum. */
+export const PHOTOSHOOT_FROM_PHOTOS = "от 3 фото";
+export const PHOTOSHOOT_FROM_TOKENS = "от 30 токенов";

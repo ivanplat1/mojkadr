@@ -240,7 +240,7 @@ export function HeaderNav({ user, counts }: HeaderNavProps) {
                   <small>{counts.photo}</small>
                 </Link>
                 <Link className="dropdown-link" href="/templates?kind=photoshoot" onClick={closeAll}>
-                  <span>Фотосессия 6 кадров · 60 токенов</span>
+                  <span>Фотосессия от 3 фото · от 30 токенов</span>
                   <small>{counts.photoshoot}</small>
                 </Link>
                 <Link className="dropdown-link" href="/privacy" onClick={closeAll}>
@@ -282,7 +282,7 @@ export function HeaderNav({ user, counts }: HeaderNavProps) {
                 <small className="muted">{counts.photo}</small>
               </Link>
               <Link className="mobile-drawer-link" href="/templates?kind=photoshoot" onClick={closeAll}>
-                <span>Фотосессии (6 фото)</span>
+                <span>Фотосессии (от 3 фото)</span>
                 <small className="muted">{counts.photoshoot}</small>
               </Link>
               <Link className="mobile-drawer-link" href="/gallery" onClick={closeAll}>
