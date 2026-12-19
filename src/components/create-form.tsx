@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type DragEvent, type FormEvent } from "react";
 
+import { useCreateAge } from "@/components/create-age-scope";
 import { peopleLimitError, validateUpload } from "@/lib/input";
 import { AGE_MAX, AGE_MIN, parseRefinement, splitAgeInput, WISH_EXAMPLES, WISH_MAX } from "@/lib/refinements";
 import { formatTokens } from "@/lib/words";
@@ -58,6 +59,7 @@ export function CreateForm(props: {
     proEach: number;
     balance: number;
   };
+  askSceneAge?: boolean;
 }) {
   const [shotCount, setShotCount] = useState(props.frameChoice?.initial ?? 6);
   const [pro, setPro] = useState(false);
@@ -76,6 +78,7 @@ export function CreateForm(props: {
           ? `Нужно ${formatTokens(props.proChoice.pro)}, на балансе ${formatTokens(props.proChoice.balance)}`
           : `Списать ${formatTokens(props.proChoice.pro)} и собрать фото`;
   const [age, setAge] = useState("");
+  const ageScope = useCreateAge();
   const [wish, setWish] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -113,6 +116,10 @@ export function CreateForm(props: {
     const refine = parseRefinement(age, false, wish);
     if ("error" in refine) {
       setError(refine.error);
+      return;
+    }
+    if (props.askSceneAge && refine.age === undefined) {
+      setError("Укажите возраст целым числом.");
       return;
     }
     setPending(true);
@@ -190,7 +197,7 @@ export function CreateForm(props: {
         <label className="refine-age">
           <span className="refine-label">
             Возраст
-            <span>Необязательно</span>
+            <span>{props.askSceneAge ? "Обязательно" : "Необязательно"}</span>
           </span>
           <input
             name="age"
@@ -200,11 +207,14 @@ export function CreateForm(props: {
             min={AGE_MIN}
             max={AGE_MAX}
             maxLength={3}
+            required={props.askSceneAge}
             value={age}
-            placeholder="Как на фото"
+            placeholder={props.askSceneAge ? "Число на кадре" : "Как на фото"}
             onChange={(event) => {
               const split = splitAgeInput(event.target.value);
               setAge(split.age);
+              const parsed = parseRefinement(split.age, false, "");
+              ageScope?.setAge("error" in parsed ? undefined : parsed.age);
               if (!split.extra) return;
               setWish((current) => {
                 if (current.includes(split.extra)) return current;
@@ -213,7 +223,11 @@ export function CreateForm(props: {
               });
             }}
           />
-          <span className="refine-hint">От {AGE_MIN} до {AGE_MAX} лет. Пустое поле оставляет возраст как на фото.</span>
+          <span className="refine-hint">
+            {props.askSceneAge
+              ? `От ${AGE_MIN} до ${AGE_MAX} лет. Это целое число появится на кадре.`
+              : `От ${AGE_MIN} до ${AGE_MAX} лет. Пустое поле оставляет возраст как на фото.`}
+          </span>
         </label>
         <label className="refine-wish">
           <span className="refine-label">

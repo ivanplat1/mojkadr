@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { CreateAgeScope, SceneAgeText } from "@/components/create-age-scope";
 import { CreateForm } from "@/components/create-form";
 import { ArtCanvas } from "@/components/template-artwork";
 import { FREE_FRAMES_GONE_MESSAGE } from "@/lib/messages";
@@ -17,6 +18,7 @@ import { readProviderConfig } from "@/lib/provider-config";
 import { paintArt } from "@/lib/catalog-edit";
 import { readImageVersions } from "@/lib/catalog-store";
 import { loadTemplate } from "@/lib/live-catalog";
+import { visitorTemplate } from "@/lib/scene-age";
 import { artForTemplate } from "@/lib/template-art";
 import { audienceLabel, genderLabel, kindLabel } from "@/lib/templates";
 import { readViewer } from "@/lib/viewer";
@@ -29,7 +31,7 @@ type Props = {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const template = await loadTemplate((await params).slug);
-  return { title: template ? `Собрать «${template.title}»` : "Собрать фото" };
+  return { title: template ? `Собрать «${visitorTemplate(template).title}»` : "Собрать фото" };
 }
 
 export default async function CreatePage({ params, searchParams }: Props) {
@@ -77,6 +79,7 @@ export default async function CreatePage({ params, searchParams }: Props) {
   const loginHref = `/login?next=${encodeURIComponent(intent === "set" ? `/create/${template.slug}?mode=set` : `/create/${template.slug}`)}`;
 
   return (
+    <CreateAgeScope>
     <div className="container">
       <header className="page-hero">
         <nav className="breadcrumbs" aria-label="Хлебные крошки">
@@ -84,7 +87,9 @@ export default async function CreatePage({ params, searchParams }: Props) {
           <span>/</span>
           <Link href="/templates">Образы</Link>
           <span>/</span>
-          <Link href={`/templates/${template.slug}`}>{template.title}</Link>
+          <Link href={`/templates/${template.slug}`}>
+            <SceneAgeText text={visitorTemplate(template).title} />
+          </Link>
           <span>/</span>
           <span>Загрузка</span>
         </nav>
@@ -103,7 +108,7 @@ export default async function CreatePage({ params, searchParams }: Props) {
           {showTrial && template.kind === "photoshoot" ? (
             <div className="alert alert-info" style={{ marginBottom: 18 }}>
               <p>
-                Бесплатно откроется первый кадр набора: «{template.shots[0]?.title}». Остальные кадры — после входа,
+                Бесплатно откроется первый кадр набора: «{visitorTemplate(template).shots[0]?.title ?? ""}». Остальные кадры — после входа,
                 от {PHOTOSHOOT_SHOTS_MIN} до {PHOTOSHOOT_SHOTS_MAX}, от{" "}
                 {formatTokens(photoshootTokenCost(PHOTOSHOOT_SHOTS_MIN))}.
               </p>
@@ -138,6 +143,7 @@ export default async function CreatePage({ params, searchParams }: Props) {
               max={template.input.max}
               submitLabel={submitLabel}
               crossBorder={crossBorder}
+              askSceneAge={Boolean(template.sceneAge)}
               frameChoice={
                 viewer.user && intent === "set" && !block
                   ? {
@@ -165,11 +171,11 @@ export default async function CreatePage({ params, searchParams }: Props) {
 
         <aside className="detail-sidebar">
           <div style={{ borderRadius: 16, overflow: "hidden", aspectRatio: "4 / 4.2" }}>
-            <ArtCanvas palette={art.main} id={`studio-${template.slug}`} label={template.title} />
+            <ArtCanvas palette={art.main} id={`studio-${template.slug}`} label={visitorTemplate(template).title} />
           </div>
           <div>
             <h2 className="display-title" style={{ fontSize: "1.4rem", marginBottom: 6 }}>
-              {template.title}
+              <SceneAgeText text={visitorTemplate(template).title} />
             </h2>
             <p className="muted" style={{ margin: 0, fontSize: "0.9rem" }}>
               {template.summary}
@@ -196,5 +202,6 @@ export default async function CreatePage({ params, searchParams }: Props) {
         </aside>
       </div>
     </div>
+    </CreateAgeScope>
   );
 }

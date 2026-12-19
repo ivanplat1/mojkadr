@@ -4,6 +4,7 @@ import Link from "next/link";
 import { CatalogBrowser } from "@/components/catalog-browser";
 import { readImageVersions } from "@/lib/catalog-store";
 import { loadTemplates } from "@/lib/live-catalog";
+import { visitorTemplate } from "@/lib/scene-age";
 import { isTheme, selectTemplates, THEMES, themeLabel, type Theme } from "@/lib/templates";
 
 export const metadata: Metadata = {
@@ -40,7 +41,9 @@ export default async function TemplatesPage({ searchParams }: Props) {
   const gender = filters.gender === "male" || filters.gender === "female" ? filters.gender : undefined;
   const trend = filters.trend === "1";
   const theme = isTheme(filters.theme) ? filters.theme : undefined;
-  const list = selectTemplates(await loadTemplates(), { kind, audience, gender, trend, theme });
+  const list = selectTemplates(await loadTemplates(), { kind, audience, gender, trend, theme }).map((template) =>
+    visitorTemplate(template),
+  );
   const imageVersions = await readImageVersions();
 
   const kinds = [

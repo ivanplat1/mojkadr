@@ -6,6 +6,7 @@ import { GalleryJobs } from "@/components/gallery-jobs";
 import { formatWhen } from "@/lib/format";
 import { galleryExamples } from "@/lib/gallery-examples";
 import { loadJobsForViewer } from "@/lib/load-job";
+import { displaySceneAge } from "@/lib/scene-age";
 
 export const metadata: Metadata = { title: "Галерея" };
 
@@ -29,7 +30,7 @@ export default async function GalleryPage() {
         <GalleryJobs
           jobs={jobs.map((job) => ({
             id: job.id,
-            title: job.templateTitle,
+            title: displaySceneAge(job.templateTitle, job.refine?.age),
             href: `/g/${job.id}`,
             repeatHref: `/create/${job.templateSlug}`,
             meta: [
@@ -43,7 +44,7 @@ export default async function GalleryPage() {
               .filter((shot) => shot.ready || shot.resultUrl)
               .map((shot) => ({
                 src: `/api/jobs/${job.id}/shots/${shot.id}?mark=${job.watermark ? "1" : "0"}`,
-                alt: shot.title,
+                alt: displaySceneAge(shot.title, job.refine?.age),
                 shotId: shot.id,
               })),
           }))}

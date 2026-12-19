@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { ArtCanvas } from "@/components/template-artwork";
 import { paintArt } from "@/lib/catalog-edit";
+import { displaySceneAge } from "@/lib/scene-age";
 import { artForTemplate } from "@/lib/template-art";
 import { audienceLabel, type Audience, type Template } from "@/lib/templates";
 
@@ -42,16 +43,17 @@ export function HomeLooksTabs({ items, imageVersions = {} }: { items: Template[]
       <div className="photo-grid">
         {filtered.map((template) => {
           const art = paintArt(artForTemplate(template), imageVersions);
+          const title = displaySceneAge(template.title);
           return (
             <Link key={template.slug} href={`/templates/${template.slug}`} className="photo-card">
-              <ArtCanvas palette={art.main} id={`tab-${template.slug}`} label={template.title} />
+              <ArtCanvas palette={art.main} id={`tab-${template.slug}`} label={title} />
               <div className="photo-card-top">
                 <span className="photo-chip">{audienceLabel[template.audience]}</span>
                 <span className="photo-chip">10 токенов</span>
               </div>
               <div className="photo-card-bottom">
-                <h3 className="photo-card-title">{template.title}</h3>
-                <p className="photo-card-desc">{template.summary}</p>
+                <h3 className="photo-card-title">{title}</h3>
+                <p className="photo-card-desc">{displaySceneAge(template.summary)}</p>
               </div>
             </Link>
           );
