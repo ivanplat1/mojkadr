@@ -584,7 +584,7 @@ input {
   display: flex;
   gap: 16px;
   width: max-content;
-  animation: marquee-scroll 52s linear infinite;
+  animation: marquee-scroll 104s linear infinite;
 }
 
 .hero-marquee:hover .hero-marquee-track {
