@@ -29,6 +29,7 @@ const ENV_KEYS = [
 const ORIGINAL_ENV = Object.fromEntries(ENV_KEYS.map((key) => [key, process.env[key]]));
 const ORIGINAL_FETCH = globalThis.fetch;
 const ORIGINAL_ERROR = console.error;
+const ORIGINAL_INFO = console.info;
 
 afterEach(() => {
   for (const key of ENV_KEYS) {
@@ -38,13 +39,16 @@ afterEach(() => {
   }
   globalThis.fetch = ORIGINAL_FETCH;
   console.error = ORIGINAL_ERROR;
+  console.info = ORIGINAL_INFO;
 });
 
 function silenceLogs(): string[] {
   const lines: string[] = [];
-  console.error = (...args: unknown[]) => {
+  const capture = (...args: unknown[]) => {
     lines.push(args.map((part) => (typeof part === "string" ? part : JSON.stringify(part))).join(" "));
   };
+  console.error = capture;
+  console.info = capture;
   return lines;
 }
 
@@ -181,6 +185,9 @@ test("письмо уходит по SMTP REG.RU и не вызывает Resend
   assert.equal(wire.includes("api.resend.com"), false);
   assert.equal(logs.join("\n").includes("smtp-secret-value"), false);
   assert.equal(logs.join("\n").includes("123456"), false);
+  assert.equal(logs.join("\n").includes("buyer@example.com"), false);
+  assert.match(logs.join("\n"), /"step":"smtp.auth-result"/);
+  assert.match(logs.join("\n"), /"smtpHost":"mail.hosting.reg.ru"/);
 });
 
 test("без STARTTLS пароль не отправляется", async () => {
@@ -231,7 +238,10 @@ test("ошибки логина, адреса, квоты и сети не ст�
   });
   const leaked = `${logs.join("\n")}`;
   assert.equal(leaked.includes(secret), false);
+  assert.equal(leaked.includes("buyer@example.com"), false);
   assert.match(leaked, /"reason":"unauthorized"/);
+  assert.match(leaked, /"smtpCode":535/);
+  assert.match(leaked, /"step":"smtp.auth-result"/);
 
   delete process.env.REG_RU_SMTP_PASSWORD;
   assert.deepEqual(

@@ -19,6 +19,7 @@ import { checkRateLimit, clientKey } from "@/lib/security";
 import { SESSION_COOKIE, sessionCookieOptions } from "@/lib/session-cookie";
 import { updateStore, type PendingSignup } from "@/lib/store";
 import { readViewer } from "@/lib/viewer";
+import { logAuth, mailboxDomain } from "@/lib/auth-log";
 
 export const runtime = "nodejs";
 
@@ -47,13 +48,17 @@ export async function HEAD() {
 
 export async function GET(request: NextRequest) {
   if (!linkOpenCounts(request.headers)) {
+    logAuth({ step: "confirm.prefetch", mode: "confirm", reason: "ignored" });
     return new NextResponse(null, { status: 204 });
   }
+
+  logAuth({ step: "confirm.start", mode: "confirm" });
 
   const token = request.nextUrl.searchParams.get("token")?.trim() ?? "";
   const viewer = await readViewer();
   const key = clientKey(request, viewer.sid);
   if (!checkRateLimit("confirm-link", key, 30, 15 * 60 * 1000, 60)) {
+    logAuth({ step: "confirm.done", mode: "confirm", reason: "rate" }, "error");
     return page(request, "bad", null);
   }
 
@@ -72,7 +77,9 @@ export async function GET(request: NextRequest) {
         freshSidHash,
         nextPath: "/gallery",
       });
-      return resumed.ok ? { ...resumed, replay: true as const } : { ok: false as const, reason: "bad" as const };
+      return resumed.ok
+        ? { ...resumed, replay: true as const, mailboxFound: true, mailboxDomain: mailboxDomain(replay.email) }
+        : { ok: false as const, reason: "bad" as const, mailboxFound: true, mailboxDomain: mailboxDomain(replay.email) };
     }
 
     const pending = findByConfirmLink(draft.pendingSignups ?? [], token);
@@ -82,7 +89,12 @@ export async function GET(request: NextRequest) {
         const mailbox = canonicalEmail(pending.email);
         draft.pendingSignups = (draft.pendingSignups ?? []).filter((item) => canonicalEmail(item.email) !== mailbox);
       }
-      return { ok: false as const, reason: "bad" as const };
+      return {
+        ok: false as const,
+        reason: "bad" as const,
+        mailboxFound: false,
+        mailboxDomain: mailboxDomain(pending?.email),
+      };
     }
 
     const accepted = acceptVerifiedSignup(draft, {
@@ -100,13 +112,43 @@ export async function GET(request: NextRequest) {
       userId: pending.userId,
       loginProof: pending.loginProof,
     });
-    if (!accepted.ok) return { ok: false as const, reason: "taken" as const };
-    return { ...accepted, replay: false as const };
+    if (!accepted.ok) {
+      return {
+        ok: false as const,
+        reason: "taken" as const,
+        mailboxFound: true,
+        mailboxDomain: mailboxDomain(pending.email),
+      };
+    }
+    return {
+      ...accepted,
+      replay: false as const,
+      mailboxFound: false,
+      mailboxDomain: mailboxDomain(pending.email),
+    };
   });
 
   if (!outcome.ok) {
+    logAuth(
+      {
+        step: "confirm.done",
+        mode: "confirm",
+        mailboxFound: outcome.mailboxFound,
+        mailboxDomain: outcome.mailboxDomain,
+        reason: outcome.reason,
+      },
+      "error",
+    );
     return page(request, outcome.reason === "taken" ? "taken" : "bad", null);
   }
+
+  logAuth({
+    step: "confirm.done",
+    mode: "confirm",
+    mailboxFound: outcome.mailboxFound,
+    mailboxDomain: outcome.mailboxDomain,
+    reason: outcome.replay ? "replay" : "ok",
+  });
 
   const jar = await cookies();
   jar.set(SESSION_COOKIE, freshRawSid, sessionCookieOptions());
