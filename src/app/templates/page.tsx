@@ -8,7 +8,7 @@ import { selectTemplates } from "@/lib/templates";
 
 export const metadata: Metadata = {
   title: "Каталог образов",
-  description: "Готовые образы для одиночных ИИ-фото и фотосессий из 6 кадров: для себя, парные и семейные.",
+  description: "Готовые образы для одиночных ИИ-фото и фотосессий от 3 фото: для себя, парные и семейные.",
 };
 
 type Props = { searchParams: Promise<{ kind?: string; audience?: string; gender?: string; trend?: string }> };
@@ -42,8 +42,8 @@ export default async function TemplatesPage({ searchParams }: Props) {
 
   const kinds = [
     { id: undefined, label: "Все форматы" },
-    { id: "photo", label: "Одно фото (10 токенов)" },
-    { id: "photoshoot", label: "Фотосессия 6 кадров (60 токенов)" },
+    { id: "photo", label: "Одно фото" },
+    { id: "photoshoot", label: "Фотосессия от 3 фото" },
   ] as const;
 
   const audiences = [
@@ -70,7 +70,7 @@ export default async function TemplatesPage({ searchParams }: Props) {
         <p className="page-eyebrow">Каталог · {list.length} образов</p>
         <h1 className="page-title">Готовые образы и фотосессии</h1>
         <p className="page-lede">
-          Выберите один кадр для ленты или серию из шести снимков одного образа. Сначала личные портреты, затем парные
+          Выберите один кадр для ленты или серию от 3 фото одного образа. Сначала личные портреты, затем парные
           и семейные сценарии.
         </p>
       </header>

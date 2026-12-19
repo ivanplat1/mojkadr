@@ -116,7 +116,7 @@ export function StepResultIllustration() {
 
       <rect x="64" y="356" width="272" height="40" rx="20" fill="#1c1917" />
       <text x="200" y="381" textAnchor="middle" fill="#ffffff" fontSize="13" fontWeight="600" fontFamily="system-ui, sans-serif">
-        Скачать в галерее · 6 кадров готовы
+        Скачать в галерее · серия готова
       </text>
     </svg>
   );
