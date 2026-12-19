@@ -20,6 +20,16 @@ const SEEDS: { file: string; mime: string }[] = [
   { file: "11.png", mime: "image/png" },
   { file: "12.png", mime: "image/png" },
   { file: "13.png", mime: "image/png" },
+  { file: "14.png", mime: "image/png" },
+  { file: "15.png", mime: "image/png" },
+  { file: "16.png", mime: "image/png" },
+  { file: "17.png", mime: "image/png" },
+  { file: "18.png", mime: "image/png" },
+  { file: "19.png", mime: "image/png" },
+  { file: "20.png", mime: "image/png" },
+  { file: "21.png", mime: "image/png" },
+  { file: "22.png", mime: "image/png" },
+  { file: "23.png", mime: "image/png" },
 ];
 
 export function seedAvatarId(file: string): string {
