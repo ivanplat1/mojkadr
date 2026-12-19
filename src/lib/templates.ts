@@ -710,6 +710,7 @@ const themeBySlug: Record<string, Theme> = {
   "pod-pledom": "holiday",
   "zolotye-payetki": "holiday",
   "serebryanyy-blesk": "holiday",
+  "uyutnyy-zimniy-portret": "home",
 };
 
 export const templates: Template[] = catalog.map((template) => {
