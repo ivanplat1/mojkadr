@@ -1,6 +1,7 @@
 import net from "node:net";
 import tls from "node:tls";
 
+import { logAuth, mailboxDomain } from "./auth-log";
 import { validEmail } from "./input";
 
 const SEND_TIMEOUT_MS = 12_000;
@@ -264,8 +265,27 @@ export function buildVerificationMessage(input: {
   return dotStuff(lines.join("\r\n"));
 }
 
-function logSendFailure(details: { reason: MailFailureReason; status?: number }) {
-  console.error("[verify-mail] send failed", details);
+function logSendFailure(details: {
+  reason: MailFailureReason;
+  status?: number;
+  text?: string;
+  step?: string;
+  to?: string;
+  host?: string;
+  port?: number;
+}) {
+  logAuth(
+    {
+      step: details.step ?? "smtp.fail",
+      mailboxDomain: mailboxDomain(details.to),
+      smtpHost: details.host ?? undefined,
+      smtpPort: details.port ?? undefined,
+      smtpCode: details.status ?? null,
+      smtpText: details.text ?? null,
+      reason: details.reason,
+    },
+    "error",
+  );
 }
 
 function ehloOffersStartTls(text: string): boolean {
@@ -280,70 +300,111 @@ export async function deliverSmtpMail(
 ): Promise<MailSendResult> {
   const from = mailboxAddress(config.from);
   const recipient = mailboxAddress(to);
-  if (!from || !recipient) return { ok: false, reason: "invalid_from" };
+  if (!from || !recipient) {
+    logSendFailure({ reason: "invalid_from", step: "smtp.address", to, host: config.host, port: config.port });
+    return { ok: false, reason: "invalid_from" };
+  }
 
-  const fail = (reply: SmtpReply, fallback: MailFailureReason = "rejected"): MailSendResult => {
+  const note = (step: string, reply: SmtpReply) => {
+    logAuth({
+      step,
+      mailboxDomain: mailboxDomain(to),
+      smtpHost: config.host,
+      smtpPort: config.port,
+      smtpCode: reply.code,
+      smtpText: reply.text,
+    });
+  };
+
+  const fail = (reply: SmtpReply, fallback: MailFailureReason = "rejected", step = "smtp.fail"): MailSendResult => {
     const reason = reply.code >= 200 && reply.code < 400 ? fallback : classifySmtpFailure(reply.code, reply.text);
-    logSendFailure({ reason, status: reply.code });
+    logSendFailure({ reason, status: reply.code, text: reply.text, step, to, host: config.host, port: config.port });
     return { ok: false, reason };
   };
 
   try {
     const greeting = await session.read();
-    if (greeting.code !== 220) return fail(greeting, "network");
+    note("smtp.greeting", greeting);
+    if (greeting.code !== 220) return fail(greeting, "network", "smtp.greeting");
 
     session.write("EHLO mojkadr\r\n");
     let hello = await session.read();
-    if (hello.code !== 250) return fail(hello, "network");
+    note("smtp.ehlo", hello);
+    if (hello.code !== 250) return fail(hello, "network", "smtp.ehlo");
 
     if (smtpSecurity(config.port) === "starttls") {
       if (!ehloOffersStartTls(hello.text)) {
-        logSendFailure({ reason: "network" });
+        logSendFailure({
+          reason: "network",
+          step: "smtp.starttls",
+          text: hello.text,
+          status: hello.code,
+          to,
+          host: config.host,
+          port: config.port,
+        });
         return { ok: false, reason: "network" };
       }
       session.write("STARTTLS\r\n");
       const ready = await session.read();
-      if (ready.code !== 220) return fail(ready, "network");
+      note("smtp.starttls", ready);
+      if (ready.code !== 220) return fail(ready, "network", "smtp.starttls");
       await session.startTls();
       session.write("EHLO mojkadr\r\n");
       hello = await session.read();
-      if (hello.code !== 250) return fail(hello, "network");
+      note("smtp.ehlo-tls", hello);
+      if (hello.code !== 250) return fail(hello, "network", "smtp.ehlo-tls");
     }
 
     session.write("AUTH LOGIN\r\n");
     const userPrompt = await session.read();
-    if (userPrompt.code !== 334) return fail(userPrompt);
+    note("smtp.auth", userPrompt);
+    if (userPrompt.code !== 334) return fail(userPrompt, "rejected", "smtp.auth");
     session.write(`${Buffer.from(config.user, "utf8").toString("base64")}\r\n`);
     const passPrompt = await session.read();
-    if (passPrompt.code !== 334) return fail(passPrompt);
+    note("smtp.auth-user", passPrompt);
+    if (passPrompt.code !== 334) return fail(passPrompt, "rejected", "smtp.auth-user");
     session.write(`${Buffer.from(config.password, "utf8").toString("base64")}\r\n`);
     const auth = await session.read();
-    if (auth.code !== 235) return fail(auth);
+    note("smtp.auth-result", auth);
+    if (auth.code !== 235) return fail(auth, "rejected", "smtp.auth-result");
 
     session.write(`MAIL FROM:<${from}>\r\n`);
     const mailed = await session.read();
-    if (mailed.code !== 250) return fail(mailed);
+    note("smtp.mail-from", mailed);
+    if (mailed.code !== 250) return fail(mailed, "rejected", "smtp.mail-from");
 
     session.write(`RCPT TO:<${recipient}>\r\n`);
     const accepted = await session.read();
-    if (accepted.code !== 250 && accepted.code !== 251) return fail(accepted);
+    note("smtp.rcpt", accepted);
+    if (accepted.code !== 250 && accepted.code !== 251) return fail(accepted, "rejected", "smtp.rcpt");
 
     session.write("DATA\r\n");
     const data = await session.read();
-    if (data.code !== 354) return fail(data);
+    note("smtp.data", data);
+    if (data.code !== 354) return fail(data, "rejected", "smtp.data");
 
     session.write(`${rawMessage}.\r\n`);
     const queued = await session.read();
-    if (queued.code !== 250) return fail(queued);
+    note("smtp.queued", queued);
+    if (queued.code !== 250) return fail(queued, "rejected", "smtp.queued");
 
     try {
       session.write("QUIT\r\n");
     } catch {
       // Письмо уже принято.
     }
+    logAuth({
+      step: "smtp.sent",
+      mailboxDomain: mailboxDomain(to),
+      smtpHost: config.host,
+      smtpPort: config.port,
+      smtpCode: queued.code,
+      smtpText: queued.text,
+    });
     return { ok: true };
   } catch {
-    logSendFailure({ reason: "network" });
+    logSendFailure({ reason: "network", step: "smtp.network", to, host: config.host, port: config.port });
     return { ok: false, reason: "network" };
   } finally {
     try {
@@ -488,8 +549,18 @@ export async function sendVerifyCode(
   session?: SmtpSession,
 ): Promise<MailSendResult> {
   const config = regRuSmtpConfig();
-  if (!config) return { ok: false, reason: "not_configured" };
-  if (!mailboxAddress(to) || !safeHttpUrl(confirmUrl)) return { ok: false, reason: "rejected" };
+  logAuth({
+    step: "smtp.config",
+    mailboxDomain: mailboxDomain(to),
+  });
+  if (!config) {
+    logSendFailure({ reason: "not_configured", step: "smtp.config", to });
+    return { ok: false, reason: "not_configured" };
+  }
+  if (!mailboxAddress(to) || !safeHttpUrl(confirmUrl)) {
+    logSendFailure({ reason: "rejected", step: "smtp.input", to, host: config.host, port: config.port });
+    return { ok: false, reason: "rejected" };
+  }
 
   let raw: string;
   try {
@@ -499,12 +570,19 @@ export async function sendVerifyCode(
       letter: verificationLetter(code, confirmUrl),
     });
   } catch {
+    logSendFailure({ reason: "invalid_from", step: "smtp.message", to, host: config.host, port: config.port });
     return { ok: false, reason: "invalid_from" };
   }
 
+  logAuth({
+    step: "smtp.connect",
+    mailboxDomain: mailboxDomain(to),
+    smtpHost: config.host,
+    smtpPort: config.port,
+  });
   const live = session ?? (await openSmtpSession(config).catch(() => null));
   if (!live) {
-    logSendFailure({ reason: "network" });
+    logSendFailure({ reason: "network", step: "smtp.connect", to, host: config.host, port: config.port });
     return { ok: false, reason: "network" };
   }
   return deliverSmtpMail(live, config, raw, to);

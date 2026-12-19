@@ -36,6 +36,13 @@ test("повторная регистрация занятого ящика не
   assert.match(form, /setMode\("login"\)/);
 });
 
+test("вход и регистрация пишут шаг и найден ли ящик, без пароля", () => {
+  assert.match(login, /logAuth/);
+  assert.match(login, /mailboxFound/);
+  assert.match(login, /mailboxDomain/);
+  assert.doesNotMatch(login, /logAuth\([^)]*password/);
+});
+
 test("аккаунты на хосте с DATABASE_URL читаются из общей базы, а не из JSON копии", () => {
   assert.match(store, /DATABASE_URL/);
   assert.match(store, /app_store/);

@@ -10,6 +10,7 @@ import { claimGuestJobsOnTicket } from "@/lib/load-job";
 import {
   MAILBOX_TAKEN_MESSAGE,
   canonicalEmail,
+  findUserByMailbox,
   normalizeEmail,
   registrationHold,
   safeNextPath,
@@ -37,6 +38,7 @@ import {
   stepConfirmation,
   type PendingChallenge,
 } from "@/lib/email-confirm";
+import { logAuth, mailboxDomain } from "@/lib/auth-log";
 import { mailConfigured, sendVerifyCode, verifyMailErrorMessage } from "@/lib/verify-mail";
 
 export const runtime = "nodejs";
@@ -81,7 +83,10 @@ export async function POST(request: Request) {
   const password = String(form.get("password") ?? "");
   const code = String(form.get("code") ?? "").trim();
   const resend = form.get("resend") === "1";
+  const domain = mailboxDomain(mailbox);
+  logAuth({ step: resend ? "verify.resend" : "verify.start", mode: resend ? "resend" : "verify", mailboxDomain: domain });
   if (!validEmail(email) || !validEmail(mailbox) || !validPassword(password)) {
+    logAuth({ step: "verify.input", mode: "verify", mailboxDomain: domain, reason: "invalid" }, "error");
     return NextResponse.json({ message: VERIFY_FAILED }, { status: 400 });
   }
 
@@ -93,9 +98,11 @@ export async function POST(request: Request) {
       : store.users;
     const held = registrationHold(known, email);
     if (held) {
+      logAuth({ step: "verify.resend", mode: "resend", mailboxDomain: domain, mailboxFound: true, reason: "409" }, "error");
       return NextResponse.json({ message: held }, { status: 409 });
     }
     if (!mailConfigured()) {
+      logAuth({ step: "verify.resend", mode: "resend", mailboxDomain: domain, mailboxFound: false, reason: "not_configured" }, "error");
       return NextResponse.json({ message: "Подтверждение почты ещё не подключено." }, { status: 503 });
     }
     const nextCode = newVerifyCode();
@@ -128,6 +135,7 @@ export async function POST(request: Request) {
       return previous;
     });
     if (!issued) {
+      logAuth({ step: "verify.resend", mode: "resend", mailboxDomain: domain, mailboxFound: false, reason: "pending" }, "error");
       return NextResponse.json({ message: VERIFY_FAILED }, { status: 400 });
     }
     const sent = await sendVerifyCode(email, nextCode, link);
@@ -145,8 +153,13 @@ export async function POST(request: Request) {
         sent.reason === "not_configured"
           ? "Подтверждение почты ещё не подключено."
           : verifyMailErrorMessage(sent.reason, true);
+      logAuth(
+        { step: "verify.resend", mode: "resend", mailboxDomain: domain, mailboxFound: false, reason: sent.reason },
+        "error",
+      );
       return NextResponse.json({ message, mail: sent.reason }, { status: 503 });
     }
+    logAuth({ step: "verify.resend", mode: "resend", mailboxDomain: domain, mailboxFound: false, reason: "sent" });
     return NextResponse.json({ verify: true });
   }
 
@@ -159,6 +172,7 @@ export async function POST(request: Request) {
   const outcome = await updateStore((draft) => {
     const now = Date.now();
     const pending = (draft.pendingSignups ?? []).find((item) => canonicalEmail(item.email) === mailbox);
+    const mailboxFound = Boolean(findUserByMailbox(draft.users, mailbox));
     const passwordOk = Boolean(pending && verifyPassword(password, pending.passwordHash));
     const step = stepConfirmation(
       pending ? challengeOf(pending) : null,
@@ -173,10 +187,10 @@ export async function POST(request: Request) {
           pending.attempts = step.attempts;
         }
       }
-      return { ok: false as const, reason: "failed" as const };
+      return { ok: false as const, reason: "failed" as const, mailboxFound, pendingFound: Boolean(pending) };
     }
 
-    return acceptVerifiedSignup(draft, {
+    const accepted = acceptVerifiedSignup(draft, {
       mailbox,
       typedEmail: email,
       password,
@@ -191,14 +205,33 @@ export async function POST(request: Request) {
       userId: pending.userId,
       loginProof: pending.loginProof,
     });
+    return { ...accepted, mailboxFound, pendingFound: true };
   });
 
   if (!outcome.ok) {
+    logAuth(
+      {
+        step: "verify.done",
+        mode: "verify",
+        mailboxDomain: domain,
+        mailboxFound: outcome.mailboxFound,
+        reason: outcome.reason,
+      },
+      "error",
+    );
     if (outcome.reason === "taken") {
       return NextResponse.json({ message: MAILBOX_TAKEN_MESSAGE }, { status: 409 });
     }
     return NextResponse.json({ message: VERIFY_FAILED }, { status: 400 });
   }
+
+  logAuth({
+    step: "verify.done",
+    mode: "verify",
+    mailboxDomain: domain,
+    mailboxFound: outcome.mailboxFound,
+    reason: "ok",
+  });
 
   const jar = await cookies();
   jar.set(SESSION_COOKIE, freshRawSid, sessionCookieOptions());
