@@ -1,6 +1,9 @@
 export type Audience = "self" | "couple" | "family";
 export type TemplateKind = "photo" | "photoshoot";
 export type Gender = "male" | "female";
+/** Scene themes taken from catalog titles, summaries, and art motifs. */
+export type Theme = "home" | "city" | "park" | "sea" | "holiday" | "flowers";
+export type ArtMotif = "window" | "city" | "floral" | "water" | "festive" | "couple" | "family" | "walk";
 
 export type TemplateShot = {
   id: string;
@@ -20,6 +23,8 @@ export type Template = {
   trend?: boolean;
   /** Set for a solo look. Couple and family templates stay out of these filters. */
   gender?: Gender;
+  /** Scene theme for the catalog «Тематика» filter. */
+  theme?: Theme;
 };
 
 export const audienceLabel: Record<Audience, string> = {
@@ -37,6 +42,37 @@ export const genderLabel: Record<Gender, string> = {
   male: "Мужской",
   female: "Женский",
 };
+
+export const THEMES: Theme[] = ["home", "city", "park", "sea", "holiday", "flowers"];
+
+export const themeLabel: Record<Theme, string> = {
+  home: "Дом",
+  city: "Город",
+  park: "Парк",
+  sea: "Море",
+  holiday: "Праздник",
+  flowers: "Цветы",
+};
+
+export function isTheme(value: string | undefined): value is Theme {
+  return THEMES.includes(value as Theme);
+}
+
+/** Fallback for a look without an explicit theme, using the catalog art motif. */
+export function themeFromMotif(motif: ArtMotif, audience?: Audience): Theme {
+  if (motif === "city") return "city";
+  if (motif === "floral") return "flowers";
+  if (motif === "water") return "sea";
+  if (motif === "festive") return "holiday";
+  if (motif === "walk") return "park";
+  if (motif === "couple" || motif === "family") return "home";
+  if (audience === "couple" || audience === "family") return "home";
+  return "home";
+}
+
+export function themeOf(template: Template): Theme {
+  return template.theme ?? themeFromMotif("window", template.audience);
+}
 
 const selfInput = {
   min: 1,
@@ -604,9 +640,71 @@ const maleSlugs = new Set([
   "v-bare",
 ]);
 
+/**
+ * Theme per built-in look. Motifs from template-art are the starting point;
+ * a few looks follow the title when the motif disagrees (пальто на улице,
+ * новогодний лес, зимний подарок). Couple and family looks get a scene
+ * theme so «Тематика» is not a copy of the audience filter.
+ */
+const themeBySlug: Record<string, Theme> = {
+  "svet-u-okna": "home",
+  "vecher-v-gorode": "city",
+  "obraz-s-tsvetami": "flowers",
+  "muzhskoy-portret": "home",
+  "delovoy-portret": "home",
+  "muzhskoy-u-okna": "home",
+  "muzhskoy-palto": "city",
+  "chernyy-sviter": "home",
+  "muzhskoy-vecher": "home",
+  "muzhskoy-den": "home",
+  "den-rozhdeniya": "holiday",
+  "kadr-vdvoem": "home",
+  "chb-portret": "home",
+  "retro-nuar": "home",
+  "v-mashine": "city",
+  "parizhskoe-kafe": "city",
+  "alyy-atlas": "home",
+  "babochki-v-volosah": "flowers",
+  "krasnaya-shlyapa": "home",
+  "epoha-dzhaza": "home",
+  "pod-dozhdem": "city",
+  "na-kryshe": "city",
+  "zakat-u-morya": "sea",
+  "osenniy-park": "park",
+  neon: "city",
+  "v-bare": "city",
+  "moroznyy-zakat": "sea",
+  "iney-na-resnitsah": "home",
+  "retro-pevitsa": "home",
+  "igrushki-v-volosah": "holiday",
+  "devushka-s-podarkom": "holiday",
+  "semeyny-portret": "home",
+  "shest-obrazov": "city",
+  "novogodniy-les": "holiday",
+  "zhemchug-i-vintazh": "home",
+  progulka: "park",
+  "ostrye-kozyrki": "city",
+  "prazdnichny-vyhod": "holiday",
+  "vyhodnye-vdvoem": "city",
+  "zolotoy-chas": "park",
+  "semeynye-vyhodnye": "home",
+  "u-kamina": "holiday",
+  "zimniy-podarok": "holiday",
+  "krasnyy-sviter": "holiday",
+  "teplyy-vecher": "holiday",
+  "rozhdestvenskaya-yarmarka": "holiday",
+  "semya-v-lesu": "holiday",
+  "serebryanyy-vecher": "holiday",
+  "pod-pledom": "holiday",
+  "zolotye-payetki": "holiday",
+  "serebryanyy-blesk": "holiday",
+};
+
 export const templates: Template[] = catalog.map((template) => {
-  if (template.audience !== "self") return template;
-  return { ...template, gender: maleSlugs.has(template.slug) ? "male" : "female" };
+  const theme = themeBySlug[template.slug];
+  const withTheme = theme ? { ...template, theme } : template;
+  if (withTheme.audience !== "self") return withTheme;
+  return { ...withTheme, gender: maleSlugs.has(template.slug) ? "male" : "female" };
 });
 
 export function getTemplate(slug: string): Template | undefined {
@@ -620,6 +718,7 @@ export function selectTemplates(
     audience?: string;
     gender?: string;
     trend?: boolean;
+    theme?: string;
   },
 ): Template[] {
   return list.filter((template) => {
@@ -633,6 +732,7 @@ export function selectTemplates(
       if (template.gender !== filters.gender) return false;
     }
     if (filters.trend && !template.trend) return false;
+    if (isTheme(filters.theme) && themeOf(template) !== filters.theme) return false;
     return true;
   });
 }
@@ -642,6 +742,7 @@ export function filterTemplates(filters: {
   audience?: string;
   gender?: string;
   trend?: boolean;
+  theme?: string;
 }): Template[] {
   return selectTemplates(templates, filters);
 }
