@@ -3,7 +3,7 @@
 import { useEffect, useState, type DragEvent, type FormEvent } from "react";
 
 import { useCreateAge } from "@/components/create-age-scope";
-import { peopleLimitError, validateUpload } from "@/lib/input";
+import { peopleCountMessage, validateUpload } from "@/lib/input";
 import { AGE_MAX, AGE_MIN, parseRefinement, splitAgeInput, WISH_EXAMPLES, WISH_MAX } from "@/lib/refinements";
 import { formatTokens } from "@/lib/words";
 
@@ -100,7 +100,7 @@ export function CreateForm(props: {
         name: file.name,
       }));
     });
-    setError(peopleLimitError(chosen.length, props.max));
+    setError(chosen.length > props.max ? peopleCountMessage(chosen.length, { min: props.min, max: props.max }) : null);
   }
 
   function handleDrag(event: DragEvent<HTMLLabelElement>, state: boolean) {
@@ -171,9 +171,11 @@ export function CreateForm(props: {
           </svg>
         </div>
         <p className="dropzone-title">
-          {props.max > 1
-            ? `Выберите от ${props.min} до ${props.max} фото или перетащите сюда`
-            : "Перетащите своё фото сюда или выберите с устройства"}
+          {props.min === props.max && props.max > 1
+            ? `Выберите ровно ${props.max} фото или перетащите сюда`
+            : props.max > 1
+              ? `Выберите от ${props.min} до ${props.max} фото или перетащите сюда`
+              : "Перетащите своё фото сюда или выберите с устройства"}
         </p>
         <p className="dropzone-hint">JPG, PNG, WEBP или HEIC с iPhone · до 8 МБ</p>
       </label>

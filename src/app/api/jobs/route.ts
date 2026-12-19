@@ -36,8 +36,8 @@ import { readViewer } from "@/lib/viewer";
 export const runtime = "nodejs";
 export const maxDuration = 120;
 
-/** Room for more than five photos so an oversized family can be refused by count, not by size. */
-const MAX_REQUEST_BYTES = MAX_FILE_BYTES * 8 + 2 * 1024 * 1024;
+/** Room for more than fifteen photos so an oversized family is refused by count, not by size. */
+const MAX_REQUEST_BYTES = MAX_FILE_BYTES * 16 + 2 * 1024 * 1024;
 const MAX_FILENAME_LEN = 120;
 
 function isHeic(file: IncomingFile): boolean {

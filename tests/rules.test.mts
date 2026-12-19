@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { safeNextPath, validEmail, validPassword, validateUpload } from "../src/lib/input.ts";
+import { peopleCountMessage, safeNextPath, validEmail, validPassword, validateUpload } from "../src/lib/input.ts";
 import { canAccessJob } from "../src/lib/ownership.ts";
 import { hashPassword, hashSessionId, verifyPassword } from "../src/lib/password.ts";
 import { PACKS, rubForTokens } from "../src/lib/pricing.ts";
@@ -230,14 +230,14 @@ test("каталог держит только фото и наборы нужн
     if (template.audience === "couple") assert.deepEqual([template.input.min, template.input.max], [2, 2]);
     if (template.audience === "family") {
       assert.ok(template.input.min >= 2);
-      assert.ok(template.input.max <= 5);
-      if (
-        template.slug === "bolshaya-semya-v-teplyh-ottenkah" ||
-        template.slug === "semya-vyglyadyvaet-iz-za-steny"
-      ) {
-        assert.equal(template.input.max, 5);
+      assert.ok(template.input.max <= 15);
+      assert.ok(template.input.min <= template.input.max);
+      if (template.slug === "vsya-semya-v-sbore") {
+        assert.deepEqual([template.input.min, template.input.max], [2, 15]);
+      } else if (template.slug === "semya-v-ochkah") {
+        assert.deepEqual([template.input.min, template.input.max], [4, 4]);
       } else {
-        assert.equal(template.input.max, 4);
+        assert.equal(template.input.max, 5);
       }
     }
     if (template.audience === "self") {
@@ -284,12 +284,50 @@ test("загрузка принимает форматы из сценария �
   const faces = Array.from({ length: 6 }, (_, index) => ({ name: `face-${index}.jpg`, type: "image/jpeg", size: 1000 }));
   assert.equal(
     validateUpload(faces, { min: 2, max: 5 }, true),
-    "В одном кадре больше пяти человек не собираем. Разделите семью на несколько кадров или групп.",
+    "Этот образ допускает не больше 5 человек. Выберите от 2 до 5 фото.",
   );
   assert.equal(validateUpload(faces.slice(0, 5), { min: 2, max: 5 }, true), null);
-  assert.equal(validateUpload(faces.slice(0, 5), { min: 2, max: 4 }, true), "Можно загрузить не больше 4 фото.");
+  assert.equal(
+    validateUpload(faces.slice(0, 5), { min: 2, max: 4 }, true),
+    "Этот образ допускает не больше 4 человека. Выберите от 2 до 4 фото.",
+  );
   assert.equal(validEmail("a@b.c"), true);
   assert.equal(validEmail("нет"), false);
+});
+
+test("лимит людей принадлежит образу и останавливает лишние фото до генерации", () => {
+  const faces = Array.from({ length: 16 }, (_, index) => ({
+    name: `face-${index}.jpg`,
+    type: "image/jpeg",
+    size: 1000,
+  }));
+  const wholeFamily = templates.find((item) => item.slug === "vsya-semya-v-sbore");
+  const warm = templates.find((item) => item.slug === "teplyy-semeynyy-portret");
+  const glasses = templates.find((item) => item.slug === "semya-v-ochkah");
+  assert.ok(wholeFamily && warm && glasses);
+  assert.deepEqual([wholeFamily.input.min, wholeFamily.input.max], [2, 15]);
+  assert.deepEqual([warm.input.min, warm.input.max], [2, 5]);
+  assert.deepEqual([glasses.input.min, glasses.input.max], [4, 4]);
+  assert.equal(validateUpload(faces.slice(0, 15), wholeFamily.input, true), null);
+  assert.equal(
+    validateUpload(faces.slice(0, 16), wholeFamily.input, true),
+    "Этот образ допускает не больше 15 человек. Выберите от 2 до 15 фото.",
+  );
+  assert.equal(validateUpload(faces.slice(0, 5), warm.input, true), null);
+  assert.equal(
+    validateUpload(faces.slice(0, 6), warm.input, true),
+    "Этот образ допускает не больше 5 человек. Выберите от 2 до 5 фото.",
+  );
+  assert.equal(validateUpload(faces.slice(0, 4), glasses.input, true), null);
+  assert.equal(
+    validateUpload(faces.slice(0, 3), glasses.input, true),
+    "Этот образ рассчитан ровно на 4 человека. Выберите 4 фото.",
+  );
+  assert.equal(
+    validateUpload(faces.slice(0, 5), glasses.input, true),
+    "Этот образ рассчитан ровно на 4 человека. Выберите 4 фото.",
+  );
+  assert.equal(peopleCountMessage(16, wholeFamily.input)?.includes("15"), true);
 });
 
 test("чужой результат не виден, обратный редирект не принимается", () => {

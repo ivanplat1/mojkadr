@@ -118,16 +118,34 @@ export function fileAllowed(file: IncomingFile): boolean {
   return extensionOk && TYPES.includes(file.type) && file.size > 0 && file.size <= MAX_FILE_BYTES;
 }
 
-/** Hard ceiling for one generated frame. A larger group ruins the portrait. */
-export const FRAME_PEOPLE_HARD_MAX = 5;
+function peopleWord(count: number): string {
+  const abs = Math.abs(count) % 100;
+  const last = abs % 10;
+  if (abs > 10 && abs < 20) return "человек";
+  if (last === 1) return "человек";
+  if (last >= 2 && last <= 4) return "человека";
+  return "человек";
+}
 
-export const FAMILY_SPLIT_MESSAGE =
-  "В одном кадре больше пяти человек не собираем. Разделите семью на несколько кадров или групп.";
+/** Ask the buyer to pick a count this look allows. Used before generation. */
+export function peopleCountMessage(count: number, input: { min: number; max: number }): string | null {
+  if (count >= input.min && count <= input.max) return null;
+  if (input.min === input.max) {
+    return `Этот образ рассчитан ровно на ${input.max} ${peopleWord(input.max)}. Выберите ${input.max} фото.`;
+  }
+  if (count < input.min) {
+    return input.min === 1
+      ? "Загрузите фото."
+      : `Этот образ допускает от ${input.min} до ${input.max} ${peopleWord(input.max)}. Выберите от ${input.min} до ${input.max} фото.`;
+  }
+  return `Этот образ допускает не больше ${input.max} ${peopleWord(input.max)}. Выберите от ${input.min} до ${input.max} фото.`;
+}
 
 /** Count check used when photos are chosen and again before the prompt is sent. */
 export function peopleLimitError(count: number, max: number): string | null {
-  if (count > FRAME_PEOPLE_HARD_MAX) return FAMILY_SPLIT_MESSAGE;
-  if (count > max) return `Можно загрузить не больше ${max} фото.`;
+  if (count > max) {
+    return peopleCountMessage(count, { min: 1, max });
+  }
   return null;
 }
 
@@ -139,11 +157,8 @@ export function validateUpload(
   if (!consent) {
     return "Нужно подтвердить согласие изображённых на фотографии лиц на обработку изображения.";
   }
-  if (files.length < input.min) {
-    return input.min === 1 ? "Загрузите фото." : `Нужно минимум ${input.min} фото.`;
-  }
-  const overLimit = peopleLimitError(files.length, input.max);
-  if (overLimit) return overLimit;
+  const countError = peopleCountMessage(files.length, input);
+  if (countError) return countError;
   if (files.some((file) => !fileAllowed(file))) {
     return "Подойдут JPG, PNG, WEBP и HEIC, каждое фото до 8 МБ.";
   }
