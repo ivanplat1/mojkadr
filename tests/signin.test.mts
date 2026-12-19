@@ -43,6 +43,13 @@ test("вход и регистрация пишут шаг и найден ли 
   assert.doesNotMatch(login, /logAuth\([^)]*password/);
 });
 
+test("повторная отправка письма не пишет «Проверяем код» на кнопке подтверждения", () => {
+  assert.match(form, /pending === "verify" \? "Проверяем код…"/);
+  assert.match(form, /pending === "resend" \? "Отправляем письмо…"/);
+  assert.match(form, /setPending\("resend"\)/);
+  assert.doesNotMatch(form, /\{pending \? "Проверяем код…" : "Подтвердить почту"\}/);
+});
+
 test("аккаунты на хосте с DATABASE_URL читаются из общей базы, а не из JSON копии", () => {
   assert.match(store, /DATABASE_URL/);
   assert.match(store, /app_store/);
