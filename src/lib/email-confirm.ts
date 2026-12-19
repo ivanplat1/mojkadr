@@ -146,20 +146,37 @@ export function replayConfirmedLink<T extends ReplayUser>(users: readonly T[], t
   return found;
 }
 
-export function requestOrigin(request: { url?: string; headers: { get(name: string): string | null } }): string | null {
-  const originHeader = request.headers.get("origin")?.trim();
-  const fromOrigin = httpOrigin(originHeader);
-  if (fromOrigin) return fromOrigin;
+/** Known public host. Confirmation mail uses this when PUBLIC_SITE_URL is empty. */
+export const PUBLIC_SITE_ORIGIN = "https://mojkadr.apps.grok.bot";
+export const LOCAL_SITE_ORIGIN = "http://localhost:3000";
 
-  const host = (request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? "").split(",")[0]?.trim() ?? "";
-  if (host && !/[\s/]/.test(host)) {
-    const protoHeader = (request.headers.get("x-forwarded-proto") ?? "").split(",")[0]?.trim().toLowerCase() ?? "";
-    const proto = protoHeader === "http" || protoHeader === "https" ? protoHeader : "https";
-    const fromHost = httpOrigin(`${proto}://${host}`);
-    if (fromHost) return fromHost;
+function unwrapEnv(value: string | undefined): string {
+  if (!value) return "";
+  let text = value.replace(/[\r\n]+/g, "").trim();
+  if (text.length >= 2) {
+    const quote = text[0];
+    if ((quote === '"' || quote === "'") && text.endsWith(quote)) text = text.slice(1, -1).trim();
   }
+  return text;
+}
 
-  return httpOrigin(request.url);
+/**
+ * Origin for the signup confirmation link.
+ * Taken from PUBLIC_SITE_URL, then the known public host, then a local fallback.
+ * Request Origin, Host, and forwarded headers are not used.
+ */
+export function publicSiteOrigin(env: Record<string, string | undefined> = process.env): string {
+  const configured = httpOrigin(unwrapEnv(env["PUBLIC_SITE_URL"]));
+  if (configured) return configured;
+  if ((env["NODE_ENV"] ?? "") !== "production") {
+    const port = unwrapEnv(env["PORT"]);
+    if (/^\d{2,5}$/.test(port)) {
+      const local = httpOrigin(`http://localhost:${port}`);
+      if (local) return local;
+    }
+    return LOCAL_SITE_ORIGIN;
+  }
+  return PUBLIC_SITE_ORIGIN;
 }
 
 export function confirmLink(origin: string, token: string): string | null {

@@ -33,7 +33,7 @@ import {
   confirmLink,
   newConfirmToken,
   newVerifyCode,
-  requestOrigin,
+  publicSiteOrigin,
   stepConfirmation,
   type PendingChallenge,
 } from "@/lib/email-confirm";
@@ -100,7 +100,7 @@ export async function POST(request: Request) {
     }
     const nextCode = newVerifyCode();
     const nextToken = newConfirmToken();
-    const link = confirmLink(requestOrigin(request) ?? "", nextToken);
+    const link = confirmLink(publicSiteOrigin(), nextToken);
     if (!link) {
       return NextResponse.json({ message: LINK_FAILED }, { status: 503 });
     }
