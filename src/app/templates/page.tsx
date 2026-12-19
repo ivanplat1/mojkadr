@@ -4,26 +4,28 @@ import Link from "next/link";
 import { CatalogBrowser } from "@/components/catalog-browser";
 import { readImageVersions } from "@/lib/catalog-store";
 import { loadTemplates } from "@/lib/live-catalog";
-import { selectTemplates } from "@/lib/templates";
+import { isTheme, selectTemplates, THEMES, themeLabel, type Theme } from "@/lib/templates";
 
 export const metadata: Metadata = {
   title: "Каталог образов",
   description: "Готовые образы для одиночных ИИ-фото и фотосессий из 6 кадров: для себя, парные и семейные.",
 };
 
-type Props = { searchParams: Promise<{ kind?: string; audience?: string; gender?: string; trend?: string }> };
+type Props = { searchParams: Promise<{ kind?: string; audience?: string; gender?: string; trend?: string; theme?: string }> };
 
 function linkFor(
   kind: string | undefined,
   audience: string | undefined,
   trend = false,
   gender?: string,
+  theme?: Theme,
 ): string {
   const params = new URLSearchParams();
   if (kind) params.set("kind", kind);
   if (audience) params.set("audience", audience);
   if (gender) params.set("gender", gender);
   if (trend) params.set("trend", "1");
+  if (theme) params.set("theme", theme);
   const query = params.toString();
   return query ? `/templates?${query}` : "/templates";
 }
@@ -37,7 +39,8 @@ export default async function TemplatesPage({ searchParams }: Props) {
       : undefined;
   const gender = filters.gender === "male" || filters.gender === "female" ? filters.gender : undefined;
   const trend = filters.trend === "1";
-  const list = selectTemplates(await loadTemplates(), { kind, audience, gender, trend });
+  const theme = isTheme(filters.theme) ? filters.theme : undefined;
+  const list = selectTemplates(await loadTemplates(), { kind, audience, gender, trend, theme });
   const imageVersions = await readImageVersions();
 
   const kinds = [
@@ -60,7 +63,7 @@ export default async function TemplatesPage({ searchParams }: Props) {
   ] as const;
 
   return (
-    <div className="container">
+    <div className="container catalog-page">
       <header className="page-hero">
         <nav className="breadcrumbs" aria-label="Хлебные крошки">
           <Link href="/">Главная</Link>
@@ -81,7 +84,7 @@ export default async function TemplatesPage({ searchParams }: Props) {
             <Link
               key={item.label}
               className={`tab-pill${kind === item.id ? " is-active" : ""}`}
-              href={linkFor(item.id, audience, trend, gender)}
+              href={linkFor(item.id, audience, trend, gender, theme)}
             >
               {item.label}
             </Link>
@@ -91,7 +94,7 @@ export default async function TemplatesPage({ searchParams }: Props) {
         <div className="filter-group" role="group" aria-label="Фильтр по сценарию">
           <Link
             className={`tab-pill${trend ? " is-active" : ""}`}
-            href={linkFor(kind, audience, !trend, gender)}
+            href={linkFor(kind, audience, !trend, gender, theme)}
             aria-pressed={trend}
           >
             Тренды
@@ -100,7 +103,7 @@ export default async function TemplatesPage({ searchParams }: Props) {
             <Link
               key={item.label}
               className={`tab-pill${audience === item.id ? " is-active" : ""}`}
-              href={linkFor(kind, item.id, trend, gender)}
+              href={linkFor(kind, item.id, trend, gender, theme)}
             >
               {item.label}
             </Link>
@@ -112,9 +115,27 @@ export default async function TemplatesPage({ searchParams }: Props) {
             <Link
               key={item.label}
               className={`tab-pill${gender === item.id ? " is-active" : ""}`}
-              href={linkFor(kind, audience, trend, item.id)}
+              href={linkFor(kind, audience, trend, item.id, theme)}
             >
               {item.label}
+            </Link>
+          ))}
+        </div>
+
+        <div className="filter-group" role="group" aria-label="Фильтр по тематике">
+          <Link
+            className={`tab-pill${theme === undefined ? " is-active" : ""}`}
+            href={linkFor(kind, audience, trend, gender)}
+          >
+            Все темы
+          </Link>
+          {THEMES.map((id) => (
+            <Link
+              key={id}
+              className={`tab-pill${theme === id ? " is-active" : ""}`}
+              href={linkFor(kind, audience, trend, gender, id)}
+            >
+              {themeLabel[id]}
             </Link>
           ))}
         </div>
@@ -123,7 +144,11 @@ export default async function TemplatesPage({ searchParams }: Props) {
       {list.length === 0 ? (
         <div className="empty-state">
           <h2>Таких образов пока нет</h2>
-          <p>Попробуйте сбросить фильтры и посмотреть весь каталог.</p>
+          <p>
+            {theme
+              ? `По теме «${themeLabel[theme]}» и выбранным фильтрам образов нет. Сбросьте фильтры и посмотрите весь каталог.`
+              : "По выбранным фильтрам образов нет. Сбросьте фильтры и посмотрите весь каталог."}
+          </p>
           <Link className="btn btn-rose" href="/templates">
             Показать все образы
           </Link>
