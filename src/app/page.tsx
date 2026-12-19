@@ -10,7 +10,7 @@ import {
 import { ArtCanvas } from "@/components/template-artwork";
 import { PHOTOSHOOT_SHOTS_MAX, PHOTOSHOOT_SHOTS_MIN, TOKENS } from "@/lib/policy";
 import { PACKS, formatRub, rubForTokens } from "@/lib/pricing";
-import { paintArt } from "@/lib/catalog-edit";
+import { paintPreviewArt } from "@/lib/preview-image";
 import { readImageVersions } from "@/lib/catalog-store";
 import { homeTrendLooks, mixNewerLooksFirst } from "@/lib/home-order";
 import { loadPublicTemplates } from "@/lib/live-catalog";
@@ -85,7 +85,7 @@ export default async function HomePage() {
   const viewer = await readViewer();
   const templates = (await loadPublicTemplates()).map((template) => visitorTemplate(template));
   const imageVersions = await readImageVersions();
-  const getTemplateArt = (slug: string) => paintArt(catalogArt(slug), imageVersions);
+  const getTemplateArt = (slug: string) => paintPreviewArt(catalogArt(slug), imageVersions);
   const catalogSlugs = templates.map((item) => item.slug);
   const singleTemplates = mixNewerLooksFirst(
     templates.filter((item) => item.kind === "photo"),
@@ -137,7 +137,7 @@ export default async function HomePage() {
         </h2>
         <HeroMarquee>
           {marqueeTemplates.map((template, index) => {
-            const art = paintArt(artForTemplate(template), imageVersions);
+            const art = paintPreviewArt(artForTemplate(template), imageVersions);
             return (
               <Link
                 key={`${template.slug}-${index}`}
