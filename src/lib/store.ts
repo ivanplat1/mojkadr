@@ -41,6 +41,8 @@ export type User = {
   accountRev?: number;
   /** MAC пароля для входа на другой копии. Сам хеш пароля здесь не дублируется в браузер. */
   loginProof?: string;
+  /** Когда модератор закрыл вход и платные действия. Нет поля — аккаунт открыт. */
+  blockedAt?: string;
 };
 
 export type PendingSignup = {
@@ -131,6 +133,8 @@ export type StoreData = {
   stubGrantIds?: string[];
   /** Сколько бесплатных кадров можно выдать за календарный день. Нет поля — 100. */
   freeFrameDailyLimit?: number;
+  /** Id удалённых аккаунтов. Нужны, чтобы cookie и локальный JSON не вернули человека после удаления. */
+  deletedUserIds?: string[];
 };
 
 const STORE_SCHEMA_SQL = `

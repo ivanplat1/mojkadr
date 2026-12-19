@@ -40,6 +40,7 @@ export type ModeratorUserRow = {
   tokens: number;
   spent: number;
   paidRub: number;
+  blocked: boolean;
   payments: ModeratorUserPayment[];
   purchases: ModeratorUserPurchase[];
   spendHistory: ModeratorSpendEntry[];
@@ -225,6 +226,7 @@ export function listModeratorUsers(
         tokens: user.tokens,
         spent: spentOf(owned),
         paidRub: paidRubOf(payments),
+        blocked: typeof user.blockedAt === "string" && user.blockedAt.length > 0,
         payments,
         purchases: purchasesOf(owned),
         spendHistory: spendHistoryOf(user, payments, owned),

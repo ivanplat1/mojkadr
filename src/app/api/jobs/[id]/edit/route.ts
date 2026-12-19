@@ -12,6 +12,7 @@ import { allowedResultUrl } from "@/lib/provider-config";
 import { assertSameOrigin, checkRateLimit, clientKey } from "@/lib/security";
 import { readStore, updateStore, type Job } from "@/lib/store";
 import { getTemplate } from "@/lib/templates";
+import { BLOCKED_ACCOUNT_MESSAGE } from "@/lib/user-moderation";
 import { readViewer } from "@/lib/viewer";
 
 export const runtime = "nodejs";
@@ -26,6 +27,9 @@ export async function POST(request: Request, context: Context) {
 
   const { id } = await context.params;
   const viewer = await readViewer();
+  if (viewer.blocked) {
+    return NextResponse.json({ message: BLOCKED_ACCOUNT_MESSAGE }, { status: 403 });
+  }
 
   const rateKey = viewer.user ? `user:${viewer.user.id}` : clientKey(request, viewer.sid);
   if (!checkRateLimit("edit", rateKey, 15, 10 * 60 * 1000, 150)) {

@@ -8,6 +8,7 @@ import { FREE_FRAMES_GONE_MESSAGE } from "./messages";
 import { attachSessionJobs } from "./policy";
 import { freeFrameDailyLimit, freeFramesGrantedToday, welcomeGrant } from "./spend-guards";
 import type { StoreData } from "./store";
+import { userIsBlocked } from "./user-moderation";
 
 export type AcceptedSignup = {
   ok: true;
@@ -113,7 +114,7 @@ export function resumeConfirmedSession(
   },
 ): AcceptedSignup | { ok: false; reason: "missing" } {
   const user = draft.users.find((item) => item.id === input.userId);
-  if (!user?.emailVerifiedAt) return { ok: false, reason: "missing" };
+  if (!user?.emailVerifiedAt || userIsBlocked(user)) return { ok: false, reason: "missing" };
   const session = startUserSession(draft, user.id, input.previousSidHash, input.freshSidHash, new Date().toISOString());
   return {
     ok: true,

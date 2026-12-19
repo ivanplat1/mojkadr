@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { assertSameOrigin, checkRateLimit } from "@/lib/security";
 import { updateStore } from "@/lib/store";
+import { BLOCKED_ACCOUNT_MESSAGE } from "@/lib/user-moderation";
 import { readViewer } from "@/lib/viewer";
 
 export const runtime = "nodejs";
@@ -19,6 +20,9 @@ export async function POST(request: Request) {
   }
 
   const viewer = await readViewer();
+  if (viewer.blocked) {
+    return NextResponse.json({ message: BLOCKED_ACCOUNT_MESSAGE }, { status: 403 });
+  }
   if (!viewer.user) {
     return NextResponse.json(
       { message: "Сначала войдите. Приветственные токены начисляются при регистрации." },

@@ -29,6 +29,7 @@ import { STORE_LIMITS, updateStore, type Job, type Session, type Shot } from "@/
 import { allowedResultUrl, readProviderConfig } from "@/lib/provider-config";
 import { parseRefinement, refinementForJob } from "@/lib/refinements";
 import { loadTemplate } from "@/lib/live-catalog";
+import { BLOCKED_ACCOUNT_MESSAGE, userIsBlocked } from "@/lib/user-moderation";
 import { readViewer } from "@/lib/viewer";
 
 export const runtime = "nodejs";
@@ -75,6 +76,9 @@ export async function POST(request: Request) {
   }
 
   const viewer = await readViewer();
+  if (viewer.blocked) {
+    return NextResponse.json({ message: BLOCKED_ACCOUNT_MESSAGE }, { status: 403 });
+  }
   const rateKey = viewer.user ? `user:${viewer.user.id}` : clientKey(request, viewer.sid);
   const perKeyLimit = viewer.user ? 30 : 5;
   const globalLimit = viewer.user ? 300 : 60;
@@ -303,6 +307,13 @@ export async function POST(request: Request) {
         }
       }
 
+      if (viewer.user) {
+        const owner = draft.users.find((item) => item.id === viewer.user?.id);
+        if (userIsBlocked(owner)) {
+          throw new Error("BLOCKED");
+        }
+      }
+
       if (decision.tokensToCharge > 0) {
         const user = draft.users.find((item) => item.id === viewer.user?.id);
         if (!user || user.tokens < decision.tokensToCharge) {
@@ -329,6 +340,9 @@ export async function POST(request: Request) {
         { message: "Бесплатное фото в этой сессии уже собрано." },
         { status: 400 },
       );
+    }
+    if (error instanceof Error && error.message === "BLOCKED") {
+      return NextResponse.json({ message: BLOCKED_ACCOUNT_MESSAGE }, { status: 403 });
     }
     if (error instanceof Error && error.message === "TOKENS") {
       return NextResponse.json({ message: "Не хватает токенов." }, { status: 400 });

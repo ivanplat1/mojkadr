@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 
 import {
   defaultUserSortDir,
@@ -17,6 +18,8 @@ import {
 } from "@/lib/moderator-users";
 import { formatTokens } from "@/lib/words";
 
+type PendingAction = "block" | "unblock" | "delete";
+
 function SortDirIcon({ direction }: { direction: ModeratorUserSortDir }) {
   return (
     <svg viewBox="0 0 20 20" width="18" height="18" fill="none" aria-hidden="true">
@@ -29,17 +32,79 @@ function SortDirIcon({ direction }: { direction: ModeratorUserSortDir }) {
   );
 }
 
-function UserCard({ user }: { user: ModeratorUserRow }) {
+function actionCopy(action: PendingAction, email: string): { title: string; body: string; confirm: string } {
+  if (action === "block") {
+    return {
+      title: "Заблокировать пользователя?",
+      body: `${email} не сможет войти и пользоваться платными действиями, пока аккаунт не разблокируют.`,
+      confirm: "Да, заблокировать",
+    };
+  }
+  if (action === "unblock") {
+    return {
+      title: "Разблокировать пользователя?",
+      body: `${email} снова сможет войти и пользоваться сервисом.`,
+      confirm: "Да, разблокировать",
+    };
+  }
+  return {
+    title: "Удалить пользователя?",
+    body: `Аккаунт ${email} будет удалён. Эта почта сможет зарегистрироваться снова. Отменить удаление будет нельзя.`,
+    confirm: "Да, удалить",
+  };
+}
+
+function UserCard({
+  user,
+  ownAccount,
+  onChanged,
+}: {
+  user: ModeratorUserRow;
+  ownAccount: boolean;
+  onChanged: (next: ModeratorUserRow | null) => void;
+}) {
   const [open, setOpen] = useState(false);
+  const [pending, setPending] = useState<PendingAction | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const paymentsLabel =
     user.payments.length === 0 ? "Нет оплат" : user.payments.map((payment) => formatPayment(payment)).join(", ");
+  const confirm = pending ? actionCopy(pending, user.email) : null;
+
+  async function run(action: PendingAction) {
+    setBusy(true);
+    setError(null);
+    try {
+      const response = await fetch(`/api/moderator/users/${encodeURIComponent(user.id)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action, confirm: true }),
+      });
+      const payload = (await response.json().catch(() => null)) as { message?: string; blocked?: boolean } | null;
+      if (!response.ok) {
+        setError(payload?.message || "Не получилось выполнить действие.");
+        return;
+      }
+      setPending(null);
+      if (action === "delete") {
+        onChanged(null);
+        return;
+      }
+      onChanged({ ...user, blocked: payload?.blocked === true });
+    } catch {
+      setError("Не получилось выполнить действие.");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   return (
-    <li className={`mod-user${open ? " is-open" : ""}`}>
+    <li className={`mod-user${open ? " is-open" : ""}${user.blocked ? " is-blocked" : ""}`}>
       <div className="mod-user-top">
         <div className="mod-user-main">
           <p className="mod-user-email">{user.email}</p>
           <p className="mod-user-meta">Регистрация: {formatRegisteredAt(user.createdAt)}</p>
+          {user.blocked ? <p className="mod-user-flag">Заблокирован</p> : null}
         </div>
         <dl className="mod-user-stats">
           <div>
@@ -64,6 +129,57 @@ function UserCard({ user }: { user: ModeratorUserRow }) {
           {open ? "Свернуть" : "Подробнее"}
         </button>
       </div>
+
+      {ownAccount ? (
+        <p className="mod-user-own">Это ваш аккаунт. Заблокировать или удалить его здесь нельзя.</p>
+      ) : (
+        <div className="mod-user-actions">
+          {user.blocked ? (
+            <button type="button" className="btn btn-outline" disabled={busy} onClick={() => setPending("unblock")}>
+              Разблокировать
+            </button>
+          ) : (
+            <button type="button" className="btn btn-outline" disabled={busy} onClick={() => setPending("block")}>
+              Заблокировать
+            </button>
+          )}
+          <button type="button" className="btn btn-dark" disabled={busy} onClick={() => setPending("delete")}>
+            Удалить
+          </button>
+        </div>
+      )}
+
+      {confirm ? (
+        <div className="mod-confirm" role="group" aria-label={confirm.title}>
+          <p className="mod-user-confirm-title">{confirm.title}</p>
+          <p className="mod-note">{confirm.body}</p>
+          {error ? (
+            <div className="alert alert-error">
+              <p>{error}</p>
+            </div>
+          ) : null}
+          <div className="mod-user-actions">
+            <button type="button" className="btn btn-rose" disabled={busy} onClick={() => pending && run(pending)}>
+              {busy ? "Сохраняем…" : confirm.confirm}
+            </button>
+            <button
+              type="button"
+              className="btn btn-outline"
+              disabled={busy}
+              onClick={() => {
+                setPending(null);
+                setError(null);
+              }}
+            >
+              Отмена
+            </button>
+          </div>
+        </div>
+      ) : error ? (
+        <div className="alert alert-error">
+          <p>{error}</p>
+        </div>
+      ) : null}
 
       {open ? (
         <div className="mod-user-detail">
@@ -139,16 +255,24 @@ function UserCard({ user }: { user: ModeratorUserRow }) {
   );
 }
 
-export function ModeratorUsers({ users }: { users: ModeratorUserRow[] }) {
+export function ModeratorUsers({
+  users,
+  currentUserId,
+}: {
+  users: ModeratorUserRow[];
+  currentUserId: string | null;
+}) {
+  const router = useRouter();
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<ModeratorUserSort>("registered");
   const [sortDir, setSortDir] = useState<ModeratorUserSortDir>(defaultUserSortDir("registered"));
+  const [rows, setRows] = useState(users);
 
   const visible = useMemo(() => {
-    return sortModeratorUsers(filterModeratorUsers(users, query), sort, sortDir);
-  }, [users, query, sort, sortDir]);
+    return sortModeratorUsers(filterModeratorUsers(rows, query), sort, sortDir);
+  }, [rows, query, sort, sortDir]);
 
-  if (users.length === 0) {
+  if (rows.length === 0) {
     return <p className="muted">Пока нет зарегистрированных пользователей.</p>;
   }
 
@@ -205,7 +329,7 @@ export function ModeratorUsers({ users }: { users: ModeratorUserRow[] }) {
           </button>
         </div>
         <p className="mod-count">
-          Всего {users.length} · на экране {visible.length}
+          Всего {rows.length} · на экране {visible.length}
         </p>
       </div>
 
@@ -213,7 +337,17 @@ export function ModeratorUsers({ users }: { users: ModeratorUserRow[] }) {
 
       <ul className="mod-users">
         {visible.map((user) => (
-          <UserCard key={user.id} user={user} />
+          <UserCard
+            key={user.id}
+            user={user}
+            ownAccount={currentUserId === user.id}
+            onChanged={(next) => {
+              setRows((current) =>
+                next ? current.map((item) => (item.id === next.id ? next : item)) : current.filter((item) => item.id !== user.id),
+              );
+              router.refresh();
+            }}
+          />
         ))}
       </ul>
     </div>

@@ -6,6 +6,7 @@ import { loadJobForViewer, rememberJob } from "@/lib/load-job";
 import { canAccessJob } from "@/lib/ownership";
 import { assertSameOrigin, checkRateLimit, clientKey } from "@/lib/security";
 import { readStore } from "@/lib/store";
+import { BLOCKED_ACCOUNT_MESSAGE } from "@/lib/user-moderation";
 import { readViewer } from "@/lib/viewer";
 
 export const runtime = "nodejs";
@@ -20,6 +21,9 @@ export async function POST(request: Request, context: Context) {
 
   const { id } = await context.params;
   const viewer = await readViewer();
+  if (viewer.blocked) {
+    return NextResponse.json({ message: BLOCKED_ACCOUNT_MESSAGE }, { status: 403 });
+  }
   const rateKey = viewer.user ? `user:${viewer.user.id}` : clientKey(request, viewer.sid);
   if (!checkRateLimit("generate", rateKey, 40, 10 * 60 * 1000, 200)) {
     return NextResponse.json({ message: "Превышен лимит запросов. Попробуйте чуть позже." }, { status: 429 });

@@ -35,6 +35,7 @@ import { SESSION_COOKIE, sessionCookieOptions } from "@/lib/session-cookie";
 import { challengeHashes, confirmLink, newConfirmToken, newVerifyCode, publicSiteOrigin } from "@/lib/email-confirm";
 import { VERIFY_TTL_MS } from "@/lib/spend-guards";
 import { readStore, updateStore, type User } from "@/lib/store";
+import { BLOCKED_ACCOUNT_MESSAGE, deletedUserIdSet, userIsBlocked } from "@/lib/user-moderation";
 import { readViewer } from "@/lib/viewer";
 import { logAuth, mailboxDomain } from "@/lib/auth-log";
 import { mailConfigured, sendVerifyCode, verifyMailErrorMessage } from "@/lib/verify-mail";
@@ -129,6 +130,7 @@ export async function POST(request: Request) {
       if (
         !existingUser &&
         carried &&
+        !deletedUserIdSet(draft.deletedUserIds).has(carried.user.id) &&
         sameMailbox(carried.user.email, email) &&
         checkLoginProof(carried.user.id, password, carried.user.loginProof)
       ) {
@@ -161,6 +163,9 @@ export async function POST(request: Request) {
           return { ok: false as const, status: 401 as const, message: AUTH_FAILED_MESSAGE, mailboxFound };
         }
         user = existingUser;
+        if (userIsBlocked(user)) {
+          return { ok: false as const, status: 403 as const, message: BLOCKED_ACCOUNT_MESSAGE, mailboxFound };
+        }
       } else if (mode === "register") {
         const held = registrationHold(known, email);
         if (held) return { ok: false as const, status: 409 as const, message: held, mailboxFound };
