@@ -3,7 +3,7 @@ import "server-only";
 import { mergeTemplate } from "./catalog-edit";
 import { listCustomTemplates, readCustomTemplate, readTextOverrides } from "./catalog-store";
 import { artForTemplate } from "./template-art";
-import { getTemplate, templates, themeFromMotif, type Template } from "./templates";
+import { getTemplate, publicTemplates, templates, themeFromMotif, type Template } from "./templates";
 
 function withTheme(template: Template): Template {
   if (template.theme) return template;
@@ -18,6 +18,11 @@ export async function loadTemplates(): Promise<Template[]> {
     .filter((template) => !builtInSlugs.has(template.slug))
     .map((template) => withTheme(mergeTemplate(template, overrides.get(template.slug))));
   return [...builtIn, ...extra];
+}
+
+/** Visitor catalog: hidden looks stay loadable by slug for the moderator and old jobs. */
+export async function loadPublicTemplates(): Promise<Template[]> {
+  return publicTemplates(await loadTemplates());
 }
 
 export async function loadTemplate(slug: string): Promise<Template | undefined> {

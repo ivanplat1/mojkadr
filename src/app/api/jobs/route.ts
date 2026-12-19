@@ -7,7 +7,7 @@ import { rememberAccount } from "@/lib/account-session";
 import { deleteJobFiles, writeSources } from "@/lib/job-files";
 import { MAX_FILE_BYTES, validateUpload, type IncomingFile } from "@/lib/input";
 import { rememberJob } from "@/lib/load-job";
-import { familyModelHold, FREE_FRAMES_GONE_MESSAGE, startErrorMessage } from "@/lib/messages";
+import { familyModelHold, FREE_FRAMES_GONE_MESSAGE, HIDDEN_LOOK_MESSAGE, startErrorMessage } from "@/lib/messages";
 import { hashSessionId } from "@/lib/password";
 import { TRIAL_REUSE_CHECK_DISABLED, decideStart, parseBuyerShotCount, photoshootRangeMessage, photoshootShotList } from "@/lib/policy";
 import {
@@ -29,6 +29,7 @@ import { STORE_LIMITS, updateStore, type Job, type Session, type Shot } from "@/
 import { allowedResultUrl, readProviderConfig } from "@/lib/provider-config";
 import { parseRefinement, refinementForJob, withoutVisitorAge } from "@/lib/refinements";
 import { loadTemplate } from "@/lib/live-catalog";
+import { isPublicTemplate } from "@/lib/templates";
 import { displaySceneAge } from "@/lib/scene-age";
 import { lookAsksAge } from "@/lib/templates";
 import { BLOCKED_ACCOUNT_MESSAGE, userIsBlocked } from "@/lib/user-moderation";
@@ -109,6 +110,9 @@ export async function POST(request: Request) {
   const template = await loadTemplate(slug);
   if (!template) {
     return NextResponse.json({ message: "Такого образа нет." }, { status: 404 });
+  }
+  if (!isPublicTemplate(template)) {
+    return NextResponse.json({ message: HIDDEN_LOOK_MESSAGE }, { status: 404 });
   }
 
   const requestedMode = String(form.get("mode") ?? "");
