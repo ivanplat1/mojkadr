@@ -98,7 +98,8 @@ export function LoginForm(props: { nextPath: string }) {
         </div>
         <p className="muted" style={{ marginTop: 0 }}>
           На {verifyEmail} ушло письмо. Откройте ссылку в нём или введите код. Письмо действует 20 минут. Пока вы
-          этого не сделаете, почта не подтверждена и аккаунт не создаётся.
+          этого не сделаете, почта не подтверждена и аккаунт не создаётся. Если письма нет во входящих, проверьте
+          папку «Спам».
         </p>
         <div className="field-group">
           <label htmlFor="verify-code">Код из письма</label>
