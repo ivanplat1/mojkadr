@@ -23,9 +23,10 @@ export function passwordsMatch(input: string, expected: string): boolean {
 }
 
 export function creditStubPack(
-  user: { tokens: number; stubPacks?: string[] },
+  user: { tokens: number; stubPacks?: string[]; stubPackAt?: Record<string, string> },
   pack: Pick<TokenPack, "id" | "tokens" | "title">,
   siteGrants: string[],
+  paidAt = new Date().toISOString(),
 ): { status: 200 | 403 | 409; message: string } {
   const granted = user.stubPacks ?? [];
   if (granted.includes(pack.id)) {
@@ -41,6 +42,7 @@ export function creditStubPack(
     };
   }
   user.stubPacks = [...granted, pack.id];
+  user.stubPackAt = { ...(user.stubPackAt ?? {}), [pack.id]: paidAt };
   siteGrants.push(pack.id);
   user.tokens += pack.tokens;
   return { status: 200, message: `На балансе ${user.tokens} токенов.` };

@@ -18,7 +18,7 @@ test("пароль заглушки читается заново и без об
 
 test("пакет заглушки начисляется один раз на аккаунт и один раз на сервис", () => {
   const grants: string[] = [];
-  const user = { tokens: 50, stubPacks: [] as string[] };
+  const user = { tokens: 50, stubPacks: [] as string[], stubPackAt: {} as Record<string, string> };
   const first = creditStubPack(user, { id: "start", title: "Старт", tokens: 200 }, grants);
   assert.equal(first.status, 200);
   assert.equal(user.tokens, 250);
@@ -29,7 +29,9 @@ test("пакет заглушки начисляется один раз на а
   const blocked = creditStubPack(otherAccount, { id: "start", title: "Старт", tokens: 200 }, grants);
   assert.equal(blocked.status, 403);
   assert.equal(otherAccount.tokens, 0);
-  const other = creditStubPack(user, { id: "max", title: "Максимум", tokens: 500 }, grants);
+  const other = creditStubPack(user, { id: "max", title: "Максимум", tokens: 500 }, grants, "2026-12-04T08:00:00.000Z");
   assert.equal(other.status, 200);
   assert.equal(user.tokens, 750);
+  assert.equal(user.stubPackAt?.start !== undefined, true);
+  assert.equal(user.stubPackAt?.max, "2026-12-04T08:00:00.000Z");
 });

@@ -28,7 +28,7 @@ export default async function ModeratorUsersPage() {
       <div className="mod-head">
         <div>
           <h1 className="page-title">Пользователи</h1>
-          <p className="page-lede">Зарегистрированные аккаунты: когда пришли, сколько кадров собрали и какие пакеты оплатили.</p>
+          <p className="page-lede">Зарегистрированные аккаунты: оплаты, покупки и история расходов. Карточка раскрывается по кнопке.</p>
         </div>
         <ModeratorLogout />
       </div>
