@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 
 import { GENERATE_POLL_MS } from "@/lib/generate-rate";
 
@@ -10,8 +11,10 @@ function progressNote(done: number, total: number): string {
 }
 
 export function JobProgress({ jobId, total, ready }: { jobId: string; total: number; ready: number }) {
+  const router = useRouter();
   const [done, setDone] = useState(ready);
   const [note, setNote] = useState(progressNote(ready, total));
+  const shownReady = useRef(ready);
 
   useEffect(() => {
     let stop = false;
@@ -30,12 +33,17 @@ export function JobProgress({ jobId, total, ready }: { jobId: string; total: num
           setNote(payload?.message ?? "Не получилось продолжить сборку. Обновите страницу.");
           return;
         }
-        setDone(payload.done ?? 0);
+        const nextDone = payload.done ?? 0;
+        setDone(nextDone);
         if (payload.status === "ready" || payload.status === "failed") {
           window.location.reload();
           return;
         }
-        setNote(progressNote(payload.done ?? 0, total));
+        setNote(progressNote(nextDone, total));
+        if (nextDone > shownReady.current) {
+          shownReady.current = nextDone;
+          router.refresh();
+        }
         window.setTimeout(tick, GENERATE_POLL_MS);
       } catch {
         if (!stop) {
@@ -48,7 +56,7 @@ export function JobProgress({ jobId, total, ready }: { jobId: string; total: num
     return () => {
       stop = true;
     };
-  }, [jobId, total]);
+  }, [jobId, total, router]);
 
   return (
     <div className="alert alert-info">
