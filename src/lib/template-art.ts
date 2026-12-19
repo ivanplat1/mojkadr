@@ -1,3 +1,4 @@
+import { displaySceneAge } from "./scene-age";
 import type { Template } from "./templates";
 
 export type ArtPalette = {
@@ -1452,12 +1453,12 @@ function synthesizeArt(template: Template): TemplateArt {
     while (frames.length < 3) {
       frames.push(frames[0] ?? customTemplateImagePath(template.slug, 1));
     }
-    const moods = template.shots.map((shot) => shot.title || "Кадр");
-    while (moods.length < 3) moods.push(moods[0] ?? template.title);
+    const moods = template.shots.map((shot) => displaySceneAge(shot.title) || "Кадр");
+    while (moods.length < 3) moods.push(moods[0] ?? displaySceneAge(template.title));
     return series(frames, moods, "#e8d5c4", "#c89f85", "#6f4a3c", "#fff2e0", "#C2562E");
   }
   const image = customTemplateImagePath(template.slug);
-  return look(image, template.title || "Новый образ", "#e8d5c4", "#c89f85", "#6f4a3c", "#fff2e0", "#C2562E", "window");
+  return look(image, displaySceneAge(template.title) || "Новый образ", "#e8d5c4", "#c89f85", "#6f4a3c", "#fff2e0", "#C2562E", "window");
 }
 
 function slotsFromArt(art: TemplateArt): { path: string; label: string }[] {

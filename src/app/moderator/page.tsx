@@ -8,6 +8,7 @@ import { readAdminPassword } from "@/lib/admin-password";
 import { paintArt, rollupGenerations } from "@/lib/catalog-edit";
 import { catalogDatabaseReady, readGenerationRows, readImageVersions, readLookActivity } from "@/lib/catalog-store";
 import { loadTemplates } from "@/lib/live-catalog";
+import { displaySceneAge } from "@/lib/scene-age";
 import { emptyLookStat } from "@/lib/moderator-catalog";
 import { moderatorSignedIn } from "@/lib/moderator-session";
 import { ensureSeedAvatars } from "@/lib/seed-avatars";
@@ -56,8 +57,8 @@ export default async function ModeratorPage() {
     const lookActivity = activity.get(template.slug) ?? { addedAt: null, changedAt: null };
     return {
       slug: template.slug,
-      title: template.title,
-      summary: template.summary,
+      title: displaySceneAge(template.title),
+      summary: displaySceneAge(template.summary),
       source: getTemplate(template.slug) ? "catalog" : "moderator",
       kind: template.kind,
       audience: template.audience,

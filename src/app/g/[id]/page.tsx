@@ -8,6 +8,7 @@ import { ShotPhotos } from "@/components/shot-photos";
 import { formatWhen } from "@/lib/format";
 import { readShotResult } from "@/lib/job-files";
 import { loadJobForViewer } from "@/lib/load-job";
+import { displaySceneAge } from "@/lib/scene-age";
 import { FREE_FRAMES_GONE_MESSAGE, resultLede } from "@/lib/messages";
 import { TOKENS } from "@/lib/policy";
 import { readViewer } from "@/lib/viewer";
@@ -45,10 +46,10 @@ export default async function ResultPage({ params }: Props) {
           <span>/</span>
           <Link href="/gallery">Галерея</Link>
           <span>/</span>
-          <span>{job.templateTitle}</span>
+          <span>{displaySceneAge(job.templateTitle, job.refine?.age)}</span>
         </nav>
         <p className="page-eyebrow">{formatWhen(job.createdAt)}</p>
-        <h1 className="page-title">{job.templateTitle}</h1>
+        <h1 className="page-title">{displaySceneAge(job.templateTitle, job.refine?.age)}</h1>
         <p className="page-lede">
           {resultLede({
             status: job.status,
@@ -101,7 +102,7 @@ export default async function ResultPage({ params }: Props) {
         <ShotPhotos
           shots={readyShots.map((shot) => ({
             src: `/api/jobs/${job.id}/shots/${shot.id}?mark=${job.watermark ? "1" : "0"}`,
-            title: shot.title,
+            title: displaySceneAge(shot.title, job.refine?.age),
             clean: !job.watermark,
           }))}
         />

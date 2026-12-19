@@ -1,3 +1,4 @@
+import { displaySceneAge } from "@/lib/scene-age";
 import { tokenCost } from "@/lib/pricing";
 import { artForTemplate } from "@/lib/template-art";
 import { audienceLabel, genderLabel, kindLabel, themeLabel, themeOf, type Template } from "@/lib/templates";
@@ -9,8 +10,8 @@ export function catalogCardText(template: Template): string {
   const badge =
     template.kind === "photoshoot" ? `${PHOTOSHOOT_FROM_PHOTOS} в наборе` : (art.badge ?? "1 фото");
   return [
-    template.title,
-    template.summary,
+    displaySceneAge(template.title),
+    displaySceneAge(template.summary),
     kindLabel[template.kind],
     audienceLabel[template.audience],
     template.gender ? genderLabel[template.gender] : "",

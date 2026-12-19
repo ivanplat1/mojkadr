@@ -8,6 +8,7 @@ import { buildPreviewSvg } from "@/lib/preview";
 import { fetchAllowedFalImage } from "@/lib/remote-image";
 import { assertSameOrigin, checkRateLimit, clientKey } from "@/lib/security";
 import { updateStore, type Job } from "@/lib/store";
+import { displaySceneAge } from "@/lib/scene-age";
 import { readViewer } from "@/lib/viewer";
 
 export const runtime = "nodejs";
@@ -77,7 +78,7 @@ export async function GET(request: Request, context: Context) {
   try {
     if (job.provider === "fal") {
       const result = readShotResult(job.id, shot.id) ?? (shot.resultUrl ? await fetchAllowedFalImage(shot.resultUrl) : null);
-      if (!result) return svgShot(pendingShotSvg(shot.title), `${fileBase}.svg`, wantDownload || wantClean);
+      if (!result) return svgShot(pendingShotSvg(displaySceneAge(shot.title, job.refine?.age)), `${fileBase}.svg`, wantDownload || wantClean);
       if (!wantClean && job.watermark) {
         return svgShot(buildMarkedSvg(result.bytes, result.mime), `${fileBase}.svg`, wantDownload);
       }
@@ -93,12 +94,12 @@ export async function GET(request: Request, context: Context) {
     }
   } catch (error) {
     console.error(error);
-    return svgShot(pendingShotSvg(shot.title), `${fileBase}.svg`, false);
+    return svgShot(pendingShotSvg(displaySceneAge(shot.title, job.refine?.age)), `${fileBase}.svg`, false);
   }
 
   const svg = buildPreviewSvg({
-    title: job.templateTitle,
-    shotTitle: shot.title,
+    title: displaySceneAge(job.templateTitle, job.refine?.age),
+    shotTitle: displaySceneAge(shot.title, job.refine?.age),
     seed: shot.seed,
     watermark: wantClean ? false : job.watermark,
     version: job.editsUsed,

@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type DragEvent, type FormEvent } from "react";
 
+import { useCreateAge } from "@/components/create-age-scope";
 import { validateUpload } from "@/lib/input";
 import { AGE_MAX, AGE_MIN, parseRefinement, splitAgeInput, WISH_EXAMPLES, WISH_MAX } from "@/lib/refinements";
 import { formatTokens } from "@/lib/words";
@@ -77,6 +78,7 @@ export function CreateForm(props: {
           ? `Нужно ${formatTokens(props.proChoice.pro)}, на балансе ${formatTokens(props.proChoice.balance)}`
           : `Списать ${formatTokens(props.proChoice.pro)} и собрать фото`;
   const [age, setAge] = useState("");
+  const ageScope = useCreateAge();
   const [wish, setWish] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -210,6 +212,8 @@ export function CreateForm(props: {
             onChange={(event) => {
               const split = splitAgeInput(event.target.value);
               setAge(split.age);
+              const parsed = parseRefinement(split.age, false, "");
+              ageScope?.setAge("error" in parsed ? undefined : parsed.age);
               if (!split.extra) return;
               setWish((current) => {
                 if (current.includes(split.extra)) return current;

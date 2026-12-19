@@ -12,6 +12,7 @@ import { PACKS, formatRub, rubForTokens } from "@/lib/pricing";
 import { paintArt } from "@/lib/catalog-edit";
 import { readImageVersions } from "@/lib/catalog-store";
 import { loadTemplates } from "@/lib/live-catalog";
+import { visitorTemplate } from "@/lib/scene-age";
 import { artForTemplate, getTemplateArt as catalogArt } from "@/lib/template-art";
 import { audienceLabel } from "@/lib/templates";
 import { readViewer } from "@/lib/viewer";
@@ -79,7 +80,7 @@ const FAQ_ITEMS = [
 
 export default async function HomePage() {
   const viewer = await readViewer();
-  const templates = await loadTemplates();
+  const templates = (await loadTemplates()).map((template) => visitorTemplate(template));
   const imageVersions = await readImageVersions();
   const getTemplateArt = (slug: string) => paintArt(catalogArt(slug), imageVersions);
   const singleTemplates = templates.filter((item) => item.kind === "photo");

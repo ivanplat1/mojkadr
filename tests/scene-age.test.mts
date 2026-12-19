@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import { shotPrompt } from "../src/lib/prompts.ts";
 import { parseRefinement } from "../src/lib/refinements.ts";
-import { applySceneAge } from "../src/lib/scene-age.ts";
+import { applySceneAge, displaySceneAge, visitorTemplate } from "../src/lib/scene-age.ts";
 import { getTemplate, templates } from "../src/lib/templates.ts";
 
 test("возраст для цифр на кадре — целое число из существующего поля", () => {
@@ -28,6 +28,15 @@ test("возраст подставляется в промпт ровно ка�
   assert.match(without, /Не добавляй цифры возраста/);
   assert.doesNotMatch(without, /Сохрани лицо, возраст/);
   assert.equal(applySceneAge("Hello, {AGE}", undefined), "Hello");
+  assert.equal(displaySceneAge("Hello, {AGE}"), "Hello, возраст");
+  assert.equal(displaySceneAge("Hello, {AGE}", 28), "Hello, 28");
+  const shown = visitorTemplate(look);
+  assert.equal(shown.title, "Hello, возраст");
+  assert.equal(shown.shots[0]?.title, "Hello, возраст");
+  assert.equal(shown.shots[0]?.note, "Девушка в пудровом платье с тортом и свечой. На стене надпись «hello возраст».");
+  assert.doesNotMatch(shown.shots[0]?.note ?? "", /\{AGE\}/);
+  assert.equal(visitorTemplate(look, 28).title, "Hello, 28");
+  assert.match(look.shots[0]?.note ?? "", /\{AGE\}/);
 });
 
 test("обязательный возраст нужен только образам с цифрами в сцене", () => {

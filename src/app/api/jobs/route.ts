@@ -29,6 +29,7 @@ import { STORE_LIMITS, updateStore, type Job, type Session, type Shot } from "@/
 import { allowedResultUrl, readProviderConfig } from "@/lib/provider-config";
 import { parseRefinement, refinementForJob } from "@/lib/refinements";
 import { loadTemplate } from "@/lib/live-catalog";
+import { displaySceneAge } from "@/lib/scene-age";
 import { BLOCKED_ACCOUNT_MESSAGE, userIsBlocked } from "@/lib/user-moderation";
 import { readViewer } from "@/lib/viewer";
 
@@ -240,7 +241,7 @@ export async function POST(request: Request) {
   const shots: Shot[] = shotsSource.map((shot) => ({
     id: randomUUID(),
     templateShotId: shot.id,
-    title: shot.title,
+    title: displaySceneAge(shot.title, parsedRefine.age),
     seed: randomInt(1, 1_000_000_000),
   }));
 
@@ -249,7 +250,7 @@ export async function POST(request: Request) {
     sessionId: sidHash,
     userId: viewer.user?.id ?? null,
     templateSlug: template.slug,
-    templateTitle: template.title,
+    templateTitle: displaySceneAge(template.title, parsedRefine.age),
     mode: decision.mode,
     status: useFal ? "queued" : "ready",
     tokensCharged: decision.tokensToCharge,

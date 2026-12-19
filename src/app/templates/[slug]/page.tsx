@@ -14,6 +14,7 @@ import { tokenCost } from "@/lib/pricing";
 import { paintArt } from "@/lib/catalog-edit";
 import { readImageVersions } from "@/lib/catalog-store";
 import { loadTemplate } from "@/lib/live-catalog";
+import { visitorTemplate } from "@/lib/scene-age";
 import { artForTemplate } from "@/lib/template-art";
 import { audienceLabel, genderLabel, kindLabel } from "@/lib/templates";
 import { readViewer } from "@/lib/viewer";
@@ -23,12 +24,13 @@ type Props = { params: Promise<{ slug: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const template = await loadTemplate((await params).slug);
-  return { title: template?.title ?? "Образ" };
+  return { title: template ? visitorTemplate(template).title : "Образ" };
 }
 
 export default async function TemplatePage({ params }: Props) {
-  const template = await loadTemplate((await params).slug);
-  if (!template) notFound();
+  const loaded = await loadTemplate((await params).slug);
+  if (!loaded) notFound();
+  const template = visitorTemplate(loaded);
 
   const viewer = await readViewer();
   const art = paintArt(artForTemplate(template), await readImageVersions());

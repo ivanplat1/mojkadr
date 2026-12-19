@@ -1,6 +1,7 @@
 import type { GenerationRow } from "./catalog-edit";
 import { TOKENS, type JobMode } from "./policy";
 import { findPack, formatRub } from "./pricing";
+import { displaySceneAge } from "./scene-age";
 import type { Job, User } from "./store";
 import { formatTokens } from "./words";
 
@@ -152,7 +153,7 @@ function userJobs(userId: string, jobs: Job[]): Job[] {
 function purchasesOf(jobs: Job[]): ModeratorUserPurchase[] {
   return jobs.map((job) => ({
     id: job.id,
-    title: job.templateTitle,
+    title: displaySceneAge(job.templateTitle, job.refine?.age),
     kind: purchaseKind(job.mode),
     createdAt: job.createdAt,
     tokensCharged: job.tokensCharged,
@@ -193,7 +194,7 @@ function spendHistoryOf(user: User, payments: ModeratorUserPayment[], jobs: Job[
       id: `${user.id}:job:${job.id}`,
       at: job.createdAt,
       kind: "spend",
-      title: `${purchaseKind(job.mode)} «${job.templateTitle}»`,
+      title: `${purchaseKind(job.mode)} «${displaySceneAge(job.templateTitle, job.refine?.age)}»`,
       tokens: -job.tokensCharged,
     });
   }
