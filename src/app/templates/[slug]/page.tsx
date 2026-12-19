@@ -42,6 +42,7 @@ export default async function TemplatePage({ params }: Props) {
   const cost = tokenCost("photo");
   const loginSet = `/login?next=${encodeURIComponent(`/create/${template.slug}?mode=set`)}`;
   const loginPhoto = `/login?next=${encodeURIComponent(`/create/${template.slug}`)}`;
+  const loginOne = `/login?next=${encodeURIComponent(`/create/${template.slug}?mode=photo`)}`;
 
   return (
     <div className="container">
@@ -139,7 +140,7 @@ export default async function TemplatePage({ params }: Props) {
               <br />
               <span>
                 {template.kind === "photoshoot"
-                  ? `За серию от ${PHOTOSHOOT_SHOTS_MIN} фото. На сборке можно выбрать от ${PHOTOSHOOT_SHOTS_MIN} до ${PHOTOSHOOT_SHOTS_MAX}.`
+                  ? `За серию от ${PHOTOSHOOT_SHOTS_MIN} фото. Один кадр стоит ${formatTokens(TOKENS.photo)}. На сборке можно выбрать от ${PHOTOSHOOT_SHOTS_MIN} до ${PHOTOSHOOT_SHOTS_MAX}.`
                   : "За готовый кадр после входа"}
               </span>
             </div>
@@ -176,11 +177,19 @@ export default async function TemplatePage({ params }: Props) {
                     Войти, чтобы собрать набор
                   </Link>
                 )}
-                {trialAvailable ? (
+                {viewer.user ? (
+                  <Link className="btn btn-outline" href={`/create/${template.slug}?mode=photo`}>
+                    Собрать один кадр за {formatTokens(TOKENS.photo)}
+                  </Link>
+                ) : trialAvailable ? (
                   <Link className="btn btn-outline" href={`/create/${template.slug}?mode=trial`}>
                     Сначала один кадр бесплатно
                   </Link>
-                ) : null}
+                ) : (
+                  <Link className="btn btn-outline" href={loginOne}>
+                    Войти, чтобы собрать один кадр
+                  </Link>
+                )}
               </>
             )}
           </div>
@@ -200,14 +209,14 @@ export default async function TemplatePage({ params }: Props) {
             ) : (
               <p>
                 Сейчас на вашем балансе <strong>{formatTokens(viewer.user.tokens)}</strong>.{" "}
-                {viewer.user.tokens < (template.kind === "photoshoot" ? photoshootTokenCost(PHOTOSHOOT_SHOTS_MIN) : cost) ? (
+                {viewer.user.tokens < (template.kind === "photoshoot" ? TOKENS.photo : cost) ? (
                   <>
                     Не хватает на этот образ — посмотрите <Link href="/pricing" style={{ color: "var(--rose-600)", textDecoration: "underline" }}>пакеты токенов</Link>.
                   </>
                 ) : template.kind === "photoshoot" &&
                   viewer.user.tokens < photoshootTokenCost(PHOTOSHOOT_SHOTS_MIN) ? (
                   <>
-                    На серию от {PHOTOSHOOT_SHOTS_MIN} фото нужно от {formatTokens(photoshootTokenCost(PHOTOSHOOT_SHOTS_MIN))}. Число кадров выбирается на сборке.
+                    На один кадр баланса хватает. На серию от {PHOTOSHOOT_SHOTS_MIN} фото нужно от {formatTokens(photoshootTokenCost(PHOTOSHOOT_SHOTS_MIN))}.
                   </>
                 ) : (
                   "Баланса хватает для запуска."

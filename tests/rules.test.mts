@@ -14,8 +14,10 @@ import {
   decideEdit,
   decideStart,
   parseBuyerShotCount,
+  parseChosenShot,
   photoshootShotList,
   photoshootTokenCost,
+  photoshootUsesSeries,
   TRIAL_REUSE_CHECK_DISABLED,
 } from "../src/lib/policy.ts";
 import { filterTemplates, templates } from "../src/lib/templates.ts";
@@ -158,6 +160,39 @@ test("Pro-качество списывает вдвое больше и не о
   const guestPro = decideStart("single", guest, true);
   assert.equal(guestPro.ok, false);
   if (!guestPro.ok) assert.equal(guestPro.reason, "need_account");
+});
+
+test("из фотосессии можно собрать один выбранный кадр по цене одного фото", () => {
+  assert.equal(photoshootUsesSeries("photoshoot", "set"), true);
+  assert.equal(photoshootUsesSeries("photoshoot", ""), true);
+  assert.equal(photoshootUsesSeries("photoshoot", "trial"), false);
+  assert.equal(photoshootUsesSeries("photoshoot", "photo"), false);
+  assert.equal(photoshootUsesSeries("photo", "photo"), false);
+
+  const shots = [
+    { id: "window", title: "У окна" },
+    { id: "street", title: "На улице" },
+  ];
+  assert.equal(parseChosenShot(null, shots)?.id, "window");
+  assert.equal(parseChosenShot("", shots)?.id, "window");
+  assert.equal(parseChosenShot("street", shots)?.id, "street");
+  assert.equal(parseChosenShot("missing", shots), null);
+  assert.equal(parseChosenShot("street", []), null);
+
+  const one = decideStart("single", { isAuthenticated: true, tokens: TOKENS.photo, trialUsed: true });
+  assert.equal(one.ok, true);
+  if (one.ok) {
+    assert.equal(one.mode, "paid_photo");
+    assert.equal(one.tokensToCharge, TOKENS.photo);
+    assert.equal(one.shotCount, 1);
+    assert.equal(one.watermark, false);
+  }
+  const series = decideStart("photoshoot", { isAuthenticated: true, tokens: TOKENS.photo, trialUsed: true }, false, 3);
+  assert.equal(series.ok, false);
+  if (!series.ok) {
+    assert.equal(series.reason, "not_enough_tokens");
+    assert.equal(series.required, 30);
+  }
 });
 
 test("после входа одиночное фото платное", () => {

@@ -54,6 +54,23 @@ export function photoshootShotList<T extends { title: string }>(shots: readonly 
   });
 }
 
+/**
+ * Empty value keeps the first frame. Any other value must match a shot id on the look.
+ */
+export function parseChosenShot<T extends { id: string }>(raw: unknown, shots: readonly T[]): T | null {
+  if (shots.length === 0) return null;
+  if (raw == null || raw === "") return shots[0] ?? null;
+  if (typeof raw !== "string") return null;
+  const id = raw.trim();
+  if (!id) return shots[0] ?? null;
+  return shots.find((shot) => shot.id === id) ?? null;
+}
+
+/** Photoshoot series stays the default. Trial and a paid single frame use one chosen shot. */
+export function photoshootUsesSeries(kind: "photo" | "photoshoot", mode: string): boolean {
+  return kind === "photoshoot" && mode !== "trial" && mode !== "photo";
+}
+
 export type JobMode = "trial_photo" | "paid_photo" | "paid_photoshoot";
 
 export type ViewerState = {
