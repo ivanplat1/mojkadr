@@ -28,6 +28,19 @@ export function confirmedPagePath(gift: "0" | "1" | null): string {
   return `/auth/confirmed?${params.toString()}`;
 }
 
+/** Абсолютный адрес страницы после ссылки из письма. Origin тот же, что у письма. */
+export function confirmedRedirectUrl(
+  origin: string,
+  status: "ok" | "bad" | "taken",
+  gift: "0" | "1" | null,
+): string {
+  const url = new URL("/auth/confirmed", origin);
+  url.search = "";
+  url.searchParams.set("status", status);
+  if (gift) url.searchParams.set("gift", gift);
+  return url.toString();
+}
+
 export function confirmedScreen(input: {
   status?: string;
   gift?: string | null;

@@ -43,6 +43,13 @@ test("вход и регистрация пишут шаг и найден ли 
   assert.doesNotMatch(login, /logAuth\([^)]*password/);
 });
 
+test("повторная отправка письма не пишет «Проверяем код» на кнопке подтверждения", () => {
+  assert.match(form, /pending === "verify" \? "Проверяем код…"/);
+  assert.match(form, /pending === "resend" \? "Отправляем письмо…"/);
+  assert.match(form, /setPending\("resend"\)/);
+  assert.doesNotMatch(form, /\{pending \? "Проверяем код…" : "Подтвердить почту"\}/);
+});
+
 test("лимит регистраций выше прежних 3 с одного ключа и 20 на весь сервис", () => {
   assert.match(login, /checkRateLimit\("register", key, 30, 60 \* 60 \* 1000, 200\)/);
   assert.doesNotMatch(login, /checkRateLimit\("register", key, 3, 60 \* 60 \* 1000, 20\)/);

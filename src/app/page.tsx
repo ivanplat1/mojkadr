@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { HeroMarquee } from "@/components/hero-marquee";
 import { HomeLooksTabs } from "@/components/home-looks-tabs";
 import {
   StepChooseIllustration,
@@ -28,7 +29,7 @@ const COLLECTIONS = [
     photos: [
       { slug: "kofe-v-mashine", slot: "main" as const },
       { slug: "uyutnoe-utro-s-kofe", slot: "main" as const },
-      { slug: "parizhskoe-kafe", slot: "main" as const },
+      { slug: "serebryanyy-vecher", slot: "main" as const },
     ],
   },
   {
@@ -134,36 +135,34 @@ export default async function HomePage() {
         <h2 className="hero-marquee-label">
           <span className="hero-marquee-label-lead">Главные</span> тренды
         </h2>
-        <div className="hero-marquee" aria-label="Главные тренды">
-          <div className="hero-marquee-track">
-            {marqueeTemplates.map((template, index) => {
-              const art = paintArt(artForTemplate(template), imageVersions);
-              return (
-                <Link
-                  key={`${template.slug}-${index}`}
-                  href={`/templates/${template.slug}`}
-                  className="hero-slide"
-                >
-                  <div className="hero-slide-art">
-                    <ArtCanvas
-                      palette={art.main}
-                      id={`hero-${template.slug}-${index}`}
-                      label={template.title}
-                      priority={index < 8}
-                    />
-                  </div>
-                  <span className="hero-slide-badge">
-                    {template.kind === "photoshoot" ? "от 3 фото · набор" : catalogResultBadge(template, art.badge)}
-                  </span>
-                  <div className="hero-slide-caption">
-                    <strong>{template.title}</strong>
-                    <span>{audienceLabel[template.audience]}</span>
-                  </div>
-                </Link>
-              );
-            })}
-          </div>
-        </div>
+        <HeroMarquee>
+          {marqueeTemplates.map((template, index) => {
+            const art = paintArt(artForTemplate(template), imageVersions);
+            return (
+              <Link
+                key={`${template.slug}-${index}`}
+                href={`/templates/${template.slug}`}
+                className="hero-slide"
+              >
+                <div className="hero-slide-art">
+                  <ArtCanvas
+                    palette={art.main}
+                    id={`hero-${template.slug}-${index}`}
+                    label={template.title}
+                    priority={index < 8}
+                  />
+                </div>
+                <span className="hero-slide-badge">
+                  {template.kind === "photoshoot" ? "от 3 фото · набор" : catalogResultBadge(template, art.badge)}
+                </span>
+                <div className="hero-slide-caption">
+                  <strong>{template.title}</strong>
+                  <span>{audienceLabel[template.audience]}</span>
+                </div>
+              </Link>
+            );
+          })}
+        </HeroMarquee>
         <div className="hero-marquee-more">
           <Link className="btn btn-outline btn-lg" href="/templates?trend=1">
             Показать все тренды

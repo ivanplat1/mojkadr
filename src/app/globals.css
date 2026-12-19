@@ -584,11 +584,11 @@ input {
   display: flex;
   gap: 16px;
   width: max-content;
-  animation: marquee-scroll 52s linear infinite;
+  animation: marquee-scroll 104s linear infinite;
 }
 
-.hero-marquee:hover .hero-marquee-track {
-  animation-play-state: paused;
+.hero-marquee-track.is-driven {
+  animation: none;
 }
 
 @keyframes marquee-scroll {
@@ -3201,6 +3201,10 @@ input {
 
 @media (prefers-reduced-motion: reduce) {
   .hero-marquee-track {
+    animation: none;
+  }
+
+  .hero-marquee-track.is-driven {
     animation: none;
   }
   html {
