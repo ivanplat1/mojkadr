@@ -1,6 +1,7 @@
 import "server-only";
 
 import { FalRequestError, checkFalShot, submitFalShot } from "./fal";
+import { peopleCountMessage } from "./input";
 import { deleteShotResult, readShotResult, readSources, writeShotResult, writeSources } from "./job-files";
 import { familyModelHold } from "./messages";
 import { shotPrompt } from "./prompts";
@@ -97,6 +98,10 @@ export async function advanceJob(jobId: string): Promise<AdvanceResult | null> {
       const sources = job ? await sourcesForJob(job) : [];
       if (!template || !shot || sources.length === 0) {
         throw new FalRequestError("Исходное фото уже удалено. Соберите кадр заново.");
+      }
+      const peopleError = peopleCountMessage(sources.length, template.input);
+      if (peopleError) {
+        throw new FalRequestError(peopleError);
       }
       const submitted = await submitFalShot({
         model,

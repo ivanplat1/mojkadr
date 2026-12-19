@@ -1329,6 +1329,36 @@ export const TEMPLATE_ART: Record<string, TemplateArt> = {
     "#C2562E",
     "window",
   ),
+  "vsya-semya-v-sbore": look(
+    "/images/templates/vsya-semya-v-sbore.webp",
+    "Несколько поколений",
+    "#f3eadc",
+    "#c4a882",
+    "#4a3828",
+    "#fff6ea",
+    "#C2562E",
+    "family",
+  ),
+  "teplyy-semeynyy-portret": look(
+    "/images/templates/teplyy-semeynyy-portret.webp",
+    "Вместе дома",
+    "#f7f1e6",
+    "#d8c8b0",
+    "#5a4a38",
+    "#fffaf2",
+    "#C2562E",
+    "family",
+  ),
+  "semya-v-ochkah": look(
+    "/images/templates/semya-v-ochkah.webp",
+    "В очках",
+    "#ececee",
+    "#8a8a90",
+    "#1a1a1c",
+    "#ffffff",
+    "#6e6a66",
+    "city",
+  ),
 };
 
 export function customTemplateImagePath(slug: string, frame?: number): string {

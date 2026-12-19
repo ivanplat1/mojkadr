@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type DragEvent, type FormEvent } from "react";
 
-import { validateUpload } from "@/lib/input";
+import { peopleCountMessage, validateUpload } from "@/lib/input";
 import { AGE_MAX, AGE_MIN, parseRefinement, splitAgeInput, WISH_EXAMPLES, WISH_MAX } from "@/lib/refinements";
 import { formatTokens } from "@/lib/words";
 
@@ -89,14 +89,15 @@ export function CreateForm(props: {
   }, [previews]);
 
   function onFiles(files: FileList | null) {
+    const chosen = Array.from(files ?? []);
     setPreviews((current) => {
       for (const preview of current) URL.revokeObjectURL(preview.url);
-      return Array.from(files ?? []).map((file) => ({
+      return chosen.map((file) => ({
         url: URL.createObjectURL(file),
         name: file.name,
       }));
     });
-    setError(null);
+    setError(chosen.length > props.max ? peopleCountMessage(chosen.length, { min: props.min, max: props.max }) : null);
   }
 
   function handleDrag(event: DragEvent<HTMLLabelElement>, state: boolean) {
@@ -163,9 +164,11 @@ export function CreateForm(props: {
           </svg>
         </div>
         <p className="dropzone-title">
-          {props.max > 1
-            ? `Выберите от ${props.min} до ${props.max} фото или перетащите сюда`
-            : "Перетащите своё фото сюда или выберите с устройства"}
+          {props.min === props.max && props.max > 1
+            ? `Выберите ровно ${props.max} фото или перетащите сюда`
+            : props.max > 1
+              ? `Выберите от ${props.min} до ${props.max} фото или перетащите сюда`
+              : "Перетащите своё фото сюда или выберите с устройства"}
         </p>
         <p className="dropzone-hint">JPG, PNG, WEBP или HEIC с iPhone · до 8 МБ</p>
       </label>

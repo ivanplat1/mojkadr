@@ -92,6 +92,30 @@ const familyInput = {
   hint: "От двух до четырёх фотографий лиц, которые будут в кадре. Если среди них несовершеннолетний, загрузку подтверждает отметка о согласии изображённых лиц.",
 };
 
+const familyConsent =
+  "Если среди них несовершеннолетний, загрузку подтверждает отметка о согласии изображённых лиц.";
+
+/** Large multigeneration portrait: this look allows up to 15 people. */
+const familyInputFifteen = {
+  min: 2,
+  max: 15,
+  hint: `От двух до пятнадцати фотографий лиц, которые будут в кадре. Если фото больше, выберите от 2 до 15. ${familyConsent}`,
+};
+
+/** Ordinary family portrait: this look allows up to 5 people. */
+const familyInputFive = {
+  min: 2,
+  max: 5,
+  hint: `От двух до пяти фотографий лиц, которые будут в кадре. Если фото больше, выберите от 2 до 5. ${familyConsent}`,
+};
+
+/** Sunglasses family portrait: exactly four people. */
+const familyInputFourExact = {
+  min: 4,
+  max: 4,
+  hint: `Ровно четыре фотографии лиц, которые будут в кадре. ${familyConsent}`,
+};
+
 function photo(
   slug: string,
   title: string,
@@ -721,6 +745,42 @@ const catalog: Template[] = [
     },
     selfInput,
   ),
+  photo(
+    "vsya-semya-v-sbore",
+    "Вся семья в сборе",
+    "family",
+    "Большой семейный портрет нескольких поколений — дети, родители, бабушки и дедушки.",
+    {
+      id: "generations",
+      title: "Семейный портрет нескольких поколений",
+      note: "Большая семья вместе: бабушки и дедушки, родители и дети. Уютная гармоничная композиция в едином стиле.",
+    },
+    familyInputFifteen,
+  ),
+  photo(
+    "teplyy-semeynyy-portret",
+    "Тёплый семейный портрет",
+    "family",
+    "Классическая семейная фотография в уютной домашней или студийной обстановке.",
+    {
+      id: "home",
+      title: "Вместе дома",
+      note: "Небольшая семья из родителей и детей в тёплой естественной обстановке.",
+    },
+    familyInputFive,
+  ),
+  photo(
+    "semya-v-ochkah",
+    "Семья в очках",
+    "family",
+    "Стильный семейный портрет четырёх человек в одинаковом настроении и лаконичных образах.",
+    {
+      id: "sunglasses",
+      title: "Стильная семейная четвёрка",
+      note: "Четыре члена семьи в солнцезащитных очках, в согласованных чёрно-белых образах.",
+    },
+    familyInputFourExact,
+  ),
 ];
 
 const maleSlugs = new Set([
@@ -804,6 +864,9 @@ const themeBySlug: Record<string, Theme> = {
   bubblegum: "home",
   "neonovoe-nastroenie": "city",
   "retro-glamur": "home",
+  "vsya-semya-v-sbore": "home",
+  "teplyy-semeynyy-portret": "home",
+  "semya-v-ochkah": "city",
 };
 
 export const templates: Template[] = catalog.map((template) => {
