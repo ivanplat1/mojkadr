@@ -25,6 +25,8 @@ export type Template = {
   gender?: Gender;
   /** Scene theme for the catalog «Тематика» filter. */
   theme?: Theme;
+  /** Look shows age digits; the create form asks for the number and the prompt uses {AGE}. */
+  sceneAge?: boolean;
 };
 
 export const audienceLabel: Record<Audience, string> = {
@@ -721,6 +723,138 @@ const catalog: Template[] = [
     },
     selfInput,
   ),
+  photo(
+    "den-rozhdeniya-v-chernom-barhate",
+    "День рождения в чёрном бархате",
+    "self",
+    "Эффектный вечерний портрет с тортом, свечой и драматичным студийным светом.",
+    {
+      id: "cake",
+      title: "У праздничного торта",
+      note: "Женщина в чёрном бархатном платье держит белый торт с ягодами и одной свечой, тёмный фон и прямая вспышка. Без текста и цифр.",
+    },
+    selfInput,
+  ),
+  photo(
+    "svechi-i-bengalskie-ogni",
+    "Свечи и бенгальские огни",
+    "self",
+    "Уютный праздничный портрет с тортом и яркими бенгальскими огнями.",
+    {
+      id: "wish",
+      title: "Загадывая желание",
+      note: "Девушка за столом с тортом и бенгальскими огнями, тёплые гирлянды в боке. Без надписей и цифр.",
+    },
+    selfInput,
+  ),
+  photo(
+    "prazdnichnyy-tost-vdvoem",
+    "Праздничный тост вдвоём",
+    "couple",
+    "Парный праздничный портрет двух подруг с бокалами игристого.",
+    {
+      id: "toast",
+      title: "Вместе за праздник",
+      note: "Две взрослые женщины рядом поднимают бокалы с безалкогольным игристым, светлый интерьер, кадр по пояс. Ровно два человека.",
+    },
+    coupleInput,
+  ),
+  photo(
+    "den-rozhdeniya-v-chernom",
+    "День рождения в чёрном",
+    "self",
+    "Минималистичный стильный образ с чёрным шаром и жёстким солнечным светом.",
+    {
+      id: "balloon",
+      title: "Чёрный шар",
+      note: "Женщина в чёрном жакете сидит на полу со большим чёрным шаром и маленьким тортом. Без возрастных цифр.",
+    },
+    selfInput,
+  ),
+  photo(
+    "prazdnichnyy-tort-i-igristoe",
+    "Праздничный торт и игристое",
+    "self",
+    "Непринуждённый праздничный портрет с тортом и бутылкой игристого.",
+    {
+      id: "cake-bottle",
+      title: "Торт и бутылка",
+      note: "Девушка в белой рубашке держит шоколадный торт со свечами и бутылку безалкогольного игристого. Без текста и цифр.",
+    },
+    selfInput,
+  ),
+  photo(
+    "zolotoe-siyanie-svechey",
+    "Золотое сияние свечей",
+    "self",
+    "Крупный нежный портрет при тёплом свете праздничных свечей.",
+    {
+      id: "glow",
+      title: "В сиянии свечей",
+      note: "Крупный портрет, внизу кадра горящие свечи на торте, тёплые золотистые огни в боке. Без надписей и цифр.",
+    },
+    selfInput,
+  ),
+  photo(
+    "birthday-night-drive",
+    "Birthday night drive",
+    "self",
+    "Дерзкий ночной портрет в автомобиле со вспышкой и эффектными очками.",
+    {
+      id: "night-car",
+      title: "Ночной кадр в авто",
+      note: "Девушка в чёрном вечернем образе и узких очках на водительском сиденье, прямая вспышка, тёмный фон. Без надписей и цифр.",
+    },
+    selfInput,
+  ),
+  photo(
+    "moy-den-moy-prazdnik",
+    "Мой день — мой праздник",
+    "self",
+    "Гламурный образ у зеркала в бордовом платье с праздничной надписью.",
+    {
+      id: "mirror",
+      title: "У зеркала",
+      note: "Девушка в бордовом платье у зеркала наносит помаду. На зеркале надпись «MY BIRTHDAY» и цифры «{AGE}». Если возраст не указан, цифр нет.",
+    },
+    selfInput,
+  ),
+  photo(
+    "hello-age",
+    "Hello, {AGE}",
+    "self",
+    "Светлый минималистичный портрет с тортом и крупной возрастной надписью.",
+    {
+      id: "hello",
+      title: "Hello, {AGE}",
+      note: "Девушка в пудровом платье с тортом и свечой. На стене надпись «hello {AGE}». Возраст только из {AGE}; без значения цифр нет.",
+    },
+    selfInput,
+  ),
+  photo(
+    "dymovaya-nadpis",
+    "Дымовая надпись",
+    "self",
+    "Монохромный драматичный портрет с тортом и цифрами из дыма.",
+    {
+      id: "smoke",
+      title: "Свеча и дым",
+      note: "Чёрно-белый портрет: женщина в чёрном платье с тортом, из дыма над головой цифра «{AGE}». Без значения цифр нет.",
+    },
+    selfInput,
+  ),
+  photo(
+    "birthday-car-portrait",
+    "Birthday car portrait",
+    "self",
+    "Чёрно-белый дерзкий портрет в автомобиле с праздничными цифрами на подошвах обуви.",
+    {
+      id: "soles",
+      title: "Праздник за рулём",
+      note: "Чёрно-белый кадр в автомобиле, подошвы туфель к камере, на подошвах цифры «{AGE}». Без значения подошвы без текста.",
+    },
+    selfInput,
+  ),
 ];
 
 const maleSlugs = new Set([
@@ -804,13 +938,32 @@ const themeBySlug: Record<string, Theme> = {
   bubblegum: "home",
   "neonovoe-nastroenie": "city",
   "retro-glamur": "home",
+  "den-rozhdeniya-v-chernom-barhate": "holiday",
+  "svechi-i-bengalskie-ogni": "holiday",
+  "prazdnichnyy-tost-vdvoem": "holiday",
+  "den-rozhdeniya-v-chernom": "holiday",
+  "prazdnichnyy-tort-i-igristoe": "holiday",
+  "zolotoe-siyanie-svechey": "holiday",
+  "birthday-night-drive": "holiday",
+  "moy-den-moy-prazdnik": "holiday",
+  "hello-age": "holiday",
+  "dymovaya-nadpis": "holiday",
+  "birthday-car-portrait": "holiday",
 };
+
+const sceneAgeSlugs = new Set([
+  "moy-den-moy-prazdnik",
+  "hello-age",
+  "dymovaya-nadpis",
+  "birthday-car-portrait",
+]);
 
 export const templates: Template[] = catalog.map((template) => {
   const theme = themeBySlug[template.slug];
   const withTheme = theme ? { ...template, theme } : template;
-  if (withTheme.audience !== "self") return withTheme;
-  return { ...withTheme, gender: maleSlugs.has(template.slug) ? "male" : "female" };
+  const withAge = sceneAgeSlugs.has(template.slug) ? { ...withTheme, sceneAge: true } : withTheme;
+  if (withAge.audience !== "self") return withAge;
+  return { ...withAge, gender: maleSlugs.has(template.slug) ? "male" : "female" };
 });
 
 export function getTemplate(slug: string): Template | undefined {

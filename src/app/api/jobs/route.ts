@@ -152,6 +152,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ message: parsedRefine.error }, { status: 400 });
   }
   const refine = refinementForJob(parsedRefine);
+  if (template.sceneAge && parsedRefine.age === undefined) {
+    return NextResponse.json({ message: "Укажите возраст целым числом." }, { status: 400 });
+  }
   const pro = form.get("pro") === "on";
   if (pro && !viewer.user) {
     return NextResponse.json(

@@ -138,6 +138,7 @@ export default async function CreatePage({ params, searchParams }: Props) {
               max={template.input.max}
               submitLabel={submitLabel}
               crossBorder={crossBorder}
+              askSceneAge={Boolean(template.sceneAge)}
               frameChoice={
                 viewer.user && intent === "set" && !block
                   ? {
