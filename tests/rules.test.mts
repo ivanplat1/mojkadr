@@ -225,7 +225,10 @@ test("каталог держит только фото и наборы нужн
     assert.equal(slugs.has(template.slug), false);
     slugs.add(template.slug);
     if (template.kind === "photo") assert.equal(template.shots.length, 1);
-    if (template.kind === "photoshoot") assert.equal(template.shots.length, SHOTS_IN_SET);
+    if (template.kind === "photoshoot") {
+      assert.ok(template.shots.length >= PHOTOSHOOT_SHOTS_MIN);
+      assert.ok(template.shots.length <= PHOTOSHOOT_SHOTS_MAX);
+    }
     if (template.audience === "self") assert.deepEqual([template.input.min, template.input.max], [1, 1]);
     if (template.audience === "couple") assert.deepEqual([template.input.min, template.input.max], [2, 2]);
     if (template.audience === "family") {

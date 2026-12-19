@@ -1774,15 +1774,14 @@ export const TEMPLATE_ART: Record<string, TemplateArt> = {
     "#C2562E",
     "festive",
   ),
-  "birthday-car-portrait": look(
-    "/images/templates/birthday-car-portrait.webp",
-    "Праздник за рулём",
+  "den-rozhdeniya-birthday-in-black": series(
+    [1, 2, 3].map((n) => `/images/templates/den-rozhdeniya-birthday-in-black-${n}.webp`),
+    ["Birthday Driver", "Night Birthday", "Happy Birthday to Me"],
     "#d8d8dc",
     "#6a6a72",
     "#141416",
     "#f4f4f6",
     "#C2562E",
-    "city",
   ),
   "vsya-semya-v-sbore": look(
     "/images/templates/vsya-semya-v-sbore.webp",

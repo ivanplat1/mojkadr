@@ -1,6 +1,6 @@
 import type { Template } from "./templates";
 
-const SOLE_LOOK = "birthday-car-portrait";
+const SOLE_LOOK = "den-rozhdeniya-birthday-in-black";
 
 /** Split age digits across two shoe soles, left to right. Extra digits stay on the left sole. */
 export function splitAgeDigitsForSoles(age: number): { left: string; right: string } {
