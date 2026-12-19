@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 
 import { CreateAgeScope, SceneAgeText } from "@/components/create-age-scope";
 import { CreateForm } from "@/components/create-form";
+import { UnavailableLook } from "@/components/unavailable-look";
 import { ArtCanvas } from "@/components/template-artwork";
 import { FREE_FRAMES_GONE_MESSAGE } from "@/lib/messages";
 import {
@@ -20,7 +21,7 @@ import { readImageVersions } from "@/lib/catalog-store";
 import { loadTemplate } from "@/lib/live-catalog";
 import { visitorTemplate } from "@/lib/scene-age";
 import { artForTemplate } from "@/lib/template-art";
-import { audienceLabel, genderLabel, kindLabel } from "@/lib/templates";
+import { audienceLabel, genderLabel, isPublicTemplate, kindLabel } from "@/lib/templates";
 import { readViewer } from "@/lib/viewer";
 import { formatTokens } from "@/lib/words";
 
@@ -31,12 +32,14 @@ type Props = {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const template = await loadTemplate((await params).slug);
+  if (template && !isPublicTemplate(template)) return { title: "Образ недоступен" };
   return { title: template ? `Собрать «${visitorTemplate(template).title}»` : "Собрать фото" };
 }
 
 export default async function CreatePage({ params, searchParams }: Props) {
   const template = await loadTemplate((await params).slug);
   if (!template) notFound();
+  if (!isPublicTemplate(template)) return <UnavailableLook />;
 
   const requested = (await searchParams).mode;
   const viewer = await readViewer();

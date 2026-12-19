@@ -20,6 +20,8 @@ export function resultLede(input: {
 
 export const FREE_FRAMES_GONE_MESSAGE = "Бесплатные кадры на сегодня закончились.";
 
+export const HIDDEN_LOOK_MESSAGE = "Этот образ сейчас недоступен.";
+
 export function startErrorMessage(decision: Extract<StartDecision, { ok: false }>): string {
   switch (decision.reason) {
     case "need_account":

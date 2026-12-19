@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { matchesCatalogQuery } from "../src/lib/catalog-search.ts";
-import { filterTemplates, THEMES, templates, themeLabel, themeOf } from "../src/lib/templates.ts";
+import { filterTemplates, publicTemplates, THEMES, templates, themeLabel, themeOf } from "../src/lib/templates.ts";
 
 test("у каждого образа каталога есть тематика", () => {
   assert.equal(templates.length, 104);
@@ -35,7 +35,7 @@ test("фильтр по тематике сужает каталог и соче
   const empty = filterTemplates({ theme: "sea", gender: "male" });
   assert.equal(empty.length, 0);
   const unknown = filterTemplates({ theme: "unknown" });
-  assert.equal(unknown.length, templates.length);
+  assert.equal(unknown.length, publicTemplates().length);
 });
 
 test("поиск карточки находит подпись тематики", () => {

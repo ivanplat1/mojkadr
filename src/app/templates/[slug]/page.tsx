@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { TemplatePhotos } from "@/components/template-photos";
+import { UnavailableLook } from "@/components/unavailable-look";
 import { FREE_FRAMES_GONE_MESSAGE } from "@/lib/messages";
 import {
   PHOTOSHOOT_SHOTS_MAX,
@@ -16,7 +17,7 @@ import { readImageVersions } from "@/lib/catalog-store";
 import { loadTemplate } from "@/lib/live-catalog";
 import { visitorTemplate } from "@/lib/scene-age";
 import { artForTemplate } from "@/lib/template-art";
-import { audienceLabel, genderLabel, kindLabel } from "@/lib/templates";
+import { audienceLabel, genderLabel, isPublicTemplate, kindLabel } from "@/lib/templates";
 import { readViewer } from "@/lib/viewer";
 import { formatTokens } from "@/lib/words";
 
@@ -24,12 +25,14 @@ type Props = { params: Promise<{ slug: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const template = await loadTemplate((await params).slug);
+  if (template && !isPublicTemplate(template)) return { title: "Образ недоступен" };
   return { title: template ? visitorTemplate(template).title : "Образ" };
 }
 
 export default async function TemplatePage({ params }: Props) {
   const loaded = await loadTemplate((await params).slug);
   if (!loaded) notFound();
+  if (!isPublicTemplate(loaded)) return <UnavailableLook />;
   const template = visitorTemplate(loaded);
 
   const viewer = await readViewer();

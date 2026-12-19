@@ -27,6 +27,8 @@ export type Template = {
   theme?: Theme;
   /** Look shows age digits; the create form asks for the number and the prompt uses {AGE}. */
   sceneAge?: boolean;
+  /** Kept in git, but left out of the public catalog, search, trends, and create flow. */
+  hidden?: boolean;
 };
 
 export const audienceLabel: Record<Audience, string> = {
@@ -1457,13 +1459,25 @@ const sceneAgeSlugs = new Set([
   "birthday-car-portrait",
 ]);
 
+/** Looks kept in git so they can return later, without listing them for visitors. */
+const hiddenSlugs = new Set(["shest-obrazov"]);
+
 export const templates: Template[] = catalog.map((template) => {
   const theme = themeBySlug[template.slug];
   const withTheme = theme ? { ...template, theme } : template;
   const withAge = sceneAgeSlugs.has(template.slug) ? { ...withTheme, sceneAge: true } : withTheme;
-  if (withAge.audience !== "self") return withAge;
-  return { ...withAge, gender: maleSlugs.has(template.slug) ? "male" : "female" };
+  const withHidden = hiddenSlugs.has(template.slug) ? { ...withAge, hidden: true } : withAge;
+  if (withHidden.audience !== "self") return withHidden;
+  return { ...withHidden, gender: maleSlugs.has(template.slug) ? "male" : "female" };
 });
+
+export function isPublicTemplate(template: Pick<Template, "hidden">): boolean {
+  return !template.hidden;
+}
+
+export function publicTemplates(list: Template[] = templates): Template[] {
+  return list.filter(isPublicTemplate);
+}
 
 export function getTemplate(slug: string): Template | undefined {
   return templates.find((template) => template.slug === slug);
@@ -1480,6 +1494,7 @@ export function selectTemplates(
   },
 ): Template[] {
   return list.filter((template) => {
+    if (!isPublicTemplate(template)) return false;
     if (filters.kind === "photo" || filters.kind === "photoshoot") {
       if (template.kind !== filters.kind) return false;
     }
