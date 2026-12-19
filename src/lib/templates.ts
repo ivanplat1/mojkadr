@@ -635,6 +635,90 @@ const catalog: Template[] = [
     },
     selfInput,
   ),
+  photo(
+    "zimnyaya-skazka-v-zasnezhennom-lesu",
+    "Зимняя сказка в заснеженном лесу",
+    "self",
+    "Атмосферный зимний портрет среди заснеженных еловых ветвей в тёплом свете заката.",
+    {
+      id: "forest",
+      title: "Среди заснеженных елей",
+      note: "Портрет по плечи среди припорошенных снегом еловых ветвей, тёплый солнечный свет подсвечивает волосы.",
+    },
+    selfInput,
+  ),
+  photo(
+    "zolotaya-osen",
+    "Золотая осень",
+    "self",
+    "Уютный осенний портрет на природе в тёплом свитере и джинсах.",
+    {
+      id: "autumn",
+      title: "Осеннее настроение",
+      note: "Девушка сидит на ковре из осенних листьев, обнимает колени и держит кленовый лист.",
+    },
+    selfInput,
+  ),
+  photo(
+    "uyutnoe-utro-s-kofe",
+    "Уютное утро с кофе",
+    "self",
+    "Домашний крупный портрет в объёмном вязаном свитере с чашкой кофе.",
+    {
+      id: "coffee",
+      title: "Кофейное утро",
+      note: "Расслабленный крупный портрет в мягком свитере, рядом в кадре керамическая чашка кофе.",
+    },
+    selfInput,
+  ),
+  photo(
+    "volshebstvo-novogodney-elki",
+    "Волшебство новогодней ёлки",
+    "self",
+    "Атмосферный праздничный портрет у украшенной гирляндами ели.",
+    {
+      id: "tree",
+      title: "Новогоднее украшение",
+      note: "Девушка в вязаном свитере украшает еловую ветку стеклянным шаром при тёплом свете гирлянд.",
+    },
+    selfInput,
+  ),
+  photo(
+    "bubblegum",
+    "Bubblegum",
+    "self",
+    "Дерзкий студийный портрет с розовым пузырём жвачки и выразительной позой.",
+    {
+      id: "bubble",
+      title: "Розовый пузырь",
+      note: "Девушка надувает розовый пузырь из жвачки, подняв руки к волосам.",
+    },
+    selfInput,
+  ),
+  photo(
+    "neonovoe-nastroenie",
+    "Неоновое настроение",
+    "self",
+    "Яркий молодёжный портрет в кислотно-зелёной шапке и с выразительными аксессуарами.",
+    {
+      id: "wink",
+      title: "Подмигни камере",
+      note: "Крупный портрет в яркой салатовой шапке, девушка подмигивает и указывает пальцами на щёки.",
+    },
+    selfInput,
+  ),
+  photo(
+    "retro-glamur",
+    "Ретро-гламур",
+    "self",
+    "Контрастный бьюти-портрет с красной помадой, чёрной водолазкой и эффектными серьгами.",
+    {
+      id: "kiss",
+      title: "Поцелуй",
+      note: "Крупный портрет с выразительными красными губами, чёлкой и длинными серьгами на светлом фоне.",
+    },
+    selfInput,
+  ),
 ];
 
 const maleSlugs = new Set([
@@ -711,6 +795,13 @@ const themeBySlug: Record<string, Theme> = {
   "zolotye-payetki": "holiday",
   "serebryanyy-blesk": "holiday",
   "uyutnyy-zimniy-portret": "home",
+  "zimnyaya-skazka-v-zasnezhennom-lesu": "holiday",
+  "zolotaya-osen": "park",
+  "uyutnoe-utro-s-kofe": "home",
+  "volshebstvo-novogodney-elki": "holiday",
+  bubblegum: "home",
+  "neonovoe-nastroenie": "city",
+  "retro-glamur": "home",
 };
 
 export const templates: Template[] = catalog.map((template) => {
