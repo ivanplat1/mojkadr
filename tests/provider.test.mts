@@ -93,6 +93,13 @@ test("промпт держит лицо и текст образа", () => {
   assert.match(together, /оба/);
   assert.match(together, /двум загруженным фото/);
   assert.doesNotMatch(together, /лишних людей/);
+  const family = getTemplate("semeynyy-portret-v-chernom");
+  assert.ok(family);
+  const group = shotPrompt(family, family.shots[0]);
+  assert.match(group, /всем загруженным фото/);
+  assert.match(group, /ровно загруженных людей/);
+  assert.match(group, /каждое лицо полностью видно/);
+  assert.match(group, /Питомец появляется только/);
   const refined = shotPrompt(template, template.shots[0], {
     age: 35,
     smooth: true,

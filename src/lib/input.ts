@@ -118,6 +118,19 @@ export function fileAllowed(file: IncomingFile): boolean {
   return extensionOk && TYPES.includes(file.type) && file.size > 0 && file.size <= MAX_FILE_BYTES;
 }
 
+/** Hard ceiling for one generated frame. A larger group ruins the portrait. */
+export const FRAME_PEOPLE_HARD_MAX = 5;
+
+export const FAMILY_SPLIT_MESSAGE =
+  "В одном кадре больше пяти человек не собираем. Разделите семью на несколько кадров или групп.";
+
+/** Count check used when photos are chosen and again before the prompt is sent. */
+export function peopleLimitError(count: number, max: number): string | null {
+  if (count > FRAME_PEOPLE_HARD_MAX) return FAMILY_SPLIT_MESSAGE;
+  if (count > max) return `Можно загрузить не больше ${max} фото.`;
+  return null;
+}
+
 export function validateUpload(
   files: IncomingFile[],
   input: { min: number; max: number },
@@ -129,9 +142,8 @@ export function validateUpload(
   if (files.length < input.min) {
     return input.min === 1 ? "Загрузите фото." : `Нужно минимум ${input.min} фото.`;
   }
-  if (files.length > input.max) {
-    return `Можно загрузить не больше ${input.max} фото.`;
-  }
+  const overLimit = peopleLimitError(files.length, input.max);
+  if (overLimit) return overLimit;
   if (files.some((file) => !fileAllowed(file))) {
     return "Подойдут JPG, PNG, WEBP и HEIC, каждое фото до 8 МБ.";
   }

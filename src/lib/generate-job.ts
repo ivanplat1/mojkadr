@@ -2,6 +2,7 @@ import "server-only";
 
 import { FalRequestError, checkFalShot, submitFalShot } from "./fal";
 import { deleteShotResult, readShotResult, readSources, writeShotResult, writeSources } from "./job-files";
+import { peopleLimitError } from "./input";
 import { familyModelHold } from "./messages";
 import { shotPrompt } from "./prompts";
 import { allowedResultUrl, rubFromUsd, usdRubRate, type FalModelId } from "./provider-config";
@@ -97,6 +98,12 @@ export async function advanceJob(jobId: string): Promise<AdvanceResult | null> {
       const sources = job ? await sourcesForJob(job) : [];
       if (!template || !shot || sources.length === 0) {
         throw new FalRequestError("Исходное фото уже удалено. Соберите кадр заново.");
+      }
+      const peopleCount = Math.max(sources.length, job?.sourceFiles?.length ?? 0);
+      const overLimit = peopleLimitError(peopleCount, template.input.max);
+      if (overLimit) {
+        await failShot(jobId, claimed.shotId, overLimit);
+        return advanceSnapshot(jobId);
       }
       const submitted = await submitFalShot({
         model,
