@@ -1,13 +1,17 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 
 import {
   GALLERY_BUTTON_LABEL,
   LOOKS_BUTTON_LABEL,
   confirmedPagePath,
+  confirmedRedirectUrl,
   confirmedScreen,
   generatedFreePhoto,
 } from "../src/lib/confirmed.ts";
+import { LOCAL_SITE_ORIGIN, publicSiteOrigin } from "../src/lib/email-confirm.ts";
 import { TOKENS } from "../src/lib/policy.ts";
 import { formatTokens } from "../src/lib/words.ts";
 
@@ -59,6 +63,24 @@ test("код из письма открывает ту же страницу, а
   assert.equal(confirmedPagePath("0"), "/auth/confirmed?status=ok&gift=0");
   assert.equal(confirmedPagePath(null), "/auth/confirmed?status=ok");
   assert.equal(confirmedPagePath("1").includes("/gallery"), false);
+});
+
+test("после ссылки браузер остаётся на публичном origin и сохраняет status", () => {
+  const origin = publicSiteOrigin({ PUBLIC_SITE_URL: "http://168.113.170.68" });
+  assert.equal(origin, "http://168.113.170.68");
+  assert.equal(confirmedRedirectUrl(origin, "ok", "1"), "http://168.113.170.68/auth/confirmed?status=ok&gift=1");
+  assert.equal(confirmedRedirectUrl(origin, "ok", "0"), "http://168.113.170.68/auth/confirmed?status=ok&gift=0");
+  assert.equal(confirmedRedirectUrl(origin, "ok", null), "http://168.113.170.68/auth/confirmed?status=ok");
+  assert.equal(confirmedRedirectUrl(origin, "bad", null), "http://168.113.170.68/auth/confirmed?status=bad");
+  assert.equal(confirmedRedirectUrl(origin, "taken", null), "http://168.113.170.68/auth/confirmed?status=taken");
+  assert.equal(
+    confirmedRedirectUrl(LOCAL_SITE_ORIGIN, "ok", null),
+    "http://localhost:3000/auth/confirmed?status=ok",
+  );
+
+  const confirm = readFileSync(fileURLToPath(new URL("../src/app/api/auth/confirm/route.ts", import.meta.url)), "utf8");
+  assert.match(confirm, /confirmedRedirectUrl\(publicSiteOrigin\(\), status, gift\)/);
+  assert.doesNotMatch(confirm, /request\.nextUrl\.clone\(\)/);
 });
 
 test("бесплатным фото считается только собранный пробный кадр", () => {
