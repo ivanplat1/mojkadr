@@ -1,10 +1,18 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 
-export function JobProgress({ jobId, total }: { jobId: string; total: number }) {
-  const [done, setDone] = useState(0);
-  const [note, setNote] = useState("Собираем кадр. Обычно это занимает около минуты.");
+function progressNote(done: number, total: number): string {
+  if (total > 1 && done > 0) return `Готово ${done} из ${total}. Следующий кадр уже собирается.`;
+  return "Собираем кадр. Обычно это занимает около минуты.";
+}
+
+export function JobProgress({ jobId, total, ready }: { jobId: string; total: number; ready: number }) {
+  const router = useRouter();
+  const [done, setDone] = useState(ready);
+  const [note, setNote] = useState(progressNote(ready, total));
+  const shownReady = useRef(ready);
 
   useEffect(() => {
     let stop = false;
@@ -23,16 +31,17 @@ export function JobProgress({ jobId, total }: { jobId: string; total: number }) 
           setNote(payload?.message ?? "Не получилось продолжить сборку. Обновите страницу.");
           return;
         }
-        setDone(payload.done ?? 0);
+        const nextDone = payload.done ?? 0;
+        setDone(nextDone);
         if (payload.status === "ready" || payload.status === "failed") {
           window.location.reload();
           return;
         }
-        setNote(
-          total > 1
-            ? `Готово ${payload.done ?? 0} из ${total}. Следующий кадр уже собирается.`
-            : "Собираем кадр. Обычно это занимает около минуты.",
-        );
+        setNote(progressNote(nextDone, total));
+        if (nextDone > shownReady.current) {
+          shownReady.current = nextDone;
+          router.refresh();
+        }
         window.setTimeout(tick, 1200);
       } catch {
         if (!stop) {
@@ -45,7 +54,7 @@ export function JobProgress({ jobId, total }: { jobId: string; total: number }) 
     return () => {
       stop = true;
     };
-  }, [jobId, total]);
+  }, [jobId, total, router]);
 
   return (
     <div className="alert alert-info">
