@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import { shotPrompt } from "../src/lib/prompts.ts";
 import { parseRefinement } from "../src/lib/refinements.ts";
-import { applySceneAge, displaySceneAge, visitorTemplate } from "../src/lib/scene-age.ts";
+import { applySceneAge, displaySceneAge, splitAgeDigitsForSoles, visitorTemplate } from "../src/lib/scene-age.ts";
 import { getTemplate, templates } from "../src/lib/templates.ts";
 
 test("возраст для цифр на кадре — целое число из существующего поля", () => {
@@ -52,4 +52,49 @@ test("обязательный возраст нужен только образ
   assert.equal(couple?.gender, undefined);
   assert.equal(couple?.input.min, 2);
   assert.equal(couple?.input.max, 2);
+});
+
+test("цифры возраста на подошвах делятся по одной, лишние остаются слева", () => {
+  assert.deepEqual(splitAgeDigitsForSoles(28), { left: "2", right: "8" });
+  assert.deepEqual(splitAgeDigitsForSoles(9), { left: "9", right: "" });
+  assert.deepEqual(splitAgeDigitsForSoles(100), { left: "10", right: "0" });
+  const look = getTemplate("birthday-car-portrait");
+  assert.ok(look?.sceneAge);
+  const withAge = shotPrompt(look, look.shots[0], { age: 28, smooth: false });
+  assert.match(withAge, /левой подошве только «2»/);
+  assert.match(withAge, /правой только «8»/);
+  assert.match(withAge, /На левой подошве только цифра 2, на правой подошве только цифра 8/);
+  assert.match(withAge, /Не пиши число 28 целиком/);
+  assert.match(withAge, /не тонкие/);
+  assert.doesNotMatch(withAge, /\{AGE/);
+  assert.doesNotMatch(withAge, /ровно 28/);
+  const hundred = shotPrompt(look, look.shots[0], { age: 100, smooth: false });
+  assert.match(hundred, /левой подошве «10», на правой «0»/);
+  const shown = visitorTemplate(look, 28);
+  assert.match(shown.shots[0]?.note ?? "", /«2»/);
+  assert.match(shown.shots[0]?.note ?? "", /«8»/);
+});
+
+test("день рождения в чёрном просит рукописную надпись и объёмный жакет", () => {
+  const look = getTemplate("den-rozhdeniya-v-chernom");
+  assert.ok(look);
+  const prompt = shotPrompt(look, look.shots[0]);
+  assert.match(prompt, /Happy Birthday to me/);
+  assert.match(prompt, /рукописн/);
+  assert.match(prompt, /объёмном чёрном жакете/);
+  assert.match(prompt, /сидит на полу/);
+  assert.match(prompt, /только указанная праздничная надпись/);
+  assert.doesNotMatch(prompt, /Не добавляй текст/);
+  assert.match(prompt, /Сохрани лицо/);
+});
+
+test("день рождения в чёрном бархате просит бокалы-купе, поворот головы и взгляд не в камеру", () => {
+  const look = getTemplate("den-rozhdeniya-v-chernom-barhate");
+  assert.ok(look);
+  const prompt = shotPrompt(look, look.shots[0]);
+  assert.match(prompt, /бокала-купе/);
+  assert.match(prompt, /Голова повёрнута/);
+  assert.match(prompt, /взгляд вниз на торт, не в камеру/);
+  assert.match(prompt, /Без очков/);
+  assert.match(prompt, /Сохрани лицо/);
 });
