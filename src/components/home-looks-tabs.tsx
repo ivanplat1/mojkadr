@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { ArtCanvas } from "@/components/template-artwork";
-import { paintArt } from "@/lib/catalog-edit";
+import { paintPreviewArt } from "@/lib/preview-image";
 import { displaySceneAge } from "@/lib/scene-age";
 import { artForTemplate } from "@/lib/template-art";
 import { audienceLabel, type Audience, type Template } from "@/lib/templates";
@@ -42,7 +42,7 @@ export function HomeLooksTabs({ items, imageVersions = {} }: { items: Template[]
 
       <div className="photo-grid">
         {filtered.map((template) => {
-          const art = paintArt(artForTemplate(template), imageVersions);
+          const art = paintPreviewArt(artForTemplate(template), imageVersions);
           const title = displaySceneAge(template.title);
           return (
             <Link key={template.slug} href={`/templates/${template.slug}`} className="photo-card">

@@ -8,6 +8,7 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --test --test-concurrency=1 tests/*.test.mts",
+    "previews": "node scripts/make-previews.mjs",
     "reset": "rm -f \"$HOME/.mojkadr/store.json\" \"$HOME/.mojkadr/rate-limits.json\" data/store.json"
   },
   "dependencies": {

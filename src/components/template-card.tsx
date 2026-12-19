@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 import { ArtCanvas } from "@/components/template-artwork";
-import { paintArt } from "@/lib/catalog-edit";
+import { paintPreviewArt } from "@/lib/preview-image";
 import { tokenCost } from "@/lib/pricing";
 import { displaySceneAge } from "@/lib/scene-age";
 import { catalogResultBadge } from "@/lib/catalog-search";
@@ -10,7 +10,7 @@ import { audienceLabel, genderLabel, kindLabel, type Template } from "@/lib/temp
 import { formatTokens, PHOTOSHOOT_FROM_TOKENS } from "@/lib/words";
 
 export function TemplateCard({ template, imageVersions = {} }: { template: Template; imageVersions?: Record<string, string> }) {
-  const art = paintArt(artForTemplate(template), imageVersions);
+  const art = paintPreviewArt(artForTemplate(template), imageVersions);
   const cost = tokenCost(template.kind, template.shots.length);
   const title = displaySceneAge(template.title);
 
