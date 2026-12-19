@@ -11,6 +11,7 @@ import { PHOTOSHOOT_SHOTS_MAX, PHOTOSHOOT_SHOTS_MIN, TOKENS } from "@/lib/policy
 import { PACKS, formatRub, rubForTokens } from "@/lib/pricing";
 import { paintArt } from "@/lib/catalog-edit";
 import { readImageVersions } from "@/lib/catalog-store";
+import { homeTrendLooks, mixNewerLooksFirst } from "@/lib/home-order";
 import { loadPublicTemplates } from "@/lib/live-catalog";
 import { visitorTemplate } from "@/lib/scene-age";
 import { catalogResultBadge } from "@/lib/catalog-search";
@@ -25,9 +26,9 @@ const COLLECTIONS = [
     title: "Идеи для личных ИИ-фото",
     subtitle: "Новогодний лес, острые козырьки и кадр в машине",
     photos: [
-      { slug: "novogodniy-les", slot: "main" as const },
-      { slug: "ostrye-kozyrki", slot: "main" as const },
-      { slug: "v-mashine", slot: "main" as const },
+      { slug: "kofe-v-mashine", slot: "main" as const },
+      { slug: "uyutnoe-utro-s-kofe", slot: "main" as const },
+      { slug: "parizhskoe-kafe", slot: "main" as const },
     ],
   },
   {
@@ -35,9 +36,9 @@ const COLLECTIONS = [
     title: "Идеи для парных ИИ-фото",
     subtitle: "Совместный кадр или серия от 3 фото по двум отдельным снимкам",
     photos: [
-      { slug: "vyhodnye-vdvoem", slot: "main" as const },
-      { slug: "kadr-vdvoem", slot: "main" as const },
-      { slug: "vyhodnye-vdvoem", slot: "sideTop" as const },
+      { slug: "pochti-potseluy", slot: "main" as const },
+      { slug: "lyuks-poezdka", slot: "main" as const },
+      { slug: "nezhnyy-potseluy-v-lob", slot: "main" as const },
     ],
   },
   {
@@ -45,9 +46,9 @@ const COLLECTIONS = [
     title: "Идеи для семейных ИИ-фото",
     subtitle: "Тёплый домашний портрет и серия выходного дня — не нужно подгадывать общий день",
     photos: [
-      { slug: "semeynye-vyhodnye", slot: "main" as const },
       { slug: "semeyny-portret", slot: "main" as const },
-      { slug: "semeynye-vyhodnye", slot: "sideTop" as const },
+      { slug: "semeynyy-portret-v-chernom", slot: "main" as const },
+      { slug: "semya-vyglyadyvaet-iz-za-steny", slot: "main" as const },
     ],
   },
 ];
@@ -84,9 +85,16 @@ export default async function HomePage() {
   const templates = (await loadPublicTemplates()).map((template) => visitorTemplate(template));
   const imageVersions = await readImageVersions();
   const getTemplateArt = (slug: string) => paintArt(catalogArt(slug), imageVersions);
-  const singleTemplates = templates.filter((item) => item.kind === "photo");
-  const photoshootTemplates = templates.filter((item) => item.kind === "photoshoot");
-  const trendTemplates = templates.filter((item) => item.trend);
+  const catalogSlugs = templates.map((item) => item.slug);
+  const singleTemplates = mixNewerLooksFirst(
+    templates.filter((item) => item.kind === "photo"),
+    catalogSlugs,
+  );
+  const photoshootTemplates = mixNewerLooksFirst(
+    templates.filter((item) => item.kind === "photoshoot"),
+    catalogSlugs,
+  );
+  const trendTemplates = homeTrendLooks(templates);
   const marqueeTemplates = [...trendTemplates, ...trendTemplates];
 
   const startPack = PACKS[0];
@@ -538,14 +546,14 @@ export default async function HomePage() {
 
             <div className="cta-banner-visual" aria-hidden="true">
               <div className="cta-banner-slot">
-                <ArtCanvas palette={getTemplateArt("prazdnichny-vyhod").main} id="banner-1" compact />
+                <ArtCanvas palette={getTemplateArt("mokrye-volosy-studiynyy-byuti-portret").main} id="banner-1" compact />
               </div>
               <div className="cta-banner-stack">
                 <div className="cta-banner-slot">
-                  <ArtCanvas palette={getTemplateArt("svet-u-okna").main} id="banner-2" compact />
+                  <ArtCanvas palette={getTemplateArt("retro-nuar").main} id="banner-2" compact />
                 </div>
                 <div className="cta-banner-slot">
-                  <ArtCanvas palette={getTemplateArt("vyhodnye-vdvoem").main} id="banner-3" compact />
+                  <ArtCanvas palette={getTemplateArt("vsya-semya-v-sbore").main} id="banner-3" compact />
                 </div>
               </div>
             </div>

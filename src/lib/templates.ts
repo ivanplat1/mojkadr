@@ -268,6 +268,7 @@ const catalog: Template[] = [
       note: "Чёрная водолазка и тёмное пальто, тень жалюзи, тёмный фон, кадр по грудь.",
     },
     selfInput,
+    true,
   ),
   photo(
     "v-mashine",
@@ -713,6 +714,7 @@ const catalog: Template[] = [
       note: "Девушка в вязаном свитере украшает еловую ветку стеклянным шаром при тёплом свете гирлянд.",
     },
     selfInput,
+    true,
   ),
   photo(
     "bubblegum",
@@ -725,6 +727,7 @@ const catalog: Template[] = [
       note: "Обе руки держат небрежный высокий пучок, большой розовый пузырь жвачки, чёрная футболка с коротким рукавом без надписи, светлая стена и жёсткая тень.",
     },
     selfInput,
+    true,
   ),
   photo(
     "neonovoe-nastroenie",
@@ -737,6 +740,7 @@ const catalog: Template[] = [
       note: "Крупный портрет в яркой салатовой шапке, девушка подмигивает и указывает пальцами на щёки.",
     },
     selfInput,
+    true,
   ),
   photo(
     "retro-glamur",
@@ -749,6 +753,7 @@ const catalog: Template[] = [
       note: "Крупный портрет с выразительными красными губами, чёлкой и длинными серьгами на светлом фоне.",
     },
     selfInput,
+    true,
   ),
   photo(
     "muzhskoy-minimalizm",
@@ -785,6 +790,7 @@ const catalog: Template[] = [
       note: "Очень крупный чёрно-белый кадр: мужчина на переднем плане справа, женщина позади слева, их лица почти соприкасаются.",
     },
     coupleInput,
+    true,
   ),
   photo(
     "nezhnyy-potseluy-v-lob",
@@ -809,6 +815,7 @@ const catalog: Template[] = [
       note: "Мужчина стоит справа и наклоняется к женщине; его ладони обрамляют её голову, пара смотрит друг другу в глаза.",
     },
     coupleInput,
+    true,
   ),
   photo(
     "vmeste-v-odnom-kadre",
@@ -897,6 +904,7 @@ const catalog: Template[] = [
       note: "Крупный бьюти-кадр: голова наклонена, глаза опущены, мокрые пряди пересекают лицо, кожа блестит, плечо открыто, фон тёмный.",
     },
     selfInput,
+    true,
   ),
   photo(
     "posle-dusha",
@@ -909,6 +917,7 @@ const catalog: Template[] = [
       note: "Камера на уровне глаз, длинные мокрые волосы лежат на плечах, палец легко касается нижней губы.",
     },
     selfInput,
+    true,
   ),
   photo(
     "nochnoy-dozhd",
@@ -957,6 +966,7 @@ const catalog: Template[] = [
       note: "Камера чуть ниже лица, капюшон обрамляет голову, одна рука поднята и держит край капюшона сверху.",
     },
     selfInput,
+    true,
   ),
   photo(
     "gorodskoy-shik-v-kashemire",
@@ -1005,6 +1015,7 @@ const catalog: Template[] = [
       note: "Женщина снимает селфи с переднего пассажирского сиденья, мужчина за рулём смотрит на дорогу.",
     },
     coupleInput,
+    true,
   ),
 
   shoot(
@@ -1045,6 +1056,7 @@ const catalog: Template[] = [
       },
     ],
     familyInput,
+    true,
   ),
   photo(
     "semeynyy-portret-v-chernom",
@@ -1214,6 +1226,7 @@ const catalog: Template[] = [
       note: "Женщина сидит на полу в объёмном чёрном жакете. Большой чёрный шар с белой надписью «Happy Birthday to me» декоративным рукописным каллиграфическим шрифтом. Рядом маленький чёрный торт с одной свечой. Жёсткий солнечный свет. Без возрастных цифр.",
     },
     selfInput,
+    true,
   ),
   photo(
     "prazdnichnyy-tort-i-igristoe",
@@ -1274,6 +1287,7 @@ const catalog: Template[] = [
       note: "Девушка в пудровом платье с тортом и свечой. На стене надпись «hello {AGE}».",
     },
     selfInput,
+    true,
   ),
   photo(
     "dymovaya-nadpis",
@@ -1324,6 +1338,7 @@ const catalog: Template[] = [
       note: "Большая семья вместе: бабушки и дедушки, родители и дети. Уютная гармоничная композиция в едином стиле.",
     },
     familyInputFifteen,
+    true,
   ),
   photo(
     "teplyy-semeynyy-portret",
@@ -1348,6 +1363,7 @@ const catalog: Template[] = [
       note: "Четыре члена семьи в солнцезащитных очках, в согласованных чёрно-белых образах.",
     },
     familyInputFourExact,
+    true,
   ),
 
   photo(
