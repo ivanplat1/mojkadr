@@ -1249,6 +1249,16 @@ export const TEMPLATE_ART: Record<string, TemplateArt> = {
     "#ffffff",
     "#d7dde3",
   ),
+  "uyutnyy-zimniy-portret": look(
+    "/images/templates/uyutnyy-zimniy-portret.webp",
+    "Тёплый взгляд",
+    "#f7efe4",
+    "#c9a27a",
+    "#4a3024",
+    "#fff6e8",
+    "#C2562E",
+    "window",
+  ),
 };
 
 export function customTemplateImagePath(slug: string, frame?: number): string {
