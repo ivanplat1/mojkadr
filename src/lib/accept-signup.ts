@@ -65,6 +65,8 @@ export function acceptVerifiedSignup(
     freshSidHash: string;
     nextPath: string;
     verifiedAt: string;
+    userId?: string;
+    loginProof?: string;
   },
 ): AcceptedSignup | { ok: false; reason: "taken" } {
   const known = input.carriedEmail ? [...draft.users, { email: input.carriedEmail }] : draft.users;
@@ -75,8 +77,8 @@ export function acceptVerifiedSignup(
 
   const closed = freeFramesGrantedToday(draft) >= freeFrameDailyLimit(draft.freeFrameDailyLimit);
   const grant = welcomeGrant({ mailboxAlreadyGranted: false, freeFramesClosed: closed });
-  const userId = randomUUID();
-  const proof = input.password ? issueLoginProof(userId, input.password) : null;
+  const userId = input.userId && input.userId.length > 0 ? input.userId : randomUUID();
+  const proof = input.password ? issueLoginProof(userId, input.password) : (input.loginProof ?? null);
   draft.users.push({
     id: userId,
     email: input.mailbox,

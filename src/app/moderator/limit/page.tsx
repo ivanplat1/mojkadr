@@ -18,7 +18,7 @@ export const dynamic = "force-dynamic";
 export default async function ModeratorLimitPage() {
   if (!(await moderatorSignedIn())) redirect("/moderator");
 
-  const store = readStore();
+  const store = await readStore();
   const limit = freeFrameDailyLimit(store.freeFrameDailyLimit);
   const used = freeFramesGrantedToday(store);
 

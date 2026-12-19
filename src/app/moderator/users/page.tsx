@@ -19,7 +19,7 @@ export const dynamic = "force-dynamic";
 export default async function ModeratorUsersPage() {
   if (!(await moderatorSignedIn())) redirect("/moderator");
 
-  const store = readStore();
+  const store = await readStore();
   const events = await readGenerationRows();
   const users = listModeratorUsers(store.users, store.jobs, events);
 

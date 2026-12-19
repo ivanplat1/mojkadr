@@ -70,7 +70,7 @@ export async function loadJobForViewer(jobId: string): Promise<Job | null> {
   const shape = viewerShape(viewer);
   const key = falKey();
   const jar = await cookies();
-  const localJobs = readStore().jobs;
+  const localJobs = (await readStore()).jobs;
   const ticketJobs = key ? readPackedTicketJobs(chunkValues(jar), key) : [];
   const resolved = resolveJob({
     localJobs,
@@ -99,7 +99,7 @@ export async function loadJobsForViewer(): Promise<Job[]> {
   const shape = viewerShape(viewer);
   const key = falKey();
   const jar = await cookies();
-  const localJobs = readStore().jobs;
+  const localJobs = (await readStore()).jobs;
   const ticketJobs = key ? readPackedTicketJobs(chunkValues(jar), key) : [];
   const ids = new Set<string>();
   for (const job of localJobs) {

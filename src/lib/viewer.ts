@@ -26,7 +26,7 @@ export type Viewer = {
 export async function readViewer(): Promise<Viewer> {
   const jar = await cookies();
   const rawSid = jar.get(SESSION_COOKIE)?.value ?? null;
-  const data = readStore();
+  const data = await readStore();
   const freeFramesClosed =
     !TRIAL_REUSE_CHECK_DISABLED &&
     freeFramesGrantedToday(data) >= freeFrameDailyLimit(data.freeFrameDailyLimit);
