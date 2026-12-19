@@ -1251,7 +1251,7 @@ export const TEMPLATE_ART: Record<string, TemplateArt> = {
   ),
   "uyutnyy-zimniy-portret": look(
     "/images/templates/uyutnyy-zimniy-portret.webp",
-    "Тёплый взгляд",
+    "Взгляд над рукавом",
     "#f7efe4",
     "#c9a27a",
     "#4a3024",
@@ -1261,7 +1261,7 @@ export const TEMPLATE_ART: Record<string, TemplateArt> = {
   ),
   "zimnyaya-skazka-v-zasnezhennom-lesu": look(
     "/images/templates/zimnyaya-skazka-v-zasnezhennom-lesu.webp",
-    "Среди заснеженных елей",
+    "Лицом среди еловых ветвей",
     "#e8eef4",
     "#b7c6d4",
     "#3a4a58",
