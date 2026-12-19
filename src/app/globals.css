@@ -1955,6 +1955,15 @@ input {
 .frame-count .field-input {
   width: 88px;
   flex-shrink: 0;
+  appearance: none;
+  -webkit-appearance: none;
+  font: inherit;
+  padding-right: 30px;
+  background-color: var(--surface);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8' fill='none'%3E%3Cpath d='M1.5 1.75 6 6.25 10.5 1.75' stroke='%2373645f' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 12px 8px;
 }
 
 .quality-switch {
