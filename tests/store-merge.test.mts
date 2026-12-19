@@ -25,3 +25,18 @@ test("тот же ящик из JSON не создаёт второй аккау
   assert.equal(target.users.length, 1);
   assert.equal(target.users[0]?.id, "db");
 });
+
+test("удалённый аккаунт из JSON не возвращается в общую базу", () => {
+  const target = { users: [{ id: "keep", email: "keep@example.com" }], deletedUserIds: ["gone"] };
+  const local = {
+    users: [
+      { id: "gone", email: "gone@example.com" },
+      { id: "new", email: "new@example.com" },
+    ],
+  };
+  assert.equal(mergeJsonUsers(target, local), true);
+  assert.deepEqual(
+    target.users.map((user) => user.id),
+    ["keep", "new"],
+  );
+});

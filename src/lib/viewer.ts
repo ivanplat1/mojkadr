@@ -15,10 +15,12 @@ import {
 } from "./spend-guards";
 import { SESSION_COOKIE } from "./session-cookie";
 import { readStore, type User } from "./store";
+import { deletedUserIdSet, userIsBlocked } from "./user-moderation";
 
 export type Viewer = {
   sid: string | null;
   user: User | null;
+  blocked: boolean;
   trialUsed: boolean;
   freeFramesClosed: boolean;
 };
@@ -30,14 +32,17 @@ export async function readViewer(): Promise<Viewer> {
   const freeFramesClosed =
     !TRIAL_REUSE_CHECK_DISABLED &&
     freeFramesGrantedToday(data) >= freeFrameDailyLimit(data.freeFrameDailyLimit);
-  if (!rawSid) return { sid: null, user: null, trialUsed: false, freeFramesClosed };
+  if (!rawSid) return { sid: null, user: null, blocked: false, trialUsed: false, freeFramesClosed };
 
   const sidHash = hashSessionId(rawSid);
   const session = data.sessions.find((item) => item.id === sidHash) ?? null;
   const stored = session?.userId
     ? data.users.find((item) => item.id === session.userId) ?? null
     : null;
-  const user = await adoptAccount(sidHash, stored);
+  const adopted = await adoptAccount(sidHash, stored);
+  const deleted = adopted ? deletedUserIdSet(data.deletedUserIds).has(adopted.id) : false;
+  const user = adopted && !deleted ? adopted : null;
+  const blocked = userIsBlocked(user);
   const headerList = await headers();
   const bag = new Headers();
   headerList.forEach((value, keyName) => bag.set(keyName, value));
@@ -51,5 +56,5 @@ export async function readViewer(): Promise<Viewer> {
   const trialUsed =
     !TRIAL_REUSE_CHECK_DISABLED &&
     (guestTrials.some((job) => trialAttemptSpent(job)) || (block === "repeat" && !failedBeforeSend));
-  return { sid: sidHash, user, trialUsed, freeFramesClosed };
+  return { sid: sidHash, user, blocked, trialUsed, freeFramesClosed };
 }

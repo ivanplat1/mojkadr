@@ -3218,6 +3218,45 @@ input {
   cursor: pointer;
 }
 
+.mod-user.is-blocked {
+  border: 1px solid var(--rose-500);
+}
+
+.mod-user-flag {
+  display: inline-block;
+  margin: 8px 0 0;
+  padding: 3px 10px;
+  border-radius: var(--radius-full);
+  background: var(--merino-100);
+  color: var(--rose-600);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.mod-user-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.mod-user-actions .btn {
+  min-height: 40px;
+}
+
+.mod-user-own,
+.mod-user-confirm-title {
+  margin: 0;
+  font-weight: 600;
+}
+
+.mod-user .mod-confirm {
+  margin-top: 0;
+}
+
+.mod-user .mod-confirm .mod-note {
+  margin: 8px 0 12px;
+}
+
 .mod-user-toggle:hover,
 .mod-user-toggle:focus {
   background: var(--surface);
@@ -4170,8 +4209,13 @@ input {
 @media (max-width: 720px) {
   .mod-photo,
   .mod-user-top,
-  .mod-user-lines li {
+  .mod-user-lines li,
+  .mod-user-actions {
     flex-direction: column;
+  }
+
+  .mod-user-actions .btn {
+    width: 100%;
   }
 
   .mod-user-lines li span:last-child {

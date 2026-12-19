@@ -83,7 +83,9 @@ test("список пользователей отдаёт почту, дату,
   const anna = rows.find((row) => row.id === "u1");
   const boris = rows.find((row) => row.id === "u2");
   assert.equal(anna?.generations, 2);
+  assert.equal(anna?.blocked, false);
   assert.equal(boris?.generations, 0);
+  assert.equal(boris?.blocked, false);
   assert.deepEqual(anna?.payments, [{ id: "start", title: "Старт", priceRub: 499, tokens: 200, paidAt: null }]);
   assert.deepEqual(boris?.payments, []);
   for (const row of rows) {

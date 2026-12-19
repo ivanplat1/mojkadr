@@ -14,6 +14,7 @@ import {
   type AccountUser,
 } from "./account-ticket";
 import { updateStore, type User } from "./store";
+import { deletedUserIdSet, userIsBlocked } from "./user-moderation";
 
 function falKey(): string | null {
   const value = process.env.FAL_KEY?.trim();
@@ -49,7 +50,7 @@ export async function rememberAccount(userId: string, sidHash: string): Promise<
   let stamped: AccountUser | null = null;
   await updateStore((draft) => {
     const user = draft.users.find((item) => item.id === userId);
-    if (!user) return;
+    if (!user || userIsBlocked(user) || deletedUserIdSet(draft.deletedUserIds).has(userId)) return;
     user.accountRev = rev;
     const session = draft.sessions.find((item) => item.id === sidHash);
     if (!session) {
@@ -85,16 +86,19 @@ export async function clearAccountCookie(): Promise<void> {
 /** If this copy has no account, restore it from the signed cookie bound to the same session. */
 export async function adoptAccount(sidHash: string, local: User | null): Promise<User | null> {
   const ticket = await readAccountTicket();
+  if (local && userIsBlocked(local)) return local;
   const chosen = restoredAccount(ticket, sidHash, local);
   if (!ticket || chosen !== ticket.user) return chosen;
   try {
-    await updateStore((draft) => {
+    const restored = await updateStore((draft) => {
+      if (deletedUserIdSet(draft.deletedUserIds).has(ticket.user.id)) return null;
       const incoming = { ...ticket.user, tokens: 0 };
       const index = draft.users.findIndex((item) => item.id === incoming.id);
       if (index === -1) {
         draft.users.push(incoming);
       } else {
         const current = draft.users[index];
+        if (userIsBlocked(current)) return current;
         draft.users[index] = {
           ...current,
           ...incoming,
@@ -102,15 +106,20 @@ export async function adoptAccount(sidHash: string, local: User | null): Promise
           stubPacks: current.stubPacks,
           stubPackAt: current.stubPackAt,
           passwordHash: current.passwordHash,
+          blockedAt: current.blockedAt,
         };
       }
+      const live = draft.users.find((item) => item.id === incoming.id) ?? incoming;
+      if (userIsBlocked(live)) return live;
       const session = draft.sessions.find((item) => item.id === sidHash);
       if (!session) {
         draft.sessions.push({ id: sidHash, userId: incoming.id, createdAt: new Date().toISOString() });
       } else if (session.userId !== incoming.id) {
         session.userId = incoming.id;
       }
+      return live;
     });
+    return restored;
   } catch (error) {
     console.error(error instanceof Error ? error.message : "account seed failed");
   }

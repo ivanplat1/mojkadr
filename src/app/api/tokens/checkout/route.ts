@@ -5,6 +5,7 @@ import { findPack } from "@/lib/pricing";
 import { assertSameOrigin, checkRateLimit, clientKey } from "@/lib/security";
 import { updateStore } from "@/lib/store";
 import { creditStubPack, passwordsMatch, readStubCheckoutPassword } from "@/lib/stub-checkout";
+import { BLOCKED_ACCOUNT_MESSAGE } from "@/lib/user-moderation";
 import { readViewer } from "@/lib/viewer";
 
 export const runtime = "nodejs";
@@ -15,6 +16,9 @@ export async function POST(request: Request) {
   }
 
   const viewer = await readViewer();
+  if (viewer.blocked) {
+    return NextResponse.json({ message: BLOCKED_ACCOUNT_MESSAGE }, { status: 403 });
+  }
   if (!viewer.user) {
     return NextResponse.json({ message: "Сначала создайте аккаунт." }, { status: 401 });
   }
@@ -45,6 +49,7 @@ export async function POST(request: Request) {
   const result = await updateStore((draft) => {
     const user = draft.users.find((item) => item.id === userId);
     if (!user) return { message: "Аккаунт не найден.", status: 404 as const };
+    if (user.blockedAt) return { message: BLOCKED_ACCOUNT_MESSAGE, status: 403 as const };
     if (!draft.stubGrantIds) draft.stubGrantIds = [];
     const credited = creditStubPack(user, pack, draft.stubGrantIds);
     return { message: credited.message, status: credited.status };
