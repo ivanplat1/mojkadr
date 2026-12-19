@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import { shotPrompt } from "../src/lib/prompts.ts";
 import { parseRefinement } from "../src/lib/refinements.ts";
-import { applySceneAge, displaySceneAge, visitorTemplate } from "../src/lib/scene-age.ts";
+import { applySceneAge, displaySceneAge, splitAgeDigitsForSoles, visitorTemplate } from "../src/lib/scene-age.ts";
 import { getTemplate, templates } from "../src/lib/templates.ts";
 
 test("возраст для цифр на кадре — целое число из существующего поля", () => {
@@ -41,7 +41,7 @@ test("возраст подставляется в промпт ровно ка�
 
 test("обязательный возраст нужен только образам с цифрами в сцене", () => {
   const needed = templates.filter((item) => item.sceneAge).map((item) => item.slug).sort();
-  assert.deepEqual(needed, ["birthday-car-portrait", "dymovaya-nadpis", "hello-age", "moy-den-moy-prazdnik"]);
+  assert.deepEqual(needed, ["den-rozhdeniya-birthday-in-black", "dymovaya-nadpis", "hello-age", "moy-den-moy-prazdnik"]);
   const cake = getTemplate("den-rozhdeniya-v-chernom-barhate");
   assert.ok(cake);
   assert.equal(cake.sceneAge, undefined);
@@ -52,4 +52,30 @@ test("обязательный возраст нужен только образ
   assert.equal(couple?.gender, undefined);
   assert.equal(couple?.input.min, 2);
   assert.equal(couple?.input.max, 2);
+});
+
+test("цифры возраста на подошвах делятся по одной, лишние остаются слева", () => {
+  assert.deepEqual(splitAgeDigitsForSoles(28), { left: "2", right: "8" });
+  assert.deepEqual(splitAgeDigitsForSoles(9), { left: "9", right: "" });
+  assert.deepEqual(splitAgeDigitsForSoles(100), { left: "10", right: "0" });
+  const look = getTemplate("den-rozhdeniya-birthday-in-black");
+  assert.ok(look?.sceneAge);
+  assert.equal(look?.kind, "photoshoot");
+  assert.equal(look?.shots.length, 3);
+  assert.equal(look?.trend, true);
+  for (const shot of look?.shots ?? []) {
+    const withAge = shotPrompt(look!, shot, { age: 28, smooth: false });
+    assert.match(withAge, /левой подошве только «2»/);
+    assert.match(withAge, /правой только «8»/);
+    assert.match(withAge, /На левой подошве только цифра 2, на правой подошве только цифра 8/);
+    assert.match(withAge, /Не пиши число 28 целиком/);
+    assert.doesNotMatch(withAge, /\{AGE/);
+    assert.doesNotMatch(withAge, /ровно 28/);
+    assert.doesNotMatch(withAge, /цифры «28»/);
+  }
+  const hundred = shotPrompt(look!, look!.shots[0], { age: 100, smooth: false });
+  assert.match(hundred, /левой подошве «10», на правой «0»/);
+  const shown = visitorTemplate(look!, 28);
+  assert.match(shown.shots[0]?.note ?? "", /«2»/);
+  assert.match(shown.shots[0]?.note ?? "", /«8»/);
 });

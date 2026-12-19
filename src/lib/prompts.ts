@@ -43,7 +43,7 @@ export function shotPrompt(template: Template, shot: TemplateShot, refine?: Fram
     extras,
     `Образ: ${title}. ${summary}`,
     `Кадр: ${shotTitle}. ${shotNote}`,
-    sceneAgeClause(template.sceneAge, sceneAge),
+    sceneAgeClause(template.sceneAge, sceneAge, template.slug),
     refinementClause(refine),
   ]
     .filter((part): part is string => Boolean(part))

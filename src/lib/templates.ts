@@ -1268,17 +1268,30 @@ const catalog: Template[] = [
     },
     selfInput,
   ),
-  photo(
-    "birthday-car-portrait",
-    "Birthday car portrait",
+  shoot(
+    "den-rozhdeniya-birthday-in-black",
+    "День рождения — Birthday in Black",
     "self",
-    "Чёрно-белый дерзкий портрет в автомобиле с праздничными цифрами на подошвах обуви.",
-    {
-      id: "soles",
-      title: "Праздник за рулём",
-      note: "Чёрно-белый кадр в автомобиле, подошвы туфель к камере, на подошвах цифры «{AGE}».",
-    },
+    "Дерзкая праздничная фотосессия в чёрном автомобиле с эффектной подачей возраста через цифры на подошвах туфель.",
+    [
+      {
+        id: "driver",
+        title: "Birthday Driver",
+        note: "Чёрно-белый портрет через открытое окно автомобиля. Девушка полулежит на водительском сиденье, обе ноги согнуты и подняты к окну, подошвы туфель обращены к объективу. На левой подошве только «{AGE_LEFT}», на правой только «{AGE_RIGHT}». Полное число целиком не пиши.",
+      },
+      {
+        id: "night",
+        title: "Night Birthday",
+        note: "Ночная съёмка с более широким планом: девушка расслабленно сидит в салоне, одна нога согнута и поднята к окну, вторая вытянута следом. На левой подошве только «{AGE_LEFT}», на правой только «{AGE_RIGHT}». Полное число целиком не пиши.",
+      },
+      {
+        id: "happy",
+        title: "Happy Birthday to Me",
+        note: "Праздничный портрет в чёрном автомобиле: девушка в чёрной водолазке и очках смотрит в камеру, демонстрируя подошвы туфель. На левой подошве только «{AGE_LEFT}», на правой только «{AGE_RIGHT}». На стекле рукописная надпись «Happy Birthday to me». Полное число целиком не пиши.",
+      },
+    ],
     selfInput,
+    true,
   ),
 
   photo(
@@ -1443,7 +1456,7 @@ const themeBySlug: Record<string, Theme> = {
   "moy-den-moy-prazdnik": "holiday",
   "hello-age": "holiday",
   "dymovaya-nadpis": "holiday",
-  "birthday-car-portrait": "holiday",
+  "den-rozhdeniya-birthday-in-black": "holiday",
   "vsya-semya-v-sbore": "home",
   "teplyy-semeynyy-portret": "home",
   "semya-v-ochkah": "city",
@@ -1454,7 +1467,7 @@ const sceneAgeSlugs = new Set([
   "moy-den-moy-prazdnik",
   "hello-age",
   "dymovaya-nadpis",
-  "birthday-car-portrait",
+  "den-rozhdeniya-birthday-in-black",
 ]);
 
 export const templates: Template[] = catalog.map((template) => {
