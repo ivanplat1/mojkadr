@@ -19,7 +19,7 @@ export function shotPrompt(template: Template, shot: TemplateShot, refine?: Fram
         : keepAge
           ? "Сохрани лицо, возраст и узнаваемость человека с исходного фото. Не подменяй его другим человеком."
           : "Сохрани лицо и узнаваемость человека с исходного фото. Не подменяй его другим человеком.";
-  const extras = template.sceneAge
+  const extras = template.sceneAge || template.slug === "den-rozhdeniya-v-chernom"
     ? template.audience === "couple"
       ? "Не добавляй логотипы, водяные знаки и третьего человека. Текст на кадре — только указанная праздничная надпись."
       : "Не добавляй логотипы, водяные знаки и лишних людей. Текст на кадре — только указанная праздничная надпись."
@@ -44,7 +44,7 @@ export function shotPrompt(template: Template, shot: TemplateShot, refine?: Fram
     extras,
     `Образ: ${title}. ${summary}`,
     `Кадр: ${shotTitle}. ${shotNote}`,
-    sceneAgeClause(template.sceneAge, sceneAge),
+    sceneAgeClause(template.sceneAge, sceneAge, template.slug),
     refinementClause(visitorRefine),
   ]
     .filter((part): part is string => Boolean(part))
