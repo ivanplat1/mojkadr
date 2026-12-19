@@ -5,6 +5,17 @@ import type { Template } from "./templates";
  * catalog faces. Older winter trends stay in the list, after the new ones.
  */
 export const HOME_TREND_SLUGS = [
+  "novogodnyaya-shalost",
+  "potseluy-snezhinkam",
+  "nezhnyy-zimniy-portret",
+  "novogodniy-minimalizm",
+  "sleduy-za-mnoy-v-zimnyuyu-skazku",
+  "mandarinovoe-nastroenie",
+  "zimnyaya-nezhnost-u-elki",
+  "beloe-rozhdestvenskoe-utro",
+  "igristoe-u-novogodney-elki",
+  "novogodniy-vecher-u-elki",
+  "den-rozhdeniya-birthday-in-black",
   "mokrye-volosy-studiynyy-byuti-portret",
   "retro-nuar",
   "vsya-semya-v-sbore",
@@ -12,7 +23,6 @@ export const HOME_TREND_SLUGS = [
   "den-rozhdeniya-v-chernom",
   "v-obyatiyah",
   "semya-v-ochkah",
-  "birthday-car-portrait",
   "posle-dusha",
   "lyuks-poezdka",
   "retro-glamur",
