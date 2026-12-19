@@ -1,12 +1,18 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+
 import {
+  LOCAL_SITE_ORIGIN,
+  PUBLIC_SITE_ORIGIN,
   challengeHashes,
   confirmLink,
   findByConfirmLink,
   linkOpenCounts,
   mailboxConfirmed,
+  publicSiteOrigin,
   replayConfirmedLink,
   stepConfirmation,
   type PendingChallenge,
@@ -141,4 +147,28 @@ test("префетч не считается открытием ссылки, а
   assert.equal(confirmLink("javascript:alert(1)", TOKEN), null);
   assert.equal(confirmLink("https://user:secret@mojkadr.example", TOKEN), null);
   assert.equal(confirmLink("https://mojkadr.example", "short"), null);
+});
+
+test("ссылка подтверждения берёт фиксированный origin, а не заголовок запроса", () => {
+  assert.equal(publicSiteOrigin({ PUBLIC_SITE_URL: " https://pay.example/path " }), "https://pay.example");
+  assert.equal(publicSiteOrigin({ PUBLIC_SITE_URL: '"https://mojkadr.apps.grok.bot"\n' }), PUBLIC_SITE_ORIGIN);
+  assert.equal(publicSiteOrigin({ PUBLIC_SITE_URL: "javascript:alert(1)", NODE_ENV: "production" }), PUBLIC_SITE_ORIGIN);
+  assert.equal(publicSiteOrigin({ PUBLIC_SITE_URL: "https://user:secret@evil.example", NODE_ENV: "production" }), PUBLIC_SITE_ORIGIN);
+  assert.equal(publicSiteOrigin({ NODE_ENV: "production" }), PUBLIC_SITE_ORIGIN);
+  assert.equal(publicSiteOrigin({ NODE_ENV: "development" }), LOCAL_SITE_ORIGIN);
+  assert.equal(publicSiteOrigin({ NODE_ENV: "test", PORT: "3456" }), "http://localhost:3456");
+  assert.equal(publicSiteOrigin({ NODE_ENV: "development", PORT: "nope" }), LOCAL_SITE_ORIGIN);
+
+  const built = confirmLink(publicSiteOrigin({ NODE_ENV: "production" }), TOKEN);
+  assert.equal(built, `${PUBLIC_SITE_ORIGIN}/api/auth/confirm?token=${TOKEN}`);
+
+  const login = readFileSync(fileURLToPath(new URL("../src/app/api/auth/login/route.ts", import.meta.url)), "utf8");
+  const verify = readFileSync(fileURLToPath(new URL("../src/app/api/auth/verify/route.ts", import.meta.url)), "utf8");
+  const confirm = readFileSync(fileURLToPath(new URL("../src/lib/email-confirm.ts", import.meta.url)), "utf8");
+  assert.match(login, /confirmLink\(publicSiteOrigin\(\), token\)/);
+  assert.match(verify, /confirmLink\(publicSiteOrigin\(\), nextToken\)/);
+  assert.doesNotMatch(login, /requestOrigin/);
+  assert.doesNotMatch(verify, /requestOrigin/);
+  assert.doesNotMatch(confirm, /requestOrigin/);
+  assert.doesNotMatch(confirm, /headers\.get\("origin"\)/);
 });

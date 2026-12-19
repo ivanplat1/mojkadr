@@ -32,7 +32,7 @@ import {
   readFormDataWithLimit,
 } from "@/lib/security";
 import { SESSION_COOKIE, sessionCookieOptions } from "@/lib/session-cookie";
-import { challengeHashes, confirmLink, newConfirmToken, newVerifyCode, requestOrigin } from "@/lib/email-confirm";
+import { challengeHashes, confirmLink, newConfirmToken, newVerifyCode, publicSiteOrigin } from "@/lib/email-confirm";
 import { VERIFY_TTL_MS } from "@/lib/spend-guards";
 import { readStore, updateStore, type User } from "@/lib/store";
 import { readViewer } from "@/lib/viewer";
@@ -109,7 +109,7 @@ export async function POST(request: Request) {
       ? (() => {
           const code = newVerifyCode();
           const token = newConfirmToken();
-          const link = confirmLink(requestOrigin(request) ?? "", token);
+          const link = confirmLink(publicSiteOrigin(), token);
           if (!link) return null;
           return { code, token, link, hashes: challengeHashes(mailbox, code, token) };
         })()
