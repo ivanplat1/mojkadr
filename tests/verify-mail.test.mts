@@ -136,6 +136,11 @@ test("письмо содержит ссылку и код и не содерж�
   assert.match(letter.html, /654321/);
   assert.match(letter.html, /href="https:\/\/mojkadr\.example\/api\/auth\/confirm\?token=abc"/);
   assert.match(letter.html, /Подтвердить почту/);
+  assert.match(letter.text, /На это письмо отвечать не надо/);
+  assert.match(letter.text, /support@мой-кадр\.рф/);
+  assert.match(letter.html, /На это письмо отвечать не надо/);
+  assert.match(letter.html, /support@мой-кадр\.рф/);
+  assert.match(letter.html, /mailto:support@xn----8sbmrgjov\.xn--p1ai/);
   assert.equal(letter.html.includes("<script"), false);
   assert.equal(letter.text.includes("smtp-secret-value"), false);
 

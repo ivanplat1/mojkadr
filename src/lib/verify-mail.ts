@@ -164,6 +164,8 @@ export function verificationLetter(code: string, confirmUrl: string): { subject:
     "",
     "Ссылка и код действуют 20 минут. Пока вы не откроете ссылку или не введёте код, почта не подтверждена.",
     "Если вы не регистрировались, удалите это письмо.",
+    "",
+    "На это письмо отвечать не надо. По вопросам обращайтесь на support@мой-кадр.рф.",
   ].join("\n");
   const linkBlock = href
     ? `<tr>
@@ -193,7 +195,10 @@ export function verificationLetter(code: string, confirmUrl: string): { subject:
             </td>
           </tr>
           <tr>
-            <td style="padding:8px 32px 32px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;font-size:14px;line-height:1.5;color:#73645f;">Нажмите на код, чтобы выделить его целиком, и скопируйте. Если вы не регистрировались в МойКадр, просто удалите это письмо.</td>
+            <td style="padding:8px 32px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;font-size:14px;line-height:1.5;color:#73645f;">Нажмите на код, чтобы выделить его целиком, и скопируйте. Если вы не регистрировались в МойКадр, просто удалите это письмо.</td>
+          </tr>
+          <tr>
+            <td style="padding:0 32px 32px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;font-size:14px;line-height:1.5;color:#73645f;">На это письмо отвечать не надо. По вопросам обращайтесь на <a href="mailto:support@xn----8sbmrgjov.xn--p1ai" style="color:#9a3d4a;">support@мой-кадр.рф</a>.</td>
           </tr>
         </table>
       </td>
