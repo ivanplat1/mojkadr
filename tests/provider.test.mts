@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { shotPrompt } from "../src/lib/prompts.ts";
-import { parseRefinement, refinementForJob, splitAgeInput } from "../src/lib/refinements.ts";
+import { parseRefinement, refinementForJob, splitAgeInput, withoutVisitorAge } from "../src/lib/refinements.ts";
 import {
   allowedQueueUrl,
   allowedResultUrl,
@@ -100,6 +100,9 @@ test("промпт держит лицо и текст образа", () => {
   assert.match(group, /ровно загруженных людей/);
   assert.match(group, /каждое лицо полностью видно/);
   assert.match(group, /Питомец появляется только/);
+  assert.doesNotMatch(shotPrompt(couple, couple.shots[0], { age: 40, smooth: false }), /40 лет|Взрослых изобрази/);
+  assert.doesNotMatch(shotPrompt(family, family.shots[0], { age: 40, smooth: false }), /40 лет|Взрослых изобрази/);
+  assert.deepEqual(withoutVisitorAge({ age: 40, smooth: false, wish: "Без очков" }), { smooth: false, wish: "Без очков" });
   const refined = shotPrompt(template, template.shots[0], {
     age: 35,
     smooth: true,

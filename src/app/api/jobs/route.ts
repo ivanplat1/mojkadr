@@ -27,9 +27,10 @@ import {
 import { SESSION_COOKIE, sessionCookieOptions } from "@/lib/session-cookie";
 import { STORE_LIMITS, updateStore, type Job, type Session, type Shot } from "@/lib/store";
 import { allowedResultUrl, readProviderConfig } from "@/lib/provider-config";
-import { parseRefinement, refinementForJob } from "@/lib/refinements";
+import { parseRefinement, refinementForJob, withoutVisitorAge } from "@/lib/refinements";
 import { loadTemplate } from "@/lib/live-catalog";
 import { displaySceneAge } from "@/lib/scene-age";
+import { lookAsksAge } from "@/lib/templates";
 import { BLOCKED_ACCOUNT_MESSAGE, userIsBlocked } from "@/lib/user-moderation";
 import { readViewer } from "@/lib/viewer";
 
@@ -149,12 +150,14 @@ export async function POST(request: Request) {
   const createdRawSid = viewer.sid ? null : randomBytes(32).toString("hex");
   const sidHash = viewer.sid ?? hashSessionId(createdRawSid!);
   const claimId = trialClientId(clientKey(request, sidHash));
-  const parsedRefine = parseRefinement(String(form.get("age") ?? ""), false, String(form.get("wish") ?? ""));
+  const asksAge = lookAsksAge(template.audience);
+  const parsedRefine = parseRefinement(asksAge ? String(form.get("age") ?? "") : "", false, String(form.get("wish") ?? ""));
   if ("error" in parsedRefine) {
     return NextResponse.json({ message: parsedRefine.error }, { status: 400 });
   }
-  const refine = refinementForJob(parsedRefine);
-  if (template.sceneAge && parsedRefine.age === undefined) {
+  const lookRefine = asksAge ? parsedRefine : withoutVisitorAge(parsedRefine);
+  const refine = refinementForJob(lookRefine);
+  if (template.sceneAge && lookRefine.age === undefined) {
     return NextResponse.json({ message: "Укажите возраст целым числом." }, { status: 400 });
   }
   const pro = form.get("pro") === "on";
@@ -242,7 +245,7 @@ export async function POST(request: Request) {
   const shots: Shot[] = shotsSource.map((shot) => ({
     id: randomUUID(),
     templateShotId: shot.id,
-    title: displaySceneAge(shot.title, parsedRefine.age),
+    title: displaySceneAge(shot.title, lookRefine.age),
     seed: randomInt(1, 1_000_000_000),
   }));
 
@@ -251,7 +254,7 @@ export async function POST(request: Request) {
     sessionId: sidHash,
     userId: viewer.user?.id ?? null,
     templateSlug: template.slug,
-    templateTitle: displaySceneAge(template.title, parsedRefine.age),
+    templateTitle: displaySceneAge(template.title, lookRefine.age),
     mode: decision.mode,
     status: useFal ? "queued" : "ready",
     tokensCharged: decision.tokensToCharge,

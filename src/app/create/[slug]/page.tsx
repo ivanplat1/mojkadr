@@ -20,7 +20,7 @@ import { readImageVersions } from "@/lib/catalog-store";
 import { loadTemplate } from "@/lib/live-catalog";
 import { visitorTemplate } from "@/lib/scene-age";
 import { artForTemplate } from "@/lib/template-art";
-import { audienceLabel, genderLabel, kindLabel } from "@/lib/templates";
+import { audienceLabel, genderLabel, kindLabel, lookAsksAge } from "@/lib/templates";
 import { readViewer } from "@/lib/viewer";
 import { formatTokens } from "@/lib/words";
 
@@ -143,6 +143,7 @@ export default async function CreatePage({ params, searchParams }: Props) {
               max={template.input.max}
               submitLabel={submitLabel}
               crossBorder={crossBorder}
+              askAge={lookAsksAge(template.audience)}
               askSceneAge={Boolean(template.sceneAge)}
               frameChoice={
                 viewer.user && intent === "set" && !block

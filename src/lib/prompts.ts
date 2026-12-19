@@ -1,11 +1,12 @@
-import { refinementClause, type FrameRefinement } from "./refinements";
+import { refinementClause, withoutVisitorAge, type FrameRefinement } from "./refinements";
 import { applySceneAge, sceneAgeClause } from "./scene-age";
-import type { Template, TemplateShot } from "./templates";
+import { lookAsksAge, type Template, type TemplateShot } from "./templates";
 
 /** Scene text stays in the catalog's own words. The identity lock is fixed. */
 export function shotPrompt(template: Template, shot: TemplateShot, refine?: FrameRefinement): string {
-  const sceneAge = template.sceneAge ? refine?.age : undefined;
-  const keepAge = refine?.age === undefined && !template.sceneAge;
+  const visitorRefine = lookAsksAge(template.audience) ? refine : refine ? withoutVisitorAge(refine) : refine;
+  const sceneAge = template.sceneAge ? visitorRefine?.age : undefined;
+  const keepAge = visitorRefine?.age === undefined && !template.sceneAge;
   const identity =
     template.audience === "couple"
       ? keepAge
@@ -44,7 +45,7 @@ export function shotPrompt(template: Template, shot: TemplateShot, refine?: Fram
     `Образ: ${title}. ${summary}`,
     `Кадр: ${shotTitle}. ${shotNote}`,
     sceneAgeClause(template.sceneAge, sceneAge),
-    refinementClause(refine),
+    refinementClause(visitorRefine),
   ]
     .filter((part): part is string => Boolean(part))
     .join(" ");

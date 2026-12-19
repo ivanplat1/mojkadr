@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { shotPrompt } from "../src/lib/prompts.ts";
 import { parseRefinement } from "../src/lib/refinements.ts";
 import { applySceneAge, displaySceneAge, visitorTemplate } from "../src/lib/scene-age.ts";
-import { getTemplate, templates } from "../src/lib/templates.ts";
+import { getTemplate, lookAsksAge, templates } from "../src/lib/templates.ts";
 
 test("возраст для цифр на кадре — целое число из существующего поля", () => {
   assert.equal(parseRefinement("", false, "").age, undefined);
@@ -52,4 +52,31 @@ test("обязательный возраст нужен только образ
   assert.equal(couple?.gender, undefined);
   assert.equal(couple?.input.min, 2);
   assert.equal(couple?.input.max, 2);
+});
+
+test("возраст спрашивается только у одиночного образа и не уходит в промпт пары или семьи", () => {
+  assert.equal(lookAsksAge("self"), true);
+  assert.equal(lookAsksAge("couple"), false);
+  assert.equal(lookAsksAge("family"), false);
+  const birthday = getTemplate("hello-age");
+  assert.ok(birthday);
+  assert.equal(lookAsksAge(birthday.audience), true);
+  assert.equal(birthday.sceneAge, true);
+  const female = getTemplate("svet-u-okna");
+  assert.ok(female);
+  assert.equal(lookAsksAge(female.audience), true);
+  assert.equal(female.sceneAge, undefined);
+  const couple = getTemplate("kadr-vdvoem");
+  const family = getTemplate("vsya-semya-v-sbore");
+  assert.ok(couple && family);
+  assert.equal(lookAsksAge(couple.audience), false);
+  assert.equal(lookAsksAge(family.audience), false);
+  const couplePrompt = shotPrompt(couple, couple.shots[0], { age: 35, smooth: false, wish: "Мягкая улыбка" });
+  const familyPrompt = shotPrompt(family, family.shots[0], { age: 35, smooth: false, wish: "Мягкая улыбка" });
+  assert.doesNotMatch(couplePrompt, /35 лет|Взрослых изобрази/);
+  assert.doesNotMatch(familyPrompt, /35 лет|Взрослых изобрази/);
+  assert.match(couplePrompt, /их возраст/);
+  assert.match(familyPrompt, /их возраст/);
+  assert.match(couplePrompt, /Мягкая улыбка/);
+  assert.match(familyPrompt, /Мягкая улыбка/);
 });
