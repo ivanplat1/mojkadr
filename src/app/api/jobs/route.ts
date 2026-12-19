@@ -9,7 +9,15 @@ import { MAX_FILE_BYTES, validateUpload, type IncomingFile } from "@/lib/input";
 import { rememberJob } from "@/lib/load-job";
 import { familyModelHold, FREE_FRAMES_GONE_MESSAGE, HIDDEN_LOOK_MESSAGE, startErrorMessage } from "@/lib/messages";
 import { hashSessionId } from "@/lib/password";
-import { TRIAL_REUSE_CHECK_DISABLED, decideStart, parseBuyerShotCount, photoshootRangeMessage, photoshootShotList } from "@/lib/policy";
+import {
+  TRIAL_REUSE_CHECK_DISABLED,
+  decideStart,
+  parseBuyerShotCount,
+  parseChosenShot,
+  photoshootRangeMessage,
+  photoshootShotList,
+  photoshootUsesSeries,
+} from "@/lib/policy";
 import {
   freeFrameDailyLimit,
   freeFramesGrantedToday,
@@ -116,7 +124,7 @@ export async function POST(request: Request) {
   }
 
   const requestedMode = String(form.get("mode") ?? "");
-  const intent = template.kind === "photoshoot" && requestedMode !== "trial" ? "photoshoot" : "single";
+  const intent = photoshootUsesSeries(template.kind, requestedMode) ? "photoshoot" : "single";
   const consent = form.get("consent") === "on";
   const offerAccepted = form.get("offer") === "on";
   const transferAccepted = form.get("transfer") === "on";
@@ -192,8 +200,19 @@ export async function POST(request: Request) {
     return NextResponse.json({ message: startErrorMessage(decision) }, { status: 400 });
   }
 
+  const chosenShot =
+    template.kind === "photoshoot" && decision.mode !== "paid_photoshoot"
+      ? parseChosenShot(form.get("shotId"), template.shots)
+      : null;
+  if (template.kind === "photoshoot" && decision.mode !== "paid_photoshoot" && !chosenShot) {
+    return NextResponse.json({ message: "Выберите кадр из этой серии." }, { status: 400 });
+  }
   const shotsSource =
-    decision.mode === "paid_photoshoot" ? photoshootShotList(template.shots, decision.shotCount) : template.shots.slice(0, 1);
+    decision.mode === "paid_photoshoot"
+      ? photoshootShotList(template.shots, decision.shotCount)
+      : chosenShot
+        ? [chosenShot]
+        : template.shots.slice(0, 1);
   if (shotsSource.length !== decision.shotCount) {
     return NextResponse.json({ message: "У образа сломано число кадров." }, { status: 500 });
   }

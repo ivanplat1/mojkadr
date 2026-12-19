@@ -59,11 +59,16 @@ export function CreateForm(props: {
     proEach: number;
     balance: number;
   };
+  shotChoice?: {
+    shots: { id: string; title: string }[];
+    initial: string;
+  };
   askAge?: boolean;
   askSceneAge?: boolean;
 }) {
   const askAge = props.askAge !== false;
   const [shotCount, setShotCount] = useState(props.frameChoice?.initial ?? 6);
+  const [shotId, setShotId] = useState(props.shotChoice?.initial ?? props.shotChoice?.shots[0]?.id ?? "");
   const [pro, setPro] = useState(false);
   const frameCost = props.frameChoice ? shotCount * (pro ? props.frameChoice.proEach : props.frameChoice.baseEach) : null;
   const proCost = props.frameChoice ? shotCount * props.frameChoice.proEach : props.proChoice && pro ? props.proChoice.pro : null;
@@ -293,6 +298,28 @@ export function CreateForm(props: {
                 </option>
               ),
             )}
+          </select>
+        </label>
+      ) : null}
+
+      {props.shotChoice ? (
+        <label className="frame-count shot-pick" htmlFor="shot-id">
+          <span>
+            <strong>Какой кадр собрать</strong>
+            <span>Один кадр из серии, цена как у одного фото</span>
+          </span>
+          <select
+            id="shot-id"
+            name="shotId"
+            className="field-input"
+            value={shotId}
+            onChange={(event) => setShotId(event.target.value)}
+          >
+            {props.shotChoice.shots.map((shot) => (
+              <option key={shot.id} value={shot.id}>
+                {shot.title}
+              </option>
+            ))}
           </select>
         </label>
       ) : null}

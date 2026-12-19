@@ -23,7 +23,8 @@ export default async function PricingPage() {
         <p className="page-eyebrow">Без подписок · 2 пакета токенов</p>
         <h1 className="page-title">Тарифы и токены</h1>
         <p className="page-lede">
-          Одно фото стоит {formatTokens(TOKENS.photo)}. Фотосессия — от {PHOTOSHOOT_SHOTS_MIN} до {PHOTOSHOOT_SHOTS_MAX}{" "}
+          Одно фото стоит {formatTokens(TOKENS.photo)}. Из фотосессии можно собрать один выбранный кадр за ту же цену.
+          Фотосессия — от {PHOTOSHOOT_SHOTS_MIN} до {PHOTOSHOOT_SHOTS_MAX}{" "}
           кадров, по {formatTokens(TOKENS.photo)} за кадр, от {formatTokens(PHOTOSHOOT_SHOTS_MIN * TOKENS.photo)}.
           Pro-качество удваивает цену кадра: {formatTokens(TOKENS.photoPro)} за фото и {formatTokens(TOKENS.photoPro)} за
           каждый кадр набора.

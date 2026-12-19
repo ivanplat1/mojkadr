@@ -1966,6 +1966,10 @@ input {
   background-size: 12px 8px;
 }
 
+.shot-pick .field-input {
+  width: min(100%, 240px);
+}
+
 .quality-switch {
   position: relative;
   display: flex;
