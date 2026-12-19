@@ -11,6 +11,7 @@ import {
 
 test("без курсора карусель едет сама, при reduced motion стоит", () => {
   const half = 5200;
+  assert.equal(MARQUEE_LOOP_SECONDS, 104);
   assert.equal(marqueeAutoSpeed(half), half / MARQUEE_LOOP_SECONDS);
   assert.equal(marqueeSpeed(null, half, false), -half / MARQUEE_LOOP_SECONDS);
   assert.equal(marqueeSpeed(null, half, true), 0);

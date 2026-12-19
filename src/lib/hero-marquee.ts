@@ -1,7 +1,7 @@
 /** Доля ширины карусели: левее листаем назад, правее — вперёд. */
 export const MARQUEE_CENTER_START = 0.38;
 export const MARQUEE_CENTER_END = 0.62;
-export const MARQUEE_LOOP_SECONDS = 52;
+export const MARQUEE_LOOP_SECONDS = 104;
 export const MARQUEE_BROWSE_MAX_PX = 420;
 
 export function wrapMarqueeOffset(offset: number, halfWidth: number): number {
