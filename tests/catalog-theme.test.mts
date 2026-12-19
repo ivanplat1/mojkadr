@@ -5,7 +5,7 @@ import { matchesCatalogQuery } from "../src/lib/catalog-search.ts";
 import { filterTemplates, THEMES, templates, themeLabel, themeOf } from "../src/lib/templates.ts";
 
 test("у каждого образа каталога есть тематика", () => {
-  assert.equal(templates.length, 104);
+  assert.equal(templates.length, 105);
   for (const template of templates) {
     assert.ok(template.theme, template.slug);
     assert.ok(THEMES.includes(template.theme));

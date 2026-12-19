@@ -916,6 +916,18 @@ const catalog: Template[] = [
     selfInput,
   ),
   photo(
+    "nochnoy-dozhd-s-prikusom-guby",
+    "Ночной дождь с прикусом губы",
+    "self",
+    "Крупное селфи: верхние зубы держат нижнюю губу, на коже капли, сзади размытые огни улицы.",
+    {
+      id: "lip-bite",
+      title: "Прикус губы",
+      note: "Близкое ночное селфи, мокрые волосы, капли дождя на лице, она прикусывает нижнюю губу, позади городские огни.",
+    },
+    selfInput,
+  ),
+  photo(
     "seroe-hudi",
     "Серое худи",
     "self",
@@ -1416,6 +1428,7 @@ const themeBySlug: Record<string, Theme> = {
   "mokrye-volosy-studiynyy-byuti-portret": "home",
   "posle-dusha": "home",
   "nochnoy-dozhd": "city",
+  "nochnoy-dozhd-s-prikusom-guby": "city",
   "seroe-hudi": "home",
   "sinee-hudi": "city",
   "gorodskoy-shik-v-kashemire": "city",
